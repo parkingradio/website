@@ -337,6 +337,13 @@
       "when": 1798388562887,
       "tag": "0047_google_login",
       "breakpoints": true
+    },
+    {
+      "idx": 48,
+      "version": "7",
+      "when": 1798488854341,
+      "tag": "0048_google_login_only",
+      "breakpoints": true
     }
   ]
 }

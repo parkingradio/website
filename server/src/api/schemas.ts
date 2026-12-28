@@ -151,7 +151,7 @@ export function notesOf(row: { notes: string; notesUpdatedBy: string | null; not
   return { notes: row.notes, notesUpdatedBy: row.notesUpdatedBy, notesUpdatedAt: row.notesUpdatedAt?.toISOString() ?? null }
 }
 
-// A credential of a service the server reads, e.g. the SoundCloud app's client ID, or a YouTube API key. The client has its
+// A credential of a service the server reads, e.g. the SoundCloud app's client ID. The client has its
 // own copy of the length, for its forms (see client/src/pages/admin/configuration/credentials-form.tsx).
 const CREDENTIAL_MAX_LENGTH = 200
 // openapi.json can't say that it's trimmed before its length is checked, so the description does.

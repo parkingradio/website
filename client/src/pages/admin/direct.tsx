@@ -41,9 +41,9 @@ export function Direct() {
   return (
     <>
       <h1>En direct</h1>
-      {value && !value.credentialsEntered && (
+      {value && !value.connected && (
         <p className="admin-placeholder">
-          Les directs ne peuvent pas être détectés tant que les identifiants YouTube n'ont pas été entrés dans la{' '}
+          Les directs ne peuvent pas être détectés tant que la chaîne YouTube n'est pas connectée dans la{' '}
           <SectionLink page="Configuration">configuration</SectionLink>.
         </p>
       )}

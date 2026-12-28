@@ -15,7 +15,7 @@ import type { SoundCloudApp } from '../radio/soundcloud-app.js'
 import { soundCloudTracksRoutes } from '../radio/soundcloud-tracks.js'
 import { STAND_IN_TRACKS } from '../radio/stand-in-tracks.js'
 import { channelVideosRoutes } from '../video/channel-videos.js'
-import type { VideoReads } from '../video/reads.js'
+import type { YouTubeLogin } from '../video/google-login-store.js'
 import { STAND_IN_VIDEOS } from '../video/stand-in-videos.js'
 import { youTubeStandIn } from '../video/youtube-stand-in.js'
 import { sessionsRoutes } from './routes.js'
@@ -43,9 +43,11 @@ beforeAll(async () => {
   const entered = { credentials: { clientId: 'id', clientSecret: 'secret', account, updatedBy: 'a', updatedAt: new Date() }, client: soundCloudStandIn }
   const soundcloud = { entered: async () => entered } as unknown as SoundCloudApp
   await app.register(soundCloudTracksRoutes, { soundcloud, sessions: store })
-  const credentials = { channelId: 'UCvMw4qUIPPwkcZmBRRS0vNA', apiKey: 'key', uploadsPlaylistId: 'UUvMw4qUIPPwkcZmBRRS0vNA', handle: null, updatedBy: 'a', updatedAt: new Date() }
-  const reads = { current: async () => ({ credentials, live: null, scheduled: [], error: null }) } as unknown as VideoReads
-  await app.register(channelVideosRoutes, { youtube: youTubeStandIn(), reads, sessions: store })
+  const login = {
+    accessToken: async () => ({ token: 'token', uploadsPlaylistId: 'UU' }),
+    saved: async () => ({ client: null, login: { connectedAt: new Date() } as YouTubeLogin }),
+  }
+  await app.register(channelVideosRoutes, { youtube: youTubeStandIn(), login, sessions: store })
 })
 
 afterAll(async () => {

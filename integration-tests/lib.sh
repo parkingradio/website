@@ -207,6 +207,29 @@ json() {
     request --header "Cookie: ${cookie}" --request "$1" ${body[@]+"${body[@]}"} "$2"
 }
 
+# start_login -- start connecting the YouTube channel, as the admin whose session is in `cookie`, and set `state` to the
+# state the browser comes back with, with the stand-in for Google.
+start_login() {
+    json POST "${BASE_URL}/api/admin/video/google-login/start"
+    expect_status 200
+    expect_body '"address":"/admin/configuration/youtube\?code=stand-in&state=[0-9a-f]{64}"'
+    state="$(body_field address | sed 's/.*state=//')"
+}
+
+# finish_login -- connect the channel with `state`.
+finish_login() {
+    json POST "${BASE_URL}/api/admin/video/google-login" "{\"code\":\"stand-in\",\"state\":\"${state}\"}"
+}
+
+# connect_youtube -- enter an OAuth client, and connect the stand-in's YouTube channel with it.
+connect_youtube() {
+    json PUT "${BASE_URL}/api/admin/video/google-client" '{"clientId":"integration.apps.googleusercontent.com","clientSecret":"stand-in"}'
+    expect_status 200
+    start_login
+    finish_login
+    expect_status 200
+}
+
 # wait_for_sql <query> -- wait, for up to 10 seconds, for the query to return true.
 wait_for_sql() {
     for _ in $(seq 1 100); do

@@ -1021,97 +1021,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/admin/video/credentials": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** The YouTube channel the site reads its lives from, and why the last read failed, if it did */
-        get: operations["get_youtube_credentials"];
-        /** Entering the YouTube channel and the key it is read with */
-        put: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path?: never;
-                cookie?: never;
-            };
-            requestBody: {
-                content: {
-                    "application/json": {
-                        /** @description The channel's id, trimmed: UC then 22 letters, digits, - or _ */
-                        channelId: string;
-                        /** @description The API key, only letters, digits, - or _. Trimmed, then between 1 and 200 characters */
-                        apiKey: string;
-                    };
-                };
-            };
-            responses: {
-                /** @description Default Response */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["VideoCredentials"];
-                    };
-                };
-                /** @description Default Response */
-                400: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["ApiError"];
-                    };
-                };
-                /** @description Default Response */
-                401: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["ApiError"];
-                    };
-                };
-                /** @description Default Response */
-                403: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["ApiError"];
-                    };
-                };
-                /** @description Default Response */
-                500: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["ApiError"];
-                    };
-                };
-                /** @description Default Response */
-                503: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["ApiError"];
-                    };
-                };
-            };
-        };
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/admin/video/live": {
         parameters: {
             query?: never;
@@ -1123,96 +1032,6 @@ export interface paths {
         get: operations["get_youtube_live"];
         put?: never;
         post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/admin/video/credentials/check": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Whether YouTube accepts a key and finds a channel, without saving them */
-        post: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path?: never;
-                cookie?: never;
-            };
-            requestBody: {
-                content: {
-                    "application/json": {
-                        /** @description The channel's id, trimmed: UC then 22 letters, digits, - or _ */
-                        channelId: string;
-                        /** @description The API key, only letters, digits, - or _. Trimmed, then between 1 and 200 characters */
-                        apiKey: string;
-                    };
-                };
-            };
-            responses: {
-                /** @description Default Response */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["Ok"];
-                    };
-                };
-                /** @description Default Response */
-                400: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["ApiError"];
-                    };
-                };
-                /** @description Default Response */
-                401: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["ApiError"];
-                    };
-                };
-                /** @description Default Response */
-                403: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["ApiError"];
-                    };
-                };
-                /** @description Default Response */
-                500: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["ApiError"];
-                    };
-                };
-                /** @description Default Response */
-                503: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["ApiError"];
-                    };
-                };
-            };
-        };
         delete?: never;
         options?: never;
         head?: never;
@@ -5049,7 +4868,7 @@ export interface components {
                 connectedBy: string;
                 /** Format: date-time */
                 connectedAt: string;
-                /** @description Why the login doesn't work anymore, or null when it does */
+                /** @description Why the last read of YouTube through it failed, e.g. because it doesn't work anymore, or null */
                 error: string | null;
             } | null;
         };
@@ -5646,25 +5465,11 @@ export interface components {
             start: string;
             end: string;
         };
-        VideoCredentials: {
-            /** @constant */
-            ok: true;
-            credentials: {
-                channelId: string;
-                /** @description The channel's handle, e.g. @parkingdotradio, or null when it has none or isn't known */
-                handle: string | null;
-                updatedBy: string;
-                /** Format: date-time */
-                updatedAt: string;
-                /** @description Why the last read of YouTube failed, or null */
-                error: string | null;
-            } | null;
-        };
         VideoLive: {
             /** @constant */
             ok: true;
-            /** @description Whether the YouTube credentials have been entered. Until they are, no live is detected */
-            credentialsEntered: boolean;
+            /** @description Whether the channel is connected, with its Google login. Until it is, no live is detected. Also true when its login couldn't be loaded to tell, which `error` then says */
+            connected: boolean;
             /** @description The live, or null when none is detected, e.g. while no read has succeeded, or once one has failed 5 minutes or more after the last that did */
             live: components["schemas"]["LiveVideo"] | null;
             /** @description The scheduled lives, the soonest first */
@@ -5679,7 +5484,7 @@ export interface components {
                  */
                 scheduledStart: string;
             }[];
-            /** @description Why the last read of YouTube failed, or null */
+            /** @description Why the last read of YouTube failed, e.g. because the channel's login doesn't work anymore, or null */
             error: string | null;
         };
         YouTubeVideo: {
@@ -6214,62 +6019,6 @@ export interface operations {
             };
         };
     };
-    get_youtube_credentials: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Default Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["VideoCredentials"];
-                };
-            };
-            /** @description Default Response */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiError"];
-                };
-            };
-            /** @description Default Response */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiError"];
-                };
-            };
-            /** @description Default Response */
-            500: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiError"];
-                };
-            };
-            /** @description Default Response */
-            503: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiError"];
-                };
-            };
-        };
-    };
     get_youtube_live: {
         parameters: {
             query?: never;
@@ -6308,15 +6057,6 @@ export interface operations {
             };
             /** @description Default Response */
             500: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiError"];
-                };
-            };
-            /** @description Default Response */
-            503: {
                 headers: {
                     [name: string]: unknown;
                 };

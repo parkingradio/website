@@ -75,22 +75,6 @@ export const soundcloudCredentials = pgTable(
   (table) => [check('soundcloud_credentials_single_row', sql`${table.id} = 1`)],
 )
 
-// The YouTube channel the server reads the lives from, and the API key it reads it with, as entered on the admin pages.
-// There is only ever one row, and none until they've been entered.
-export const youtubeCredentials = pgTable(
-  'youtube_credentials',
-  {
-    id: smallint('id').primaryKey().default(1),
-    channelId: text('channel_id').notNull(),
-    apiKey: text('api_key').notNull(),
-    uploadsPlaylistId: text('uploads_playlist_id').notNull(), // the channel's uploads, read with the channel when it was entered
-    handle: text('handle'), // the channel's handle, e.g. @parkingdotradio, read with it, or null when it has none
-    updatedBy: text('updated_by').notNull(), // the email of the team member who last changed them
-    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull(),
-  },
-  (table) => [check('youtube_credentials_single_row', sql`${table.id} = 1`)],
-)
-
 // The OAuth client that the server logs in to Google with, as entered on the admin pages. There is only ever one row, and
 // none until it's been entered.
 export const googleClient = pgTable(
@@ -105,7 +89,7 @@ export const googleClient = pgTable(
   (table) => [check('google_client_single_row', sql`${table.id} = 1`)],
 )
 
-// The Google login with which the server acts as the YouTube channel. There is only ever one row, and none while the
+// The Google login with which the server reads the YouTube channel. There is only ever one row, and none while the
 // channel isn't connected.
 export const youtubeLogin = pgTable(
   'youtube_login',
@@ -114,6 +98,7 @@ export const youtubeLogin = pgTable(
     refreshToken: text('refresh_token').notNull(),
     channelId: text('channel_id').notNull(), // the channel of the account that logged in
     handle: text('handle'), // its handle then, e.g. @parkingdotradio, or null when it had none
+    uploadsPlaylistId: text('uploads_playlist_id').notNull(), // the playlist of the channel's uploads
     clientId: text('client_id').notNull(), // the ID of the client it was made with, the only one it works with
     connectedBy: text('connected_by').notNull(), // the email of the team member who made it
     connectedAt: timestamp('connected_at', { withTimezone: true }).notNull(),

@@ -15,7 +15,7 @@ import { admin, colleague, resident } from '../env.ts'
 // is, either. The radio's rotation of sets is the exception: there's only one on each server, which the tests of
 // rotation.spec.ts change, then put back, in the engine's project that runs once per server (see `oncePerServer`). The set
 // on air, which the player shows on every page, can therefore change at any time, besides moving along with time: no
-// other test depends on which set it is. The YouTube credentials, the channel's Google login and the lives of the
+// other test depends on which set it is. The YouTube channel's Google login and the lives of the
 // stand-in for YouTube are the other exception: a live is on the radio, so every page would show one, and only the
 // tests of stand-in-lives.spec.ts change them, once every other test of their engine has run (see
 // playwright.config.ts). A test that needs a live fakes it for its own page instead (see `withLive`).

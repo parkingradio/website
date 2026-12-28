@@ -104,7 +104,7 @@ export const SCOPE_DESCRIPTIONS: Record<string, { text: string; except: string[]
       "gérer l'équipe et les applications connectées",
       "choisir les destinataires de l'envoi des candidatures par e-mail",
       'changer la connexion SoundCloud',
-      'changer la connexion YouTube',
+      'voir ou changer la connexion YouTube',
       'voir ou changer la connexion Discord du chat',
       'ajouter, modifier ou retirer les calendriers externes',
       'voir ou changer les features de la page Configuration',

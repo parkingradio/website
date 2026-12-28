@@ -1,20 +1,21 @@
 import type { FastifyInstance } from 'fastify'
 import { z } from 'zod'
+import { withoutValues } from '../api/errors.js'
 import { ApiError, Timestamp, Total, firstIssue, zodRoutes } from '../api/schemas.js'
 import { cachedFor } from '../core/cache.js'
 import { youtubeVideoUrl } from '../sessions/links.js'
 import { RecordingSet, linkedSets, recordingsList, recordingsQuery } from '../sessions/recordings.js'
 import type { SessionsStore } from '../sessions/store.js'
-import type { YouTubeCredentials } from './credentials.js'
-import type { VideoReads } from './reads.js'
-import { NOT_LOADED } from './routes.js'
+import type { YouTubeLogin } from './google-login-store.js'
+import type { GoogleLogin } from './google-login.js'
+import { GoogleRefused } from './google.js'
 import type { YouTube } from './youtube.js'
 
 // The YouTube channel's public videos, read when the team asks for them, each with the set it's linked to, if any (see
 // "The channel's videos" in docs/design/server/video.md).
 
 // How long the outcome of a read, successful or not, is kept: longer than SoundCloud's tracks, since every read costs
-// some of the key's daily quota, which the lives are read with too.
+// some of the daily quota, which the lives are read with too.
 export const VIDEOS_KEPT_FOR_MS = 5 * 60 * 1000
 
 const YouTubeVideo = z
@@ -29,12 +30,13 @@ const YouTubeVideo = z
   .meta({ id: 'YouTubeVideo' })
 type Video = Omit<z.infer<typeof YouTubeVideo>, 'set'>
 
-const NOT_ENTERED: ApiError = { ok: false, error: 'The YouTube credentials have not been entered yet' }
+const NOT_CONNECTED: ApiError = { ok: false, error: 'The YouTube channel is not connected' }
 const UNAVAILABLE: ApiError = { ok: false, error: "YouTube's videos cannot be read right now" }
 
-// The channel's videos, read through `credentials`.
-async function readVideos(youtube: YouTube, { apiKey, uploadsPlaylistId }: YouTubeCredentials): Promise<Video[]> {
-  return (await youtube.videos(apiKey, uploadsPlaylistId)).map(({ id, title, publishedAt, liveStartedAt }) => ({
+// The channel's videos, or null when it was disconnected meanwhile.
+async function readVideos(youtube: YouTube, login: Pick<GoogleLogin, 'accessToken'>): Promise<Video[] | null> {
+  const access = await login.accessToken()
+  return access && (await youtube.videos(access.token, access.uploadsPlaylistId)).map(({ id, title, publishedAt, liveStartedAt }) => ({
     id,
     url: youtubeVideoUrl(id),
     title,
@@ -45,21 +47,21 @@ async function readVideos(youtube: YouTube, { apiKey, uploadsPlaylistId }: YouTu
 
 export async function channelVideosRoutes(
   app: FastifyInstance,
-  { youtube, reads, sessions }: { youtube: YouTube; reads: VideoReads; sessions: Pick<SessionsStore, 'listSets'> },
+  { youtube, login, sessions }: { youtube: YouTube; login: Pick<GoogleLogin, 'accessToken' | 'saved'>; sessions: Pick<SessionsStore, 'listSets'> },
 ) {
   const api = zodRoutes(app)
   // The messages of the time range's schemas are whole sentences, which are sent as they are.
   app.setSchemaErrorFormatter(firstIssue)
-  // What was read through the credentials entered last, or null when it failed, kept for VIDEOS_KEPT_FOR_MS: another
-  // channel, or another key, reads them again.
+  // What was read, or null when it failed, kept for VIDEOS_KEPT_FOR_MS: connecting the channel again reads them again.
   const videos = cachedFor(
-    (credentials: YouTubeCredentials) =>
-      readVideos(youtube, credentials).catch((error: unknown) => {
-        // YouTube's own errors never have the key (see youtube.ts).
-        app.log.error(error, "Failed to read the YouTube channel's videos")
+    () =>
+      readVideos(youtube, login).catch((error: unknown) => {
+        // The reads of the lives already log an error once the login doesn't work anymore (see reads.ts).
+        const level = error instanceof GoogleRefused ? 'warn' : 'error'
+        app.log[level]({ err: withoutValues(error) }, "Failed to read the YouTube channel's videos")
         return null
       }),
-    (a, b) => a.channelId === b.channelId && a.apiKey === b.apiKey,
+    (a: YouTubeLogin, b: YouTubeLogin) => a.connectedAt.getTime() === b.connectedAt.getTime(),
     (_, startedAt) => startedAt + VIDEOS_KEPT_FOR_MS,
   )
 
@@ -77,10 +79,9 @@ export async function channelVideosRoutes(
       },
     },
     async (request, reply) => {
-      const current = await reads.current()
-      if (current === undefined) return reply.status(503).send(NOT_LOADED)
-      if (current === null) return reply.status(503).send(NOT_ENTERED)
-      const read = await videos(current.credentials)
+      const { login: connected } = await login.saved()
+      if (!connected) return reply.status(503).send(NOT_CONNECTED)
+      const read = await videos(connected)
       if (!read) return reply.status(503).send(UNAVAILABLE)
       const dateOf = (video: Video) => video.liveStartedAt ?? video.publishedAt
       const listed = recordingsList(read, dateOf, await linkedSets(sessions, (set) => set.youtubeVideoId), request.query)

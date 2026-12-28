@@ -5,9 +5,10 @@ import { logWithRequest } from '../core/logger.js'
 import { CannotConnect } from './google-login.js'
 import type { GoogleLogin } from './google-login.js'
 import { GoogleRefused, GoogleUnavailable } from './google.js'
+import type { VideoReads } from './reads.js'
 
-// The Google login with which the server acts as the YouTube channel, and the OAuth client it's made with (see "The
-// channel's Google login" in docs/design/server/video.md).
+// The Google login with which the server reads the YouTube channel, and the OAuth client it's made with (see "The login
+// and its client" in docs/design/server/video.md).
 
 const CLIENT_ID = /^[A-Za-z0-9-]+\.apps\.googleusercontent\.com$/
 const ClientRequest = z.object({
@@ -32,7 +33,7 @@ const GoogleLoginResponse = z
         handle: z.string().nullable().meta({ description: "The channel's handle when it was connected, e.g. @parkingdotradio, or null when it had none" }),
         connectedBy: z.string(),
         connectedAt: Timestamp,
-        error: z.string().nullable().meta({ description: "Why the login doesn't work anymore, or null when it does" }),
+        error: z.string().nullable().meta({ description: "Why the last read of YouTube through it failed, e.g. because it doesn't work anymore, or null" }),
       })
       .nullable()
       .meta({ description: "The login, or null while the channel isn't connected" }),
@@ -55,12 +56,12 @@ async function failureOf(request: FastifyRequest, work: Promise<void>): Promise<
   }
 }
 
-export async function googleLoginRoutes(app: FastifyInstance, { login }: { login: GoogleLogin }) {
+export async function googleLoginRoutes(app: FastifyInstance, { login, reads }: { login: GoogleLogin; reads: Pick<VideoReads, 'current' | 'refresh'> }) {
   const api = zodRoutes(app)
 
   // Field by field, so that no secret can end up in it, even before the response's schema leaves it out.
   async function status(): Promise<GoogleLoginResponse> {
-    const { client, login: connected } = await login.status()
+    const [{ client, login: connected }, read] = await Promise.all([login.saved(), reads.current()])
     return {
       ok: true,
       redirectAddress: login.redirectAddress,
@@ -70,7 +71,7 @@ export async function googleLoginRoutes(app: FastifyInstance, { login }: { login
         handle: connected.handle,
         connectedBy: connected.connectedBy,
         connectedAt: connected.connectedAt.toISOString(),
-        error: connected.error,
+        error: read?.error ?? null,
       },
     }
   }
@@ -122,6 +123,7 @@ export async function googleLoginRoutes(app: FastifyInstance, { login }: { login
       if (failed) return reply.status(failed.status).send(failed.body)
       await login.saveClient({ ...request.body, updatedBy: request.user!.email, updatedAt: new Date() })
       request.log.info({ by: request.user!.id }, 'Changed the OAuth client of the Google login')
+      await reads.refresh()
       return status()
     },
   )
@@ -141,7 +143,7 @@ export async function googleLoginRoutes(app: FastifyInstance, { login }: { login
     },
     async (request, reply) => {
       const address = await login.begin(request.user!.id)
-      if (!address) return reply.status(409).send({ ok: false, error: 'The OAuth client and the YouTube credentials have to be entered first' })
+      if (!address) return reply.status(409).send({ ok: false, error: 'The OAuth client has to be entered first' })
       return { ok: true as const, address }
     },
   )
@@ -160,6 +162,7 @@ export async function googleLoginRoutes(app: FastifyInstance, { login }: { login
     async (request, reply) => {
       const failed = await failureOf(request, login.connect(request.body, request.user!))
       if (failed) return reply.status(failed.status).send(failed.body)
+      await reads.refresh()
       return status()
     },
   )
@@ -178,6 +181,7 @@ export async function googleLoginRoutes(app: FastifyInstance, { login }: { login
       const failed = await failureOf(request, login.disconnect(request.user!))
       // Whatever the reason, the login is still there, and can be disconnected later.
       if (failed) return reply.status(503).send(failed.body)
+      await reads.refresh()
       return status()
     },
   )

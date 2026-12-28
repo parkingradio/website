@@ -30,9 +30,6 @@ type Props<Saved> = {
   // Another field that's shown, after the secret, e.g. Parking Radio's SoundCloud account: its label, how it's named in
   // a sentence, and its value in the credentials that are saved, which the form starts with, as it does once they're saved.
   other?: { label: string; noun: string; of: (saved: Saved | null) => string }
-  // What's shown under the field of the one that's shown, of the credentials that are saved, e.g. the YouTube channel's
-  // handle.
-  idNote?: (saved: Saved | null) => ReactNode
   // The service, e.g. "SoundCloud", which the check mark of verified credentials names.
   service: string
   // Asks the server whether the service accepts the credentials, without saving them.
@@ -46,12 +43,11 @@ type Props<Saved> = {
 }
 
 export function CredentialsForm<Saved>(props: Props<Saved>) {
-  const { saved: loaded, savedId, labels, nouns, other: otherField, idNote, service, check, save, status, children } = props
+  const { saved: loaded, savedId, labels, nouns, other: otherField, service, check, save, status, children } = props
   const [saved, setSaved] = useState(loaded)
   const [id, setId] = useState(savedId)
   const [secret, setSecret] = useState('')
   const [other, setOther] = useState(otherField?.of(loaded) ?? '')
-  const note = idNote?.(saved)
   // The credentials the service accepted the last time they were verified.
   const [verified, setVerified] = useState<TypedCredentials | null>(null)
   const [busy, setBusy] = useState(false)
@@ -113,8 +109,6 @@ export function CredentialsForm<Saved>(props: Props<Saved>) {
             required
           />
         </label>
-        {/* Outside the label, so that it isn't part of the field's name. */}
-        {note && <p className="admin-hint">{note}</p>}
         <label>
           {labels.secret}
           <input

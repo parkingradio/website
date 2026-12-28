@@ -154,7 +154,7 @@ resource "aws_cloudwatch_log_metric_filter" "youtube" {
 # The lives are read every 30 seconds: mostly failed reads for 10 minutes.
 resource "aws_cloudwatch_metric_alarm" "youtube" {
   alarm_name        = "${local.stack_name}-youtube"
-  alarm_description = "The server has failed to read YouTube for 10 minutes, e.g. past the key's daily quota, so lives aren't detected: see ${aws_cloudwatch_log_group.server.name}."
+  alarm_description = "The server has failed to read YouTube for 10 minutes, e.g. past its daily quota, or because the channel's Google login doesn't work anymore, so lives aren't detected: see ${aws_cloudwatch_log_group.server.name}."
 
   namespace           = local.stack_name
   metric_name         = aws_cloudwatch_log_metric_filter.youtube.metric_transformation[0].name

@@ -461,7 +461,7 @@ leaves the offset as it is.
 A set's cover is a picture of it that apps can show with it: its video's thumbnail on YouTube, which the team chooses in
 YouTube Studio, not through the API. `cover` is the thumbnail's 1280 × 720 size,
 `https://i.ytimg.com/vi/<id>/maxresdefault.jpg`, once the server has found that YouTube has it at that address, which it
-asks without the YouTube credentials. It's null when the set has no video, when YouTube doesn't have that size of its
+asks without the channel's Google login. It's null when the set has no video, when YouTube doesn't have that size of its
 thumbnail, e.g. until some time after a live has ended, or for a video under 720p, and while it isn't known yet, so that
 apps never show the 120 × 90 grey placeholder that YouTube gives for a thumbnail it doesn't have. YouTube's answer is
 the status of a request for the thumbnail: 200 when it has it, and 404 when it doesn't. Any other status, or none, e.g.

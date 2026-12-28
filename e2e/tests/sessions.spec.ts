@@ -342,7 +342,7 @@ test('a takeover and its set are given the applications they come from in their 
 })
 
 // The stand-in for SoundCloud lists Parking Radio's tracks, some of which are the seeded sets' (see seed-data.ts), while
-// the YouTube channel's videos can't be read, without YouTube credentials (see global-setup.ts). The set is given links
+// the YouTube channel's videos can't be read, since it isn't connected (see global-setup.ts). The set is given links
 // of its own, since tests run side by side against the same server, and must leave the seeded tracks as they are.
 test("a set's track is picked among Parking Radio's, or given by its link, and so is its video while YouTube can't be read", async ({ page }, testInfo) => {
   const { unique, day, youtubeVideo } = own(testInfo)

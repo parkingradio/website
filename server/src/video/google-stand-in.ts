@@ -1,8 +1,7 @@
 import type { Google } from './google.js'
-import { STAND_IN_HANDLE } from './youtube-stand-in.js'
 
-// The channel that's always connected: Parking Radio's, which the seed and the tests enter with the YouTube credentials.
-const STAND_IN_CHANNEL_ID = 'UCvMw4qUIPPwkcZmBRRS0vNA'
+// The channel that's always connected: Parking Radio's.
+const STAND_IN_CHANNEL = { id: 'UCvMw4qUIPPwkcZmBRRS0vNA', handle: '@parkingdotradio', uploadsPlaylistId: 'UUvMw4qUIPPwkcZmBRRS0vNA' }
 
 // What the server uses in place of Google with YOUTUBE_STAND_IN, e.g. in development and in tests, so that nothing reaches
 // it (see "YouTube" in the README). It accepts any client, which the routes have checked the format of, and any code, and
@@ -20,7 +19,7 @@ export const googleStandIn: Google = {
   },
   async revoke() {},
   async channel() {
-    return { id: STAND_IN_CHANNEL_ID, handle: STAND_IN_HANDLE }
+    return STAND_IN_CHANNEL
   },
 }
 

@@ -17,7 +17,6 @@ import { soundCloudApp } from './radio/soundcloud-app.js'
 import { soundCloudCredentialsStore } from './radio/soundcloud-credentials.js'
 import { rotationStore } from './radio/rotation-store.js'
 import { trackReads } from './radio/track-reads.js'
-import { youTubeCredentialsStore } from './video/credentials.js'
 import { google } from './video/google.js'
 import { googleLogin } from './video/google-login.js'
 import { googleLoginStore } from './video/google-login-store.js'
@@ -72,22 +71,20 @@ const calendarFeedReads = calendarReads({ feeds: calendarFeeds, log: app.log, re
 const soundcloud = soundCloudApp(config.soundcloudStandIn ? () => soundCloudStandIn : soundCloudClient, soundCloudCredentialsStore(db))
 const rotation = rotationStore(db)
 const rotationTrackReads = trackReads({ store: rotation, soundcloud, log: app.log })
-// And for the reads of YouTube, or its stand-in (see video/youtube-stand-in.ts), for the video and the lives.
+// And for the reads of YouTube, or its stand-in (see video/youtube-stand-in.ts), for the lives.
 const youtubeStandIn = config.youtubeStandIn ? youTubeStandIn() : null
-const youtubeCredentials = youTubeCredentialsStore(db)
 const youtubeClient = youtubeStandIn ?? youtube
-const youtubeReads = videoReads({ youtube: youtubeClient, credentials: youtubeCredentials, log: app.log })
-// And for the checks of the channel's Google login, with Google, or its stand-in.
+// The channel's Google login, which it's read through, with Google, or its stand-in.
 const youtubeLogin = googleLogin({
   google: config.youtubeStandIn ? googleStandIn : google,
   store: googleLoginStore(db),
-  credentials: youtubeCredentials,
   siteOrigin: config.siteOrigin,
   log: app.log,
 })
+const youtubeReads = videoReads({ youtube: youtubeClient, login: youtubeLogin, log: app.log })
 // And for the checks of the thumbnails of sets' videos, for their covers, on YouTube, or its stand-in.
 const covers = coverChecks({ store: coversStore(db), youtube: youtubeClient, log: app.log })
-const backgroundTasks = [backfill, calendarFeedReads, rotationTrackReads, youtubeReads, youtubeLogin, covers]
+const backgroundTasks = [backfill, calendarFeedReads, rotationTrackReads, youtubeReads, covers]
 app.addHook('preClose', async () => backgroundTasks.forEach((task) => task.stop()))
 app.addHook('onClose', () => db.$client.end())
 // After the database's hook, since Fastify runs the onClose hooks of the root instance from the last one added: the
@@ -124,7 +121,6 @@ await registerRoutes(app, {
   rotation,
   trackReads: rotationTrackReads,
   youtube: youtubeClient,
-  youtubeCredentials,
   videoReads: youtubeReads,
   googleLogin: youtubeLogin,
   coverChecks: covers,

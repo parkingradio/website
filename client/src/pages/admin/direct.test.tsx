@@ -14,7 +14,7 @@ const SCHEDULED = [
 
 function answer(fields: Partial<Schema<'VideoLive'>> | 'failure') {
   mockFetch({
-    [URL]: fields === 'failure' ? { ok: false, error: 'The YouTube credentials cannot be loaded right now' } : { ok: true, credentialsEntered: true, live: null, scheduled: [], error: null, ...fields },
+    [URL]: fields === 'failure' ? { ok: false, error: 'Internal server error' } : { ok: true, connected: true, live: null, scheduled: [], error: null, ...fields },
   })
 }
 
@@ -77,12 +77,12 @@ describe('En direct', () => {
     ).toBeInTheDocument()
   })
 
-  it('says that lives need the credentials, linking to the configuration, until they are entered', async () => {
-    answer({ credentialsEntered: false })
+  it('says that lives need the channel, linking to the configuration, until it is connected', async () => {
+    answer({ connected: false })
     renderPage()
 
     expect(await screen.findByText(/^Les directs ne peuvent pas être détectés/)).toHaveTextContent(
-      "Les directs ne peuvent pas être détectés tant que les identifiants YouTube n'ont pas été entrés dans la configuration.",
+      "Les directs ne peuvent pas être détectés tant que la chaîne YouTube n'est pas connectée dans la configuration.",
     )
     // Not an error: a state the page is in until then.
     expect(screen.queryByRole('alert')).not.toBeInTheDocument()
@@ -90,7 +90,7 @@ describe('En direct', () => {
   })
 
   it("says it to staff without the link, since Configuration isn't for them", async () => {
-    answer({ credentialsEntered: false })
+    answer({ connected: false })
     renderPage('staff')
 
     expect(await screen.findByText(/^Les directs ne peuvent pas être détectés/)).toHaveTextContent(/dans la configuration\.$/)
@@ -101,7 +101,7 @@ describe('En direct', () => {
     answer('failure')
     renderPage()
 
-    expect(await screen.findByRole('alert')).toHaveTextContent("Le direct n'a pas pu être chargé : The YouTube credentials cannot be loaded right now")
+    expect(await screen.findByRole('alert')).toHaveTextContent("Le direct n'a pas pu être chargé : Internal server error")
     expect(screen.queryByText('Aucun direct détecté.')).not.toBeInTheDocument()
   })
 

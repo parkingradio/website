@@ -395,9 +395,9 @@ link to another set's says so, naming it, e.g. « Cette piste est celle d'un aut
 TAKEOVER, sam. 14 nov. 2026). », and leaving "SoundCloud" with a private link says « Ce lien est privé : seules les
 pistes publiques sont acceptées. ». Once a track or a video is picked, the form links to it, showing its address. The
 fields don't wait for the lists: until they're read, or when they can't be, e.g. until the credentials they're read with
-are entered, only none and links can be picked, and the field says when they couldn't be read. "YouTube" then says to
-paste the video's link, which the server doesn't check against YouTube, but "SoundCloud" doesn't: the server reads a
-set's new track from SoundCloud.
+are entered, or the YouTube channel is connected, only none and links can be picked, and the field says when they
+couldn't be read. "YouTube" then says to paste the video's link, which the server doesn't check against YouTube, but
+"SoundCloud" doesn't: the server reads a set's new track from SoundCloud.
 
 When the artists can't be loaded, the form says so: the set's performers stay, but others can't be picked, and changing
 them leaves the set's genres as they are, since their genres aren't known. On a takeover's page, or its sets' pages, its

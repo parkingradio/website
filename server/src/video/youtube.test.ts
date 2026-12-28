@@ -1,9 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { NOT_AN_API_KEY, YouTubeKeyRefused, youtube } from './youtube.js'
+import { YouTubeTokenRefused, youtube } from './youtube.js'
 
-const KEY = 'AIza-the-key'
-const CHANNEL_ID = 'UCvMw4qUIPPwkcZmBRRS0vNA'
+const TOKEN = 'the-access-token'
 const UPLOADS = 'UUvMw4qUIPPwkcZmBRRS0vNA'
 
 const fetchMock = vi.fn<(url: string, init: RequestInit) => Promise<Response>>()
@@ -18,7 +17,17 @@ function failure(status: number, reason: string, message: string) {
   return () => Response.json({ error: { code: status, message, errors: [{ message, domain: 'global', reason }] } }, { status })
 }
 
-const lastUrl = () => new URL(fetchMock.mock.calls.at(-1)![0])
+const urls = () => fetchMock.mock.calls.map(([url]) => new URL(url))
+
+type Details = { scheduledStartTime?: string; actualStartTime?: string; actualEndTime?: string }
+// A video as YouTube answers it: an upload that's public, unless told otherwise.
+const video = (id: string, liveBroadcastContent = 'none', liveStreamingDetails?: Details, privacyStatus = 'public') => ({
+  kind: 'youtube#video',
+  id,
+  snippet: { title: `Title of ${id}`, publishedAt: '2026-10-01T12:00:00Z', liveBroadcastContent },
+  status: { privacyStatus },
+  ...(liveStreamingDetails && { liveStreamingDetails }),
+})
 
 describe('youtube', () => {
   beforeEach(() => {
@@ -30,163 +39,22 @@ describe('youtube', () => {
     vi.unstubAllGlobals()
   })
 
-  describe('channel', () => {
-    it("reads the channel's uploads and handle in a single request, sending the key in a header rather than in the URL", async () => {
-      const channel = { snippet: { customUrl: '@parkingdotradio' }, contentDetails: { relatedPlaylists: { uploads: UPLOADS, likes: '' } } }
-      youtubeAnswers(() => Response.json({ items: [channel] }))
-
-      expect(await youtube.channel(KEY, CHANNEL_ID)).toEqual({ uploadsPlaylistId: UPLOADS, handle: '@parkingdotradio' })
-
-      expect(fetchMock).toHaveBeenCalledOnce()
-      const [url, init] = fetchMock.mock.calls[0]
-      expect(url).toBe(
-        `https://www.googleapis.com/youtube/v3/channels?${new URLSearchParams({ part: 'snippet,contentDetails', id: CHANNEL_ID, fields: 'items(snippet/customUrl,contentDetails/relatedPlaylists/uploads)' })}`,
-      )
-      expect(new Headers(init.headers).get('x-goog-api-key')).toBe(KEY)
-      expect(url).not.toContain(KEY)
-    })
-
-    it("reads no handle when YouTube leaves out the channel's snippet, which only has what was asked of it", async () => {
-      youtubeAnswers(() => Response.json({ items: [{ contentDetails: { relatedPlaylists: { uploads: UPLOADS } } }] }))
-
-      expect(await youtube.channel(KEY, CHANNEL_ID)).toEqual({ uploadsPlaylistId: UPLOADS, handle: null })
-    })
-
-    it.each([
-      ['in any script', '@パーキング', '@パーキング'],
-      ['without one', undefined, null],
-      ['with an older custom address rather than a handle', 'parkingradio', null],
-      ['with something that is not one', '@parking radio', null],
-    ])("reads the channel's handle %s", async (_, customUrl, handle) => {
-      youtubeAnswers(() => Response.json({ items: [{ snippet: { customUrl }, contentDetails: { relatedPlaylists: { uploads: UPLOADS } } }] }))
-
-      expect(await youtube.channel(KEY, CHANNEL_ID)).toEqual({ uploadsPlaylistId: UPLOADS, handle })
-    })
-
-    it('encodes the channel id in the query', async () => {
-      youtubeAnswers(() => Response.json({}))
-
-      await youtube.channel(KEY, 'UC&part=snippet')
-
-      expect(lastUrl().searchParams.getAll('id')).toEqual(['UC&part=snippet'])
-      expect(lastUrl().searchParams.getAll('part')).toEqual(['snippet,contentDetails'])
-    })
-
-    it('is null when YouTube finds no such channel', async () => {
-      youtubeAnswers(() => Response.json({ kind: 'youtube#channelListResponse', pageInfo: { totalResults: 0 } }))
-
-      expect(await youtube.channel(KEY, CHANNEL_ID)).toBeNull()
-    })
-
-    it('fails when YouTube answers with more than one channel', async () => {
-      const channel = { snippet: {}, contentDetails: { relatedPlaylists: { uploads: UPLOADS } } }
-      youtubeAnswers(() => Response.json({ items: [channel, channel] }))
-
-      await expect(youtube.channel(KEY, CHANNEL_ID)).rejects.toThrow(/^Unexpected answer from YouTube to \/channels: /)
-    })
-
-    it.each([
-      [400, 'badRequest', 'API key not valid. Please pass a valid API key.'],
-      [403, 'accessNotConfigured', 'YouTube Data API v3 has not been used in project 123 before or it is disabled.'],
-      [403, 'forbidden', 'Requests to this API youtube method youtube.api.v3.V3DataChannelService.List are blocked.'],
-    ])('says that YouTube refused the key, and why, when it answers %i %s', async (status, reason, message) => {
-      youtubeAnswers(failure(status, reason, message))
-
-      const failed = youtube.channel(KEY, CHANNEL_ID)
-
-      await expect(failed).rejects.toBeInstanceOf(YouTubeKeyRefused)
-      await expect(failed).rejects.toThrow(`YouTube refused this key: ${message}`)
-    })
-
-    it.each(['quotaExceeded', 'dailyLimitExceeded', 'rateLimitExceeded', 'userRateLimitExceeded'])(
-      "doesn't take YouTube refusing requests for now (%s) for a refused key",
-      async (reason) => {
-        youtubeAnswers(failure(403, reason, 'The request cannot be completed because you have exceeded your quota.'))
-
-        const failed = youtube.channel(KEY, CHANNEL_ID)
-
-        await expect(failed).rejects.not.toBeInstanceOf(YouTubeKeyRefused)
-        await expect(failed).rejects.toThrow('YouTube refuses requests for now: The request cannot be completed because you have exceeded your quota.')
-      },
-    )
-
-    it('keeps the key out of what YouTube says', async () => {
-      youtubeAnswers(failure(400, 'badRequest', `API key ${KEY} not valid.`))
-
-      await expect(youtube.channel(KEY, CHANNEL_ID)).rejects.toThrow('YouTube refused this key: API key [key] not valid.')
-    })
-
-    it("says when YouTube can't be reached, or answers unexpectedly", async () => {
-      fetchMock.mockRejectedValue(new TypeError('fetch failed'))
-      await expect(youtube.channel(KEY, CHANNEL_ID)).rejects.toThrow('YouTube cannot be reached: fetch failed')
-
-      youtubeAnswers(() => new Response('<html>Bad gateway</html>', { status: 502 }))
-      await expect(youtube.channel(KEY, CHANNEL_ID)).rejects.toThrow('YouTube responded to /channels with 502: 502')
-
-      youtubeAnswers(failure(500, 'backendError', 'Backend Error'))
-      await expect(youtube.channel(KEY, CHANNEL_ID)).rejects.toThrow('YouTube responded to /channels with 500: Backend Error')
-    })
-
-    it("says why YouTube can't be reached, which fetch gives as its error's cause, without keeping that error", async () => {
-      const cause = Object.assign(new Error(`getaddrinfo ENOTFOUND www.googleapis.com (${KEY})`), { code: 'ENOTFOUND' })
-      fetchMock.mockRejectedValue(new TypeError('fetch failed', { cause }))
-
-      const failed = youtube.channel(KEY, CHANNEL_ID)
-
-      await expect(failed).rejects.toThrow(new Error('YouTube cannot be reached: getaddrinfo ENOTFOUND www.googleapis.com ([key])'))
-      await expect(failed).rejects.not.toHaveProperty('cause')
-    })
-
-    it("gives the code of fetch's cause when its message is blank, e.g. when none of YouTube's addresses can be reached", async () => {
-      const cause = Object.assign(new AggregateError([new Error('connect ECONNREFUSED 142.250.0.1:443')], ''), { code: 'ECONNREFUSED' })
-      fetchMock.mockRejectedValue(new TypeError('fetch failed', { cause }))
-
-      await expect(youtube.channel(KEY, CHANNEL_ID)).rejects.toThrow(new Error('YouTube cannot be reached: ECONNREFUSED'))
-    })
-
-    it.each([
-      ['a key with a line break, which fetch would refuse with an error that quotes the header', 'AIza-the\nkey'],
-      ['a key with a letter past U+00FF', 'AIza-the-keyŁ'],
-      ['a key with a letter Latin-1 has', 'AIza-the-key\u00e9'],
-      ['a key with a space', 'AIza the-key'],
-      ['a blank key', ''],
-    ])('refuses %s before sending any request, without quoting it', async (_, key) => {
-      const failed = youtube.channel(key, CHANNEL_ID)
-
-      await expect(failed).rejects.toBeInstanceOf(YouTubeKeyRefused)
-      await expect(failed).rejects.toThrow(new Error(NOT_AN_API_KEY))
-      expect(fetchMock).not.toHaveBeenCalled()
-    })
-  })
-
   describe('uploads', () => {
-    const upload = (videoId: unknown) => ({ kind: 'youtube#playlistItem', contentDetails: { videoId, videoPublishedAt: '2026-10-01T12:00:00Z' } })
-    type Details = { scheduledStartTime?: string; actualStartTime?: string; actualEndTime?: string }
-    const video = (id: string, liveBroadcastContent = 'none', liveStreamingDetails?: Details, privacyStatus = 'public') => ({
-      kind: 'youtube#video',
-      id,
-      snippet: { title: `Title of ${id}`, publishedAt: '2026-10-01T12:00:00Z', liveBroadcastContent },
-      status: { privacyStatus },
-      ...(liveStreamingDetails && { liveStreamingDetails }),
-    })
-
     // Answers the request for the uploads with `ids`, and the one for their videos with `videos`.
     function answers(ids: unknown[], videos: unknown[] = []) {
       fetchMock.mockImplementation(async (url) =>
-        Response.json(new URL(url).pathname.endsWith('/playlistItems') ? { items: ids.map(upload) } : { items: videos }),
+        Response.json(new URL(url).pathname.endsWith('/playlistItems') ? { items: ids.map((videoId) => ({ contentDetails: { videoId } })) } : { items: videos }),
       )
     }
-
-    const urls = () => fetchMock.mock.calls.map(([url]) => new URL(url))
 
     it('reads the 50 newest uploads, then their videos, with two requests', async () => {
       answers(['dQw4w9WgXcQ', 'aBcDeFgHiJk'], [video('dQw4w9WgXcQ'), video('aBcDeFgHiJk')])
 
-      expect(await youtube.uploads(KEY, UPLOADS)).toEqual({ lives: [], scheduled: [] })
+      expect(await youtube.uploads(TOKEN, UPLOADS)).toEqual({ lives: [], scheduled: [] })
 
       const [uploads, videos] = urls()
       expect(uploads.pathname).toBe('/youtube/v3/playlistItems')
-      expect(Object.fromEntries(uploads.searchParams)).toEqual({ part: 'contentDetails', playlistId: UPLOADS, maxResults: '50', fields: 'items/contentDetails/videoId' })
+      expect(Object.fromEntries(uploads.searchParams)).toEqual({ part: 'contentDetails', playlistId: UPLOADS, maxResults: '50', fields: 'nextPageToken,items/contentDetails/videoId' })
       expect(videos.pathname).toBe('/youtube/v3/videos')
       expect(Object.fromEntries(videos.searchParams)).toEqual({
         part: 'snippet,status,liveStreamingDetails',
@@ -195,8 +63,8 @@ describe('youtube', () => {
           'items(id,snippet(title,publishedAt,liveBroadcastContent),status(privacyStatus),liveStreamingDetails(scheduledStartTime,actualStartTime,actualEndTime))',
       })
       for (const [url, init] of fetchMock.mock.calls) {
-        expect(new Headers(init.headers).get('x-goog-api-key')).toBe(KEY)
-        expect(url).not.toContain(KEY)
+        expect(new Headers(init.headers).get('authorization')).toBe(`Bearer ${TOKEN}`)
+        expect(url).not.toContain(TOKEN)
       }
     })
 
@@ -213,7 +81,7 @@ describe('youtube', () => {
         ],
       )
 
-      expect((await youtube.uploads(KEY, UPLOADS)).lives).toEqual([
+      expect((await youtube.uploads(TOKEN, UPLOADS)).lives).toEqual([
         { id: 'liveNow0001', title: 'Title of liveNow0001', startedAt: new Date('2026-10-01T11:04:12Z') },
         { id: 'liveNow0002', title: 'Title of liveNow0002', startedAt: new Date('2026-10-01T13:30:00.500Z') },
       ])
@@ -230,7 +98,7 @@ describe('youtube', () => {
         ],
       )
 
-      expect(await youtube.uploads(KEY, UPLOADS)).toEqual({
+      expect(await youtube.uploads(TOKEN, UPLOADS)).toEqual({
         lives: [],
         scheduled: [
           { id: 'scheduled01', title: 'Title of scheduled01', scheduledStart: new Date('2026-10-03T01:00:00Z') },
@@ -245,11 +113,11 @@ describe('youtube', () => {
         video('hiddenNext1', 'upcoming', { scheduledStartTime: '2026-10-02T01:00:00Z' }, privacyStatus),
       ]
       answers(['hiddenLive1', 'hiddenNext1'], hidden)
-      expect(await youtube.uploads(KEY, UPLOADS)).toEqual({ lives: [], scheduled: [] })
+      expect(await youtube.uploads(TOKEN, UPLOADS)).toEqual({ lives: [], scheduled: [] })
 
       const [live, scheduled] = [video('publicLive1', 'live', { actualStartTime: '2026-10-01T11:00:00Z' }), video('publicNext1', 'upcoming', { scheduledStartTime: '2026-10-03T01:00:00Z' })]
       answers(['hiddenLive1', 'hiddenNext1', 'publicLive1', 'publicNext1'], [...hidden, live, scheduled])
-      const read = await youtube.uploads(KEY, UPLOADS)
+      const read = await youtube.uploads(TOKEN, UPLOADS)
       expect(read.lives.map(({ id }) => id)).toEqual(['publicLive1'])
       expect(read.scheduled.map(({ id }) => id)).toEqual(['publicNext1'])
     })
@@ -257,21 +125,21 @@ describe('youtube', () => {
     it('leaves out a private video whatever else is missing of it, but fails for a public one, or one without a status', async () => {
       const live = video('publicLive1', 'live', { actualStartTime: '2026-10-01T11:00:00Z' })
       answers(['hiddenLive1', 'publicLive1'], [{ id: 'hiddenLive1', status: { privacyStatus: 'private' } }, live])
-      expect((await youtube.uploads(KEY, UPLOADS)).lives.map(({ id }) => id)).toEqual(['publicLive1'])
+      expect((await youtube.uploads(TOKEN, UPLOADS)).lives.map(({ id }) => id)).toEqual(['publicLive1'])
 
       answers(['publicLive2', 'publicLive1'], [{ id: 'publicLive2', status: { privacyStatus: 'public' } }, live])
-      await expect(youtube.uploads(KEY, UPLOADS)).rejects.toThrow(/^Unexpected answer from YouTube to \/videos: /)
+      await expect(youtube.uploads(TOKEN, UPLOADS)).rejects.toThrow(/^Unexpected answer from YouTube to \/videos: /)
       answers(['hiddenLive1', 'publicLive1'], [{ id: 'hiddenLive1' }, live])
-      await expect(youtube.uploads(KEY, UPLOADS)).rejects.toThrow(/^Unexpected answer from YouTube to \/videos: /)
+      await expect(youtube.uploads(TOKEN, UPLOADS)).rejects.toThrow(/^Unexpected answer from YouTube to \/videos: /)
     })
 
     it('is empty when the channel has no uploads, whether YouTube answers with none or with a 404, without asking for videos', async () => {
       const none = { lives: [], scheduled: [] }
       answers([])
-      expect(await youtube.uploads(KEY, UPLOADS)).toEqual(none)
+      expect(await youtube.uploads(TOKEN, UPLOADS)).toEqual(none)
 
       youtubeAnswers(failure(404, 'playlistNotFound', 'The playlist identified with the request\'s <code>playlistId</code> parameter cannot be found.'))
-      expect(await youtube.uploads(KEY, UPLOADS)).toEqual(none)
+      expect(await youtube.uploads(TOKEN, UPLOADS)).toEqual(none)
 
       expect(urls().map((url) => url.pathname)).toEqual(['/youtube/v3/playlistItems', '/youtube/v3/playlistItems'])
     })
@@ -279,44 +147,73 @@ describe('youtube', () => {
     it('fails, saying so, for any other 404', async () => {
       youtubeAnswers(failure(404, 'notFound', 'Not Found'))
 
-      await expect(youtube.uploads(KEY, UPLOADS)).rejects.toThrow('YouTube responded to /playlistItems with 404: Not Found')
+      await expect(youtube.uploads(TOKEN, UPLOADS)).rejects.toThrow('YouTube responded to /playlistItems with 404: Not Found')
     })
 
     it("fails, saying so, when YouTube's answer isn't JSON", async () => {
       youtubeAnswers(() => new Response('<html>Hello</html>', { status: 200 }))
 
-      await expect(youtube.uploads(KEY, UPLOADS)).rejects.toThrow(/^Unexpected answer from YouTube to \/playlistItems: .*JSON/)
+      await expect(youtube.uploads(TOKEN, UPLOADS)).rejects.toThrow(/^Unexpected answer from YouTube to \/playlistItems: .*JSON/)
     })
 
     it.each([['too short', 'abc'], ['with characters ids do not have', 'dQw4w9WgX"Q'], ['not a string', 42]])(
       'fails when a video id is %s',
       async (_, videoId) => {
         answers(['dQw4w9WgXcQ', videoId])
-        await expect(youtube.uploads(KEY, UPLOADS)).rejects.toThrow(/^Unexpected answer from YouTube to \/playlistItems: /)
+        await expect(youtube.uploads(TOKEN, UPLOADS)).rejects.toThrow(/^Unexpected answer from YouTube to \/playlistItems: /)
 
         answers(['dQw4w9WgXcQ'], [{ ...video('dQw4w9WgXcQ'), id: videoId }])
-        await expect(youtube.uploads(KEY, UPLOADS)).rejects.toThrow(/^Unexpected answer from YouTube to \/videos: /)
+        await expect(youtube.uploads(TOKEN, UPLOADS)).rejects.toThrow(/^Unexpected answer from YouTube to \/videos: /)
       },
     )
 
     it("fails when a live's start isn't a time", async () => {
       answers(['dQw4w9WgXcQ'], [video('dQw4w9WgXcQ', 'live', { actualStartTime: 'soon' })])
 
-      await expect(youtube.uploads(KEY, UPLOADS)).rejects.toThrow(/^Unexpected answer from YouTube to \/videos: /)
+      await expect(youtube.uploads(TOKEN, UPLOADS)).rejects.toThrow(/^Unexpected answer from YouTube to \/videos: /)
     })
 
-    it("fails like `channel` when the key isn't in its format, YouTube refuses it, or YouTube refuses requests for now", async () => {
-      youtubeAnswers(failure(400, 'badRequest', 'API key expired. Please renew the API key.'))
-      await expect(youtube.uploads(KEY, UPLOADS)).rejects.toBeInstanceOf(YouTubeKeyRefused)
+    it('says that YouTube refused the token, and why, without the token', async () => {
+      youtubeAnswers(failure(401, 'authError', `Invalid Credentials: ${TOKEN}`))
 
-      youtubeAnswers(failure(403, 'quotaExceeded', 'Quota exceeded.'))
-      await expect(youtube.uploads(KEY, UPLOADS)).rejects.toThrow('YouTube refuses requests for now: Quota exceeded.')
+      const failed = youtube.uploads(TOKEN, UPLOADS)
 
-      fetchMock.mockClear()
-      const failed = youtube.uploads('AIza-the\nkey', UPLOADS)
-      await expect(failed).rejects.toBeInstanceOf(YouTubeKeyRefused)
-      await expect(failed).rejects.toThrow(new Error(NOT_AN_API_KEY))
-      expect(fetchMock).not.toHaveBeenCalled()
+      await expect(failed).rejects.toBeInstanceOf(YouTubeTokenRefused)
+      await expect(failed).rejects.toThrow(new Error('YouTube refused the access token: Invalid Credentials: [token]'))
+    })
+
+    it.each(['quotaExceeded', 'dailyLimitExceeded', 'rateLimitExceeded', 'userRateLimitExceeded'])('says when YouTube refuses requests for now (%s)', async (reason) => {
+      youtubeAnswers(failure(403, reason, 'The request cannot be completed because you have exceeded your quota.'))
+
+      await expect(youtube.uploads(TOKEN, UPLOADS)).rejects.toThrow('YouTube refuses requests for now: The request cannot be completed because you have exceeded your quota.')
+    })
+
+    it("says when YouTube can't be reached, or answers unexpectedly", async () => {
+      fetchMock.mockRejectedValue(new TypeError('fetch failed'))
+      await expect(youtube.uploads(TOKEN, UPLOADS)).rejects.toThrow('YouTube cannot be reached: fetch failed')
+
+      youtubeAnswers(() => new Response('<html>Bad gateway</html>', { status: 502 }))
+      await expect(youtube.uploads(TOKEN, UPLOADS)).rejects.toThrow('YouTube responded to /playlistItems with 502: 502')
+
+      youtubeAnswers(failure(403, 'forbidden', 'Access forbidden.'))
+      await expect(youtube.uploads(TOKEN, UPLOADS)).rejects.toThrow('YouTube responded to /playlistItems with 403: Access forbidden.')
+    })
+
+    it("says why YouTube can't be reached, which fetch gives as its error's cause, without keeping that error", async () => {
+      const cause = Object.assign(new Error(`getaddrinfo ENOTFOUND www.googleapis.com (${TOKEN})`), { code: 'ENOTFOUND' })
+      fetchMock.mockRejectedValue(new TypeError('fetch failed', { cause }))
+
+      const failed = youtube.uploads(TOKEN, UPLOADS)
+
+      await expect(failed).rejects.toThrow(new Error('YouTube cannot be reached: getaddrinfo ENOTFOUND www.googleapis.com ([token])'))
+      await expect(failed).rejects.not.toHaveProperty('cause')
+    })
+
+    it("gives the code of fetch's cause when its message is blank, e.g. when none of YouTube's addresses can be reached", async () => {
+      const cause = Object.assign(new AggregateError([new Error('connect ECONNREFUSED 142.250.0.1:443')], ''), { code: 'ECONNREFUSED' })
+      fetchMock.mockRejectedValue(new TypeError('fetch failed', { cause }))
+
+      await expect(youtube.uploads(TOKEN, UPLOADS)).rejects.toThrow(new Error('YouTube cannot be reached: ECONNREFUSED'))
     })
 
     it('is cut short by its signal, besides its timeout', async () => {
@@ -325,7 +222,7 @@ describe('youtube', () => {
       )
       const stopping = new AbortController()
 
-      const reading = youtube.uploads(KEY, UPLOADS, stopping.signal)
+      const reading = youtube.uploads(TOKEN, UPLOADS, stopping.signal)
       stopping.abort()
 
       await expect(reading).rejects.toBe(stopping.signal.reason)
@@ -335,14 +232,6 @@ describe('youtube', () => {
   describe('videos', () => {
     // An id of 11 characters for the video n.
     const idOf = (n: number) => `video${String(n).padStart(6, '0')}`
-    const video = (id: string, { privacyStatus = 'public', liveBroadcastContent = 'none', actualStartTime = undefined as string | undefined } = {}) => ({
-      kind: 'youtube#video',
-      id,
-      snippet: { title: `Title of ${id}`, publishedAt: '2026-10-01T12:00:00Z', liveBroadcastContent },
-      status: { privacyStatus },
-      ...(actualStartTime && { liveStreamingDetails: { actualStartTime } }),
-    })
-
     // Answers the pages of the uploads with `pages`, each its videos' ids, and the requests for videos with those of
     // `videos` they ask for, or public ones that weren't lives.
     function answers(pages: string[][], videos: ReturnType<typeof video>[] = []) {
@@ -358,48 +247,31 @@ describe('youtube', () => {
       })
     }
 
-    const requests = () => fetchMock.mock.calls.map(([url]) => new URL(url))
-
     it('reads every page of the uploads, then their videos, 50 at a time', async () => {
       const ids = Array.from({ length: 120 }, (_, n) => idOf(n))
       answers([ids.slice(0, 50), ids.slice(50, 100), ids.slice(100)])
 
-      expect((await youtube.videos(KEY, UPLOADS)).map(({ id }) => id)).toEqual(ids)
+      expect((await youtube.videos(TOKEN, UPLOADS)).map(({ id }) => id)).toEqual(ids)
 
-      const [first, second, third, ...videos] = requests()
-      expect(Object.fromEntries(first.searchParams)).toEqual({
-        part: 'contentDetails',
-        playlistId: UPLOADS,
-        maxResults: '50',
-        fields: 'nextPageToken,items/contentDetails/videoId',
-      })
+      const [, second, third, ...videos] = urls()
       expect(second.searchParams.get('pageToken')).toBe('1')
       expect(third.searchParams.get('pageToken')).toBe('2')
       expect(videos.map((url) => url.searchParams.get('id')!.split(',').length)).toEqual([50, 50, 20])
-      expect(Object.fromEntries(videos[0].searchParams)).toMatchObject({
-        part: 'snippet,status,liveStreamingDetails',
-        fields:
-          'items(id,snippet(title,publishedAt,liveBroadcastContent),status(privacyStatus),liveStreamingDetails(scheduledStartTime,actualStartTime,actualEndTime))',
-      })
-      for (const [url, init] of fetchMock.mock.calls) {
-        expect(new Headers(init.headers).get('x-goog-api-key')).toBe(KEY)
-        expect(url).not.toContain(KEY)
-      }
     })
 
     it('gives the public videos, with when they were published, and when their live started, but not those that are only scheduled', async () => {
       answers(
         [[idOf(1), idOf(2), idOf(3), idOf(4), idOf(5), idOf(6)]],
         [
-          video(idOf(2), { actualStartTime: '2026-09-30T23:00:00Z' }),
-          video(idOf(3), { privacyStatus: 'unlisted' }),
-          video(idOf(4), { privacyStatus: 'private' }),
-          video(idOf(5), { liveBroadcastContent: 'upcoming' }),
-          video(idOf(6), { liveBroadcastContent: 'live', actualStartTime: '2026-10-01T11:00:00Z' }),
+          video(idOf(2), 'none', { actualStartTime: '2026-09-30T23:00:00Z' }),
+          video(idOf(3), 'none', undefined, 'unlisted'),
+          video(idOf(4), 'none', undefined, 'private'),
+          video(idOf(5), 'upcoming'),
+          video(idOf(6), 'live', { actualStartTime: '2026-10-01T11:00:00Z' }),
         ],
       )
 
-      expect(await youtube.videos(KEY, UPLOADS)).toEqual([
+      expect(await youtube.videos(TOKEN, UPLOADS)).toEqual([
         { id: idOf(1), title: `Title of ${idOf(1)}`, publishedAt: new Date('2026-10-01T12:00:00Z'), liveStartedAt: null },
         { id: idOf(2), title: `Title of ${idOf(2)}`, publishedAt: new Date('2026-10-01T12:00:00Z'), liveStartedAt: new Date('2026-09-30T23:00:00Z') },
         { id: idOf(6), title: `Title of ${idOf(6)}`, publishedAt: new Date('2026-10-01T12:00:00Z'), liveStartedAt: new Date('2026-10-01T11:00:00Z') },
@@ -408,12 +280,12 @@ describe('youtube', () => {
 
     it('is empty when the channel has no uploads, whether YouTube answers with none or with a 404, without asking for videos', async () => {
       answers([[]])
-      expect(await youtube.videos(KEY, UPLOADS)).toEqual([])
+      expect(await youtube.videos(TOKEN, UPLOADS)).toEqual([])
 
       youtubeAnswers(failure(404, 'playlistNotFound', 'Not found'))
-      expect(await youtube.videos(KEY, UPLOADS)).toEqual([])
+      expect(await youtube.videos(TOKEN, UPLOADS)).toEqual([])
 
-      expect(requests().map((url) => url.pathname)).toEqual(['/youtube/v3/playlistItems', '/youtube/v3/playlistItems'])
+      expect(urls().map((url) => url.pathname)).toEqual(['/youtube/v3/playlistItems', '/youtube/v3/playlistItems'])
     })
 
     it('fails when YouTube no longer finds the uploads partway through them', async () => {
@@ -423,21 +295,21 @@ describe('youtube', () => {
           : Response.json({ items: [{ contentDetails: { videoId: idOf(1) } }], nextPageToken: '1' }),
       )
 
-      await expect(youtube.videos(KEY, UPLOADS)).rejects.toThrow('partway')
+      await expect(youtube.videos(TOKEN, UPLOADS)).rejects.toThrow('partway')
     })
 
     it('fails rather than reading pages forever', async () => {
       fetchMock.mockImplementation(async () => Response.json({ items: [], nextPageToken: 'again' }))
 
-      await expect(youtube.videos(KEY, UPLOADS)).rejects.toThrow('more than 100 pages')
+      await expect(youtube.videos(TOKEN, UPLOADS)).rejects.toThrow('more than 100 pages')
     })
 
-    it("fails like `uploads` when YouTube refuses requests for now, or a video isn't as expected", async () => {
+    it("fails like `uploads` when YouTube refuses requests for now, or a public video isn't as expected", async () => {
       youtubeAnswers(failure(403, 'quotaExceeded', 'The request cannot be completed because you have exceeded your quota.'))
-      await expect(youtube.videos(KEY, UPLOADS)).rejects.toThrow('YouTube refuses requests for now')
+      await expect(youtube.videos(TOKEN, UPLOADS)).rejects.toThrow('YouTube refuses requests for now')
 
       answers([[idOf(1)]], [{ ...video(idOf(1)), snippet: { title: 'No date', liveBroadcastContent: 'none' } } as unknown as ReturnType<typeof video>])
-      await expect(youtube.videos(KEY, UPLOADS)).rejects.toThrow('Unexpected answer from YouTube to /videos')
+      await expect(youtube.videos(TOKEN, UPLOADS)).rejects.toThrow('Unexpected answer from YouTube to /videos')
     })
   })
 
