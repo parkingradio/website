@@ -84,32 +84,6 @@ function LoadedLogin({ shown, channelEntered, onChanged }: { shown: Login; chann
 
   return (
     <>
-      {login ? (
-        <>
-          <p>
-            Chaîne connectée&nbsp;:{' '}
-            <a href={`https://www.youtube.com/${login.handle ?? `channel/${login.channelId}`}`} target="_blank" rel="noreferrer">
-              {login.handle ?? login.channelId}
-            </a>
-          </p>
-          <p className="admin-meta">{byWhom('Connectée', login.connectedBy, login.connectedAt)}</p>
-          {login.error && <p className="admin-error">La connexion ne fonctionne plus&nbsp;: {login.error}</p>}
-        </>
-      ) : (
-        <p className="admin-placeholder">Aucune chaîne connectée.</p>
-      )}
-      <div className="admin-toolbar">
-        <Button busy={busy} unavailable={missing.length > 0 ? `Entrez d'abord ${enumerate(missing)}.` : null} onClick={connect}>
-          {login ? 'reconnecter' : 'connecter'}
-        </Button>
-        {login && (
-          <Button busy={busy} onClick={disconnect}>
-            déconnecter
-          </Button>
-        )}
-      </div>
-      <ErrorMessage error={error} />
-
       <CredentialsForm
         saved={client}
         savedId={client?.clientId ?? ''}
@@ -140,6 +114,32 @@ function LoadedLogin({ shown, channelEntered, onChanged }: { shown: Login; chann
         </p>
         <CopyableAddress label="URI de redirection à y autoriser" address={redirectAddress} />
       </CredentialsForm>
+
+      {login ? (
+        <>
+          <p className="google-login-channel">
+            Chaîne connectée&nbsp;:{' '}
+            <a href={`https://www.youtube.com/${login.handle ?? `channel/${login.channelId}`}`} target="_blank" rel="noreferrer">
+              {login.handle ?? login.channelId}
+            </a>
+          </p>
+          <p className="admin-meta">{byWhom('Connectée', login.connectedBy, login.connectedAt)}</p>
+          {login.error && <p className="admin-error">La connexion ne fonctionne plus&nbsp;: {login.error}</p>}
+        </>
+      ) : (
+        <p className="admin-placeholder">Aucune chaîne connectée.</p>
+      )}
+      <div className="admin-toolbar">
+        <Button busy={busy} unavailable={missing.length > 0 ? `Entrez d'abord ${enumerate(missing)}.` : null} onClick={connect}>
+          {login ? 'reconnecter' : 'connecter'}
+        </Button>
+        {login && (
+          <Button busy={busy} onClick={disconnect}>
+            déconnecter
+          </Button>
+        )}
+      </div>
+      <ErrorMessage error={error} />
     </>
   )
 }

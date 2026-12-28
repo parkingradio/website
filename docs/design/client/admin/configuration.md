@@ -74,7 +74,16 @@ as the channel, which the key can't, that nothing on the site uses it yet, and t
 Google account that owns the channel.
 
 Loading it checks the login with Google, which can take a while: meanwhile, this part says « Vérification auprès de
-Google… », and the rest of the page doesn't wait for it. Then it shows one of:
+Google… », and the rest of the page doesn't wait for it. Then it shows the client, and under it, the channel, which
+can't be connected without the client.
+
+It says that the login goes through an OAuth client of a Google Cloud project, of type "Web application", linking to the
+project's credentials, where it's created, and gives the redirect address to enter there, with "copier", which copies
+it. It shows which team member last changed the client, and when, or that there's none. A form replaces it, like the
+key's, with the same buttons and check marks: "ID du client OAuth", filled in with the current one, and "Secret du
+client OAuth", whose field only shows dots in its place.
+
+Under that, it shows one of:
 
 - **Not connected:** « Aucune chaîne connectée. », and "connecter".
 - **Connected:** the channel, by its handle, or its id when it has none, which links to it, who connected it and when,
@@ -88,12 +97,6 @@ used](layout.md#controls-that-cant-be-used)). "déconnecter" disconnects the cha
 says that the site's access is removed at Google too, and that connecting the channel again takes logging in again with
 its Google account. When either one fails, the page says why under them, and a channel that couldn't be disconnected
 stays connected.
-
-Under that, it says that the login goes through an OAuth client of a Google Cloud project, of type "Web application",
-linking to the project's credentials, where it's created, and gives the redirect address to enter there, with "copier",
-which copies it. It shows which team member last changed the client, and when, or that there's none. A form replaces it,
-like the key's, with the same buttons and check marks: "ID du client OAuth", filled in with the current one, and "Secret
-du client OAuth", whose field only shows dots in its place.
 
 Once the key's form or the client's is saved, the login is shown as it then is, e.g. not working anymore because the
 channel's id was changed.

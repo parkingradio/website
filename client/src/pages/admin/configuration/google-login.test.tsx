@@ -50,6 +50,19 @@ describe('The Google login of the YouTube channel', () => {
     expect(screen.queryByRole('button', { name: 'déconnecter' })).not.toBeInTheDocument()
   })
 
+  it.each([
+    { state: 'not connected', shown: UNCONNECTED, says: /^Aucune chaîne connectée/, buttons: ['connecter'] },
+    { state: 'connected', shown: CONNECTED, says: /^Chaîne connectée/, buttons: ['reconnecter', 'déconnecter'] },
+    { state: 'not working', shown: { ...CONNECTED, login: { ...login, error: 'Boom' } }, says: /ne fonctionne plus/, buttons: ['reconnecter', 'déconnecter'] },
+  ])('has the channel after the client that connecting it needs: $state', async ({ shown, says, buttons }) => {
+    mockFetch({ [URL]: shown })
+    renderLogin()
+
+    const channel = await screen.findByText(says)
+    expect(button('enregistrer').compareDocumentPosition(channel)).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
+    expect(screen.getAllByRole('button').map((button) => button.textContent)).toEqual(['copier', 'vérifier', 'enregistrer', ...buttons])
+  })
+
   it("sends the browser to Google's page, and can be used again if the browser comes back", async () => {
     const started = held()
     mockFetch({ [URL]: UNCONNECTED, [`POST ${URL}/start`]: started.body })
