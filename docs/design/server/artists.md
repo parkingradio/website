@@ -80,10 +80,10 @@ flyer at a time, whatever it's for, e.g. making its sizes, in the background too
 refused.
 
 The public only ever gets the sizes of a public artist's photo, never the photo itself, so that it and its metadata stay
-private. Anyone can keep those sizes for good, browsers and Cloudflare's cache included: so a size that was already
-fetched can still be shown to whoever has its URL once the artist is private again, or once their photo is replaced or
-removed, though public profiles stop giving it right away. If that matters for a photo, its sizes can be purged from
-Cloudflare's cache, but not from the browsers that have them.
+private. Browsers can keep those sizes for good, and shared caches, e.g. Cloudflare's, for at most 4 hours. So once the
+artist is private again, or once their photo is replaced or removed, public profiles stop giving them right away, but
+whoever has their URLs can still get them from a shared cache until those 4 hours are up, and a browser that already has
+them can show them for good.
 
 ## Public profiles
 
@@ -205,10 +205,11 @@ Fails with 404 when there's no such artist, or when they're private.
 
 Responds with a size of a photo that a public artist has, at the URL that their public profile gives (see
 [Public profiles](#public-profiles)), as `image/webp`, never with the photo itself. Browsers are told not to guess another
-type (`X-Content-Type-Options: nosniff`), and anyone can keep it for good, shared caches included, without checking with
-the server again (`Cache-Control: public, max-age=31536000, immutable`), since what's at that URL never changes: it has no
-`ETag`. It's served while any public artist has that photo, even when private artists have it too, but only as an
-artist's photo: not because a collective or an event has the same image, whose sizes are at their own URLs.
+type (`X-Content-Type-Options: nosniff`). They can keep it for good, without checking with the server again, since what's
+at that URL never changes, and shared caches for 4 hours, since it can stop being public
+(`Cache-Control: public, max-age=31536000, s-maxage=14400, immutable`). It has no `ETag`. It's served while any public
+artist has that photo, even when private artists have it too, but only as an artist's photo: not because a collective or
+an event has the same image, whose sizes are at their own URLs.
 
 Fails with 404 when no public artist has that photo, e.g. once the artist is private, or once their photo is replaced,
 when `:size` isn't the name of one of its sizes, e.g. one of another width, or when that size is missing (see

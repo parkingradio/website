@@ -89,7 +89,7 @@ done
 json DELETE "${BASE_URL}/api/admin/artists/${id}"
 expect_status 200
 
-echo "  an announced session's flyer is only ever served to the public at its sizes, which anyone can keep for good"
+echo "  an announced session's flyer is only ever served to the public at its sizes, which browsers can keep for good, and shared caches for 4 hours"
 sessions="$(photos_on_disk sessions)"
 session_sizes="$(sizes_on_disk sessions)"
 make_image png 800 600 > "${FILES}/flyer.png"
@@ -98,7 +98,7 @@ flyer="${BASE_URL}$(flyer_path "${FILES}/flyer.png")"
 request "${flyer}/w1280.v2.webp"
 expect_status 200
 expect_header Content-Type 'image/webp$'
-expect_header Cache-Control 'public, max-age=31536000, immutable$'
+expect_header Cache-Control 'public, max-age=31536000, s-maxage=14400, immutable$'
 expect_no_header ETag
 expect_size "${flyer}/w1280.v2.webp" 'webp 600x800'
 expect_size "${flyer}/w320.v2.webp" 'webp 320x427'
