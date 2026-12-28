@@ -151,15 +151,15 @@
   white-space: nowrap;
 }
 
-/* Narrower, as on Programmation, each set's line has its date, with its cover under it, then two rows: its artist, with
-   its link next to it, and its event and genres, then its ▶, on the right, large enough to tap. */
+/* Narrower, as on Programmation, each set's line has its date, with its cover under it, then two rows: its artist,
+   and its event and genres, then its ▶, on the right, large enough to tap, but not its link. */
 @media (max-width: 800px) {
   .archives .list .set {
-    grid-template-columns: var(--cover) minmax(0, 1fr) auto 40px;
+    grid-template-columns: var(--cover) minmax(0, 1fr) 40px;
     grid-template-rows: auto 1fr;
     grid-template-areas:
-      'date artist links play'
-      'date tags tags play';
+      'date artist play'
+      'date tags play';
     row-gap: var(--row-gap);
     padding-block: 10px;
     --cover: 3.5rem;
@@ -199,8 +199,7 @@
   }
 
   .archives .list .set .links {
-    grid-area: links;
-    align-self: start;
+    display: none;
   }
 }
 

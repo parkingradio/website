@@ -25,6 +25,8 @@ export class FramedPlayer {
   player: YouTubePlayer | null = null
   // Whether the player is ready: until then, it can't be asked anything.
   ready = false
+  // Whether the player has played a video: the system's controls can then show it, until the player is destroyed.
+  hasPlayed = false
   // The volume the player is given (see `applyVolume`), and whether its video was asked to play with its sound, when it was
   // last asked to play (see `playsMuted`).
   volume: Volume = { level: 1, muted: false }
@@ -49,7 +51,11 @@ export class FramedPlayer {
           this.ready = true
           events.onReady()
         },
-        onStateChange: (event) => current() && events.onStateChange(event),
+        onStateChange: (event) => {
+          if (!current()) return
+          if (event.data === PlayerState.PLAYING) this.hasPlayed = true
+          events.onStateChange(event)
+        },
         onError: (event) => current() && events.onError(event),
         onAutoplayBlocked: () => current() && events.onAutoplayBlocked(),
       },
@@ -103,6 +109,7 @@ export class FramedPlayer {
     this.released = this.player
     this.player = null
     this.ready = false
+    this.hasPlayed = false
   }
 
   /**
@@ -131,6 +138,7 @@ export class FramedPlayer {
     this.player?.destroy()
     this.player = null
     this.ready = false
+    this.hasPlayed = false
     this.frame?.replaceChildren()
   }
 }

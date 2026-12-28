@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { MockInstance } from 'vitest'
 import { CONFIG, OFF_AIR, PLAYER_ON_AIR_URL, held, mockFetch, recordedSet, requestsTo } from '../test-utils'
 import type { Body } from '../test-utils'
-import { FakePlayer, fakeYouTube } from '../video/test-youtube'
+import { FakePlayer, fakeYouTube, radioPlayers } from '../video/test-youtube'
 import { LIVE, NOT_PLAYABLE, UNAVAILABLE, airing, bar, failure, inBar, playButton, radioButton, renderSite, slideTo, slider, stream, streamAsks } from './test-archive'
 import { hlsInstances, settle, stubChrome, stubMediaSession } from './test-player'
 import { formatPosition, spokenPosition } from './archive-playback'
@@ -24,6 +24,9 @@ const TAKEOVER = { id: 'haute-rive', title: 'HAUTE RIVE TAKEOVER', start: '2026-
 // Talia's set, with a cover, and Écume's, without one.
 const TALIA = recordedSet('talia', ['Talia'], TAKEOVER.start, { session: TAKEOVER })
 const ECUME = recordedSet('ecume', ['Écume'], '2026-11-02T20:00:00-05:00', { cover: null })
+
+// The player of the radio's picture.
+const radio = () => radioPlayers().at(-1)!
 
 // The site, with Archives' new page and its sets, the radio on air, and the streams of all the sets, unless `bodies`
 // says otherwise.
@@ -272,7 +275,7 @@ describe('a set from Archives', () => {
     expect(radioButton()).toHaveAccessibleName('live : écouter le live')
     expect(dot()).toBeInTheDocument()
     await waitFor(() => expect(radioButton()).toBeEnabled())
-    expect(FakePlayer.last!.calls).toEqual(['cue liveVideo01'])
+    expect(radio().calls).toEqual(['cue liveVideo01'])
 
     mockSite({ [PLAYER_ON_AIR_URL]: OFF_AIR })
     await act(() => vi.advanceTimersByTimeAsync(30 * 1000))
@@ -289,7 +292,7 @@ describe('a set from Archives', () => {
     await waitFor(() => expect(radioButton()).toBeEnabled())
     expect(audio().src).toBe('https://cdn.test/talia.m3u8')
     fireEvent.click(radioButton())
-    expect(FakePlayer.last!.calls.at(-1)).toBe('play')
+    expect(radio().calls.at(-1)).toBe('play')
     expect(bar()).not.toHaveClass('archive')
     expect(playButton()).toHaveAccessibleName('pause')
   })
@@ -604,7 +607,7 @@ describe('a set from Archives', () => {
     await playTalia()
     fireEvent.click(screen.getAllByRole('link', { name: 'parking.radio' })[0])
     fireEvent.click(await screen.findByRole('button', { name: "voir l'image" }))
-    expect(FakePlayer.last!.calls.at(-1)).toBe('play')
+    expect(radio().calls.at(-1)).toBe('play')
     expect(bar()).not.toHaveClass('archive')
     expect(audio().hasAttribute('src')).toBe(false)
   })
@@ -618,7 +621,7 @@ describe('a set from Archives', () => {
     await playTalia()
     expect(audio().src).toBe('https://cdn.test/talia.m3u8')
     expect(playButton()).toHaveAccessibleName(PAUSE)
-    expect(FakePlayer.players).toHaveLength(0)
+    expect(radioPlayers()).toHaveLength(0)
   })
 
   it('turns the radio’s picture off when it’s played from the home page', async () => {
@@ -628,12 +631,12 @@ describe('a set from Archives', () => {
     })
     renderSite('/')
     fireEvent.click(await screen.findByRole('button', { name: "voir l'image" }))
-    FakePlayer.last!.plays()
+    radio().plays()
     expect(screen.queryByRole('button', { name: "voir l'image" })).toBeNull()
 
     await playTalia()
     expect(playButton()).toHaveAccessibleName(PAUSE)
-    expect(FakePlayer.last!.calls.at(-1)).toMatch(/^cue aurore-vid1/)
+    expect(radio().calls.at(-1)).toMatch(/^cue aurore-vid1/)
     expect(await screen.findByRole('button', { name: "voir l'image" })).toBeInTheDocument()
   })
 })

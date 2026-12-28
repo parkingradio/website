@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { MockInstance } from 'vitest'
 import { CONFIG, OFF_AIR, PLAYER_ON_AIR_URL, held, mockFetch, recordedSet, tabShown } from '../test-utils'
 import type { Body } from '../test-utils'
-import { FakePlayer, fakeYouTube } from '../video/test-youtube'
+import { FakePlayer, fakeYouTube, radioPlayers, setPlayers } from '../video/test-youtube'
 import { PlayerState } from '../video/youtube-api'
 import { LIVE, NOT_PLAYABLE, UNAVAILABLE, airing, bar, failure, inBar, playButton, radioButton, renderSite, slideTo, slider, stream, streamAsks } from './test-archive'
 import { stubMediaSession } from './test-player'
@@ -45,9 +45,9 @@ const line = (artist: string) => [...document.querySelectorAll<HTMLElement>('.mo
 const cover = (artist: string) => line(artist).querySelector<HTMLButtonElement>('.cover')!
 const listPlay = (artist: string) => line(artist).querySelector<HTMLButtonElement>('.play')!
 const videoWindow = () => screen.queryByRole('region', { name: 'vidéo du set' })
-// The player of the sets' videos, rather than the radio's, which has none of YouTube's controls.
-const setPlayers = () => FakePlayer.players.filter(({ options }) => !('controls' in options.playerVars))
+// The players of the sets' videos, and of the radio's picture.
 const video = () => setPlayers().at(-1)!
+const radio = () => radioPlayers().at(-1)!
 
 // What the audio element says, as in archive.test.tsx.
 let play: MockInstance<HTMLMediaElement['play']>
@@ -72,14 +72,14 @@ async function streamPlays(id: string) {
 
 const later = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms))
 
-// Shows Archives, with YouTube's API loaded.
+// Shows Archives, once the player of the sets' videos is ready.
 async function showArchives() {
   renderSite()
   await waitFor(() => expect(line('Talia')).toBeDefined())
   await later(0)
 }
 
-// Opens the video of `artist`'s set from its cover, until YouTube's player has been given it.
+// Opens the video of `artist`'s set from its cover.
 async function open(artist: string) {
   fireEvent.click(cover(artist))
   await later(0)
@@ -127,8 +127,14 @@ describe('the cover of a set', () => {
   it('plays its video from its start, floating, in the click itself, and asks for its stream once it plays', async () => {
     await showArchives()
     expect(cover('Talia')).toHaveAccessibleName(`voir la vidéo : ${TALIA_DAY}`)
+    // The player waits for the click, unseen.
+    expect(setPlayers()).toHaveLength(1)
+    expect(video().calls).toEqual([])
+    expect(videoWindow()).toBeNull()
+    expect(video().element.closest('.picture')).toHaveClass('floating', 'idle')
     fireEvent.click(cover('Talia'))
-    // Made in the click, once the audio element was readied in it.
+    // Loaded in the click, once the audio element was readied in it.
+    expect(video().calls).toEqual(['load talia-video at 4.5'])
     expect(setPlayers()).toHaveLength(1)
     expect(HTMLMediaElement.prototype.load).toHaveBeenCalled()
     expect(videoWindow()).toBeInTheDocument()
@@ -136,7 +142,6 @@ describe('the cover of a set', () => {
     expect(bar()).toHaveClass('archive', 'loading')
     expect(slider()).toBeDisabled()
     await later(0)
-    expect(video().calls).toEqual(['load talia-video at 4.5'])
     expect(streamAsks('talia')).toBe(0)
 
     video().duration = 3604.5
@@ -194,7 +199,7 @@ describe('the cover of a set', () => {
     await showArchives()
     fireEvent.click(listPlay('Talia'))
     await streamPlays('talia')
-    expect(setPlayers()).toHaveLength(0)
+    expect(video().calls).toEqual([])
     now = 120
     fire('timeupdate')
     expect(cover('Talia')).toHaveAccessibleName(`voir la vidéo : ${TALIA_DAY}`)
@@ -423,12 +428,11 @@ describe('closing the video', () => {
     await later(0)
     video().plays()
     expect(videoWindow()).toBeInTheDocument()
-    const radio = FakePlayer.players.find((player) => player !== video())!
-    expect(radio.calls).toEqual([expect.stringMatching(/^cue aurore-vid1/)])
+    expect(radio().calls).toEqual([expect.stringMatching(/^cue aurore-vid1/)])
     fireEvent.click(await screen.findByRole('button', { name: "voir l'image" }))
     expect(videoWindow()).toBeNull()
     expect(video().calls.at(-1)).toMatch(/^cue talia-video/)
-    expect(radio.calls.at(-1)).toBe('play')
+    expect(radio().calls.at(-1)).toBe('play')
     expect(bar()).not.toHaveClass('archive')
   })
 })
@@ -578,21 +582,20 @@ describe('the radio, while the video is open', () => {
     fireEvent.click(radioButton())
     expect(videoWindow()).toBeNull()
     expect(screen.getByRole('region', { name: 'image de la radio' })).toBeInTheDocument()
-    expect(FakePlayer.players.find((player) => player !== video())!.calls.at(-1)).toBe('play')
+    expect(radio().calls.at(-1)).toBe('play')
   })
 
   it('brings the volume back when the set’s video replaces a live that started muted', async () => {
     mockSite({ [PLAYER_ON_AIR_URL]: airing(LIVE) })
     renderSite('/')
-    await waitFor(() => expect(FakePlayer.last?.calls.at(-1)).toBe('load liveVideo01'))
-    const radio = FakePlayer.last!
-    radio.plays()
-    expect(radio.muted).toBe(true)
+    await waitFor(() => expect(radio()?.calls.at(-1)).toBe('load liveVideo01'))
+    radio().plays()
+    expect(radio().muted).toBe(true)
     const pick = await screen.findByRole('button', { name: `voir la vidéo : ${TALIA_DAY}` })
     await later(0)
     fireEvent.click(pick)
     await later(0)
     expect(video().muted).toBe(false)
-    expect(radio.calls.at(-1)).toBe('cue liveVideo01')
+    expect(radio().calls.at(-1)).toBe('cue liveVideo01')
   })
 })

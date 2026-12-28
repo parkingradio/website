@@ -54,8 +54,8 @@
   cursor: default;
 }
 
-/* What a click on the cover does, over it, darkened, while it's hovered or has the focus, always on screens that can't
-   hover, and while the player holds the set. */
+/* What a click on the cover does, over it, darkened, while it's hovered or has the focus, and while the player holds the
+   set. Screens that can't hover never show anything over it. */
 .archived-set .cover-play {
   position: absolute;
   inset: 0;
@@ -70,12 +70,8 @@
   width: clamp(18px, 35%, 40px);
 }
 
-.archived-set .cover.playable:is(:hover, :focus-visible, .held) .cover-play {
-  display: grid;
-}
-
-@media (hover: none) {
-  .archived-set .cover.playable .cover-play {
+@media (hover: hover) {
+  .archived-set .cover.playable:is(:hover, :focus-visible, .held) .cover-play {
     display: grid;
   }
 }

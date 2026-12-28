@@ -59,10 +59,9 @@ export class YouTubePicture implements PictureSource {
 
   // YouTube's player, in the frame it's given (see `connect`).
   private readonly framed = new FramedPlayer()
-  // Whether the player is being made, whether it has played since, and whether YouTube's API couldn't be loaded, e.g.
-  // because an ad blocker blocks it, which is only tried again once the page is shown again.
+  // Whether the player is being made, and whether YouTube's API couldn't be loaded, e.g. because an ad blocker blocks it,
+  // which is only tried again once the page is shown again.
   private creating = false
-  private played = false
   private unavailable = false
   // The video the player was last given, whether YouTube says it's cued, and the last video that YouTube couldn't play,
   // e.g. because it was deleted.
@@ -263,7 +262,6 @@ export class YouTubePicture implements PictureSource {
   }
 
   private forgetPlayer() {
-    this.played = false
     this.video = null
     this.cued = false
     this.setView({ ...this.view, readyVideo: null })
@@ -319,7 +317,6 @@ export class YouTubePicture implements PictureSource {
 
   private onStateChange(state: number) {
     if (state === PlayerState.PLAYING) {
-      this.played = true
       // E.g. the system's controls played it while the picture is off, or while the set's cover shows.
       if (this.mode === 'idle' || this.mode === 'away') return this.stopVideo()
       // The visitor played another video, e.g. one YouTube suggested: they've taken the player over.
@@ -371,7 +368,7 @@ export class YouTubePicture implements PictureSource {
     }
     if (this.playsHidden()) return
     if (this.mode !== 'idle') return this.offWhileHidden()
-    if (!this.played) return
+    if (!this.framed.hasPlayed) return
     this.setMode('idle')
     this.destroyPlayer()
   }

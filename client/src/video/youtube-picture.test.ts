@@ -4,7 +4,7 @@ import type { Mock } from 'vitest'
 import type { PictureHandle } from '../player/picture'
 import type { Live, OnAir, Programme } from '../player/radio'
 import { tabShown } from '../test-utils'
-import { FakePlayer, fakeYouTube } from './test-youtube'
+import { FakePlayer, fakeYouTube, slowYouTube } from './test-youtube'
 import { PlayerState } from './youtube-api'
 import type { PlayerOptions, YouTubeApi } from './youtube-api'
 import { YouTubePicture } from './youtube-picture'
@@ -202,12 +202,10 @@ describe('the radio’s picture, while it’s off', () => {
   })
 
   describe('while YouTube’s API loads', () => {
-    // The API, which loads once `api.loaded` is called.
     function slowApi() {
-      let loaded!: () => void
-      const api = new Promise<YouTubeApi>((resolve) => (loaded = () => resolve(fakeYouTube)))
-      connect(() => api)
-      return { loaded: () => act(async () => loaded()) }
+      const api = slowYouTube()
+      connect(api.loadApi)
+      return api
     }
 
     it('makes no player once the page no longer shows it', async () => {

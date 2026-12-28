@@ -161,8 +161,8 @@ export function SetCard({ set, genres, pick = false }: { set: PublicSet; genres?
   )
 }
 
-// Has what the videos of `sets`, which the page shows, take from YouTube loaded, if any of them can be played, so that a
-// click on a cover can open one at once. It shows nothing: on its own, it's all that follows the player, not the page.
+// Has YouTube's player ready for the videos of `sets`, which the page shows, if any of them can be played, so that a click
+// on a cover can start one at once. It shows nothing: on its own, it's all that follows the player, not the page.
 export function PreparedVideos({ sets }: { sets: PublicSet[] }) {
   const { prepareArchiveVideos } = useArchivePlayer()
   const some = sets.some((set) => set.soundcloudTrack && set.youtubeVideo)
