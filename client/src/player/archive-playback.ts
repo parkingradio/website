@@ -178,7 +178,6 @@ export class ArchivePlayback {
     this.streamAsked = false
     this.playing = true
     this.loading = true
-    // Before the video opens, which renders its window, and what changed with it, at once.
     this.host.changed()
     source.open(this.set.video.id, this.videoSeconds, this.videoEvents)
   }
