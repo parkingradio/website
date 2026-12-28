@@ -6,13 +6,14 @@ import fastifyCookie from '@fastify/cookie'
 
 import { useZodSchemas } from '../api/schemas.js'
 import { acceptSessions, sessionCookies } from '../team/test-sessions.js'
-import type { YouTubeCredentials } from './credentials.js'
 import { googleLoginRoutes } from './google-login-routes.js'
 import { googleLogin } from './google-login.js'
 import type { EnteredClient, YouTubeLogin } from './google-login-store.js'
 import { googleStandIn } from './google-stand-in.js'
 import { GoogleRefused, GoogleUnavailable } from './google.js'
 import type { Google } from './google.js'
+import { videoReads } from './reads.js'
+import { youTubeStandIn } from './youtube-stand-in.js'
 
 // The endpoints of the channel's Google login, with the stand-in for Google, unless a test says otherwise. What they do is
 // tested in google-login.test.ts.
@@ -26,7 +27,7 @@ const ENTERED = { clientId: CLIENT.clientId, updatedBy: 'admin@example.com', upd
 const REDIRECT = 'http://localhost:5173/admin/configuration/youtube'
 
 async function setUp(overrides: Partial<Google> = {}) {
-  const saved = { client: null as EnteredClient | null, login: null as YouTubeLogin | null, channelId: CHANNEL_ID }
+  const saved = { client: null as EnteredClient | null, login: null as YouTubeLogin | null }
   const store = {
     loadClient: async () => saved.client,
     saveClient: async (client: EnteredClient) => void (saved.client = client),
@@ -39,10 +40,11 @@ async function setUp(overrides: Partial<Google> = {}) {
   useZodSchemas(app)
   await app.register(fastifyCookie)
   acceptSessions(app)
-  const credentials = { load: async () => ({ channelId: saved.channelId }) as YouTubeCredentials, save: vi.fn() }
   const google = { ...googleStandIn, ...overrides }
-  const login = googleLogin({ google, store, credentials, siteOrigin: 'http://localhost:5173', log: app.log as FastifyBaseLogger })
-  await app.register(googleLoginRoutes, { login })
+  const login = googleLogin({ google, store, siteOrigin: 'http://localhost:5173', log: app.log as FastifyBaseLogger })
+  const youtube = youTubeStandIn()
+  const reads = videoReads({ youtube, login, log: app.log as FastifyBaseLogger })
+  await app.register(googleLoginRoutes, { login, reads })
 
   const send = async (method: 'GET' | 'PUT' | 'POST' | 'DELETE', url: string, payload?: object) => {
     const response = await app.inject({ method, url, payload, cookies: await sessionCookies() })
@@ -50,7 +52,7 @@ async function setUp(overrides: Partial<Google> = {}) {
   }
   // Starts connecting, and gives what the browser comes back with.
   const start = async () => Object.fromEntries(new globalThis.URL((await send('POST', `${URL}/start`)).body.address, REDIRECT).searchParams)
-  return { app, saved, store, logs, send, start }
+  return { saved, store, logs, send, start, youtube, reads }
 }
 
 describe('the endpoints of the Google login', () => {
@@ -95,7 +97,7 @@ describe('the endpoints of the Google login', () => {
 
     expect(await send('POST', `${URL}/start`)).toEqual({
       status: 409,
-      body: { ok: false, error: 'The OAuth client and the YouTube credentials have to be entered first' },
+      body: { ok: false, error: 'The OAuth client has to be entered first' },
     })
   })
 
@@ -127,21 +129,42 @@ describe('the endpoints of the Google login', () => {
     expect(logs.join('')).not.toContain(CLIENT.clientSecret)
   })
 
-  it('refuse an answer that was already used, or a wrong channel, which only the response names', async () => {
-    const { send, start, saved, logs } = await setUp()
+  it('refuse an answer that was already used, or another channel than the one connected, which only the response names', async () => {
+    const channel = vi.fn(googleStandIn.channel)
+    const { send, start, saved, logs } = await setUp({ channel })
     await send('PUT', CLIENT_URL, CLIENT)
-    saved.channelId = 'UC_other-channel-0123456'
-
     const answer = await start()
-    const wrong = await send('POST', URL, answer)
-    expect(wrong.status).toBe(400)
-    expect(wrong.body.error).toBe(`This Google account's channel is @parkingdotradio (${CHANNEL_ID}), not the one entered with the YouTube credentials`)
-    expect(logs.join('')).toContain("This Google account's channel isn't the one entered")
-    expect(logs.join('')).not.toContain('@parkingdotradio')
-
-    saved.channelId = CHANNEL_ID
+    expect((await send('POST', URL, answer)).status).toBe(200)
     expect((await send('POST', URL, answer)).status).toBe(400)
-    expect(saved.login).toBeNull()
+
+    channel.mockResolvedValueOnce({ id: 'UC_other-channel-0123456', handle: '@madeup', uploadsPlaylistId: 'UU_other-channel-0123456' })
+    const other = await send('POST', URL, await start())
+    expect(other.status).toBe(400)
+    expect(other.body.error).toBe(
+      `This Google account's channel is @madeup (UC_other-channel-0123456), not the one connected, @parkingdotradio (${CHANNEL_ID}): disconnect that one first`,
+    )
+    expect(logs.join('')).toContain("This Google account's channel isn't the one connected")
+    expect(logs.join('')).not.toMatch(/@madeup|UC_other/)
+    expect(saved.login?.channelId).toBe(CHANNEL_ID)
+  })
+
+  it('read the lives right away once the channel is connected, or its client changed, and forget them once it is disconnected', async () => {
+    const { send, start, youtube, reads } = await setUp()
+    const { id } = youtube.startLive()
+    await send('PUT', CLIENT_URL, CLIENT)
+    expect(await reads.current()).toBeNull()
+    await send('POST', URL, await start())
+    expect(reads.live()?.id).toBe(id)
+
+    // The login only works with the client it was made with. The live is only dropped once that lasts.
+    const other = await send('PUT', CLIENT_URL, { ...CLIENT, clientId: 'other.apps.googleusercontent.com' })
+    expect(other.body.login.error).toBe('The login was made with another OAuth client than the one entered')
+    expect(reads.live()?.id).toBe(id)
+    expect((await send('GET', URL)).body.login.error).toBe(other.body.login.error)
+    expect((await send('PUT', CLIENT_URL, CLIENT)).body.login.error).toBeNull()
+
+    await send('DELETE', URL)
+    expect(reads.live()).toBeNull()
   })
 
   it('keep the login when Google cannot revoke it, whatever the reason', async () => {

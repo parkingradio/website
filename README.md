@@ -89,10 +89,10 @@ artist or a collective again, delete them first. It only seeds the sessions whil
 delete them all first. It doesn't change any setting, e.g. feature flags. With `SOUNDCLOUD_STAND_IN` (see "SoundCloud"
 below), it also gives the sets their tracks, entering the stand-in's credentials, with Parking Radio's account,
 `parkingdotradio`, if none are entered, fills the radio's rotation of sets, makes some of the sets ℗picks, which need a
-track, and unlists one. With `YOUTUBE_STAND_IN` (see "YouTube" below), it enters the stand-in's credentials if none are
-entered, so that the channel's videos are listed. With `CALENDAR_STAND_IN` (see "Calendar feeds" below), it also adds a
-calendar feed of the stand-in's, with unavailabilities during some of the upcoming sessions, and approves one of their
-conflicts, along with the sessions.
+track, and unlists one. With `YOUTUBE_STAND_IN` (see "YouTube" below), it connects the stand-in's channel, with a
+made-up OAuth client, unless one is connected, so that the channel's videos are listed. With `CALENDAR_STAND_IN` (see
+"Calendar feeds" below), it also adds a calendar feed of the stand-in's, with unavailabilities during some of the
+upcoming sessions, and approves one of their conflicts, along with the sessions.
 
 It logs in, and a few artists and collectives apply through the "Appliquer" form, with the token that the Turnstile test
 keys from `.env.example` accept, which needs Cloudflare to be reachable. It refuses to seed when `MAIL_DOMAIN` is set,
@@ -132,9 +132,8 @@ are still read as usual. The integration tests use it.
 ### YouTube
 
 `YOUTUBE_STAND_IN`, which `.env.example` sets, has the server use a stand-in for YouTube, so that nothing reaches it: it
-accepts any credentials in the right format on the Configuration page, lists the videos of
-`server/src/video/stand-in-videos.ts` as the channel's, along with the lives that have started, of which only the former
-have thumbnails, for sets' covers, gives every channel the handle `@parkingdotradio`, and lives are simulated with:
+lists the videos of `server/src/video/stand-in-videos.ts` as the channel's, along with the lives that have started, of
+which only the former have thumbnails, for sets' covers, and lives are simulated with:
 
 ```sh
 curl -X POST http://localhost:3000/api/youtube-stand-in/scheduled  # schedules a live
@@ -143,8 +142,9 @@ curl -X DELETE http://localhost:3000/api/youtube-stand-in/live     # ends the li
 ```
 
 It also stands in for Google, for the channel's login: it accepts any OAuth client whose ID is in the right format, e.g.
-`stand-in.apps.googleusercontent.com`, and connecting comes straight back, without Google's page, always as the channel
-the seed enters. Entering another channel's id tries what happens when the wrong one is connected.
+`stand-in.apps.googleusercontent.com`, and connecting comes straight back, without Google's page, always as Parking
+Radio's channel, `@parkingdotradio`. Entering a client with another ID once it's connected tries what happens when the
+login doesn't work anymore.
 
 ### Turnstile
 

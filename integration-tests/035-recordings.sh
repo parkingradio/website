@@ -3,10 +3,11 @@
 # Parking Radio's tracks on SoundCloud and the YouTube channel's videos, against a real database, with the stand-ins for
 # SoundCloud and YouTube that .env.example has the server use (SOUNDCLOUD_STAND_IN and YOUTUBE_STAND_IN), which list the
 # tracks of server/src/radio/stand-in-tracks.ts and the videos of server/src/video/stand-in-videos.ts:
-# - once the credentials are entered, with Parking Radio's account, they're listed, the most recent first
+# - once the credentials are entered, with Parking Radio's account, and the YouTube channel is connected, they're listed,
+#   the most recent first
 # - each one has the set it's linked to, if any, but a set's made-up track, or its made-up video, isn't listed
 # - they're narrowed down to those linked to a set, or those dated in a time range, which has to be one
-# What's refused before the credentials are entered is checked by 015-soundcloud-credentials.sh and 025-video.sh.
+# What's refused before then is checked by 015-soundcloud-credentials.sh and 025-video.sh.
 
 source "$(dirname "$0")/lib.sh"
 
@@ -21,11 +22,10 @@ readonly MADE_UP_TRACK='https://soundcloud.com/parkingdotradio/integration-recor
 
 cookie="$(session_of "$ADMIN_EMAIL" "$ADMIN_PASSWORD")"
 
-echo "  once the credentials are entered, with Parking Radio's account, they're listed, the most recent first"
+echo "  once the credentials are entered, with Parking Radio's account, and the channel is connected, they're listed, the most recent first"
 json PUT "${BASE_URL}/api/admin/radio/credentials" '{"clientId":"stand-in","clientSecret":"stand-in","account":"parkingdotradio"}'
 expect_status 200
-json PUT "${BASE_URL}/api/admin/video/credentials" '{"channelId":"UCvMw4qUIPPwkcZmBRRS0vNA","apiKey":"AIza-integration-recordings"}'
-expect_status 200
+connect_youtube
 json GET "$TRACKS"
 expect_status 200
 expect_body '^\{"ok":true,"total":19,"tracks":\[\{"id":"2454521721","url":"https://soundcloud.com/parkingdotradio/cech","title":"CECH \| parking.radio \| 2026.12.10","createdAt":"2026-12-10T14:51:18-05:00","durationMs":4659630,"set":'

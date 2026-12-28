@@ -191,14 +191,27 @@ describe('google', () => {
   })
 
   describe('channel', () => {
-    it("reads the account's channel, sending the token in a header rather than in the address", async () => {
-      answers({ items: [{ id: 'UC_made-up-channel-01234', snippet: { customUrl: '@madeup' } }] })
+    const UPLOADS = { contentDetails: { relatedPlaylists: { uploads: 'UU_made-up-channel-01234' } } }
 
-      expect(await google.channel('the-access-token')).toEqual({ id: 'UC_made-up-channel-01234', handle: '@madeup' })
+    it("reads the account's channel, sending the token in a header rather than in the address", async () => {
+      answers({ items: [{ id: 'UC_made-up-channel-01234', snippet: { customUrl: '@madeup' }, ...UPLOADS }] })
+
+      expect(await google.channel('the-access-token')).toEqual({ id: 'UC_made-up-channel-01234', handle: '@madeup', uploadsPlaylistId: 'UU_made-up-channel-01234' })
 
       const [url, init] = fetchMock.mock.calls[0]
-      expect(url).toBe('https://www.googleapis.com/youtube/v3/channels?part=snippet&mine=true&fields=items%28id%2Csnippet%2FcustomUrl%29')
+      expect(url).toBe('https://www.googleapis.com/youtube/v3/channels?part=snippet%2CcontentDetails&mine=true&fields=items%28id%2Csnippet%2FcustomUrl%2CcontentDetails%2FrelatedPlaylists%2Fuploads%29')
       expect(new Headers(init.headers).get('authorization')).toBe('Bearer the-access-token')
+    })
+
+    it.each([
+      ['in any script', '@パーキング', '@パーキング'],
+      ['without one', undefined, null],
+      ['with an older custom address rather than a handle', 'parkingradio', null],
+      ['with something that is not one', '@parking radio', null],
+    ])("reads the channel's handle %s", async (_, customUrl, handle) => {
+      answers({ items: [{ id: 'UC_made-up-channel-01234', snippet: { customUrl }, ...UPLOADS }] })
+
+      expect(await google.channel('the-access-token')).toMatchObject({ handle })
     })
 
     it('is null for an account without one', async () => {

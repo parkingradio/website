@@ -172,7 +172,7 @@ What's on air, and what comes next.
 | Response field | Type | |
 |---|---|---|
 | `ok` | `true` | |
-| `live` | object or null | The YouTube channel's live, while there's one, which is on the radio rather than `current` (see [The live](#the-live)): its video's `id` and `title` on YouTube, and `startedAt`, when YouTube says it started, as [`GET /api/admin/video/live`](video.md#get-apiadminvideolive) gives it. Null otherwise, including while the YouTube credentials haven't been entered, or until YouTube has been read since the server started |
+| `live` | object or null | The YouTube channel's live, while there's one, which is on the radio rather than `current` (see [The live](#the-live)): its video's `id` and `title` on YouTube, and `startedAt`, when YouTube says it started, as [`GET /api/admin/video/live`](video.md#get-apiadminvideolive) gives it. Null otherwise, including while the YouTube channel isn't connected, or until YouTube has been read since the server started |
 | `current` | object or null | The set on air of the rotation, which goes on during a live, or null when the rotation is off air: `set`, a set (below), `startedAt`, when it went on air, and `durationMs`, how long it lasts, in milliseconds: its track's length. It's played from the current time minus `startedAt`, and on air until `startedAt` plus `durationMs` |
 | `upcoming` | list of objects | The sets that come next, in order, each with `set`, `durationMs`, and `startsAt`, when it goes on air if nothing changes until then: `current`'s `startedAt`, as it's given, plus the `durationMs` of `current` and of the sets before it in `upcoming`. Empty when the radio is off air. They can still change |
 

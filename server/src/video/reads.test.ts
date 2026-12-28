@@ -1,51 +1,33 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { DrizzleQueryError } from 'drizzle-orm'
 import pino from 'pino'
 import type { FastifyBaseLogger } from 'fastify'
-import type { YouTubeCredentials } from './credentials.js'
+import type { GoogleLogin } from './google-login.js'
+import { GoogleRefused, GoogleUnavailable } from './google.js'
 import { LIVE_KEPT_FOR_MS, READ_INTERVAL_MS, videoReads } from './reads.js'
+import { YouTubeTokenRefused } from './youtube.js'
 import type { Uploads, YouTube } from './youtube.js'
 
-// Reading YouTube on its own, for the video and the lives (see "Reading YouTube" and "Lives" in
-// docs/design/server/video.md), with credentials and a YouTube of their own.
+// Reading YouTube on its own, for the lives (see "Reading YouTube" and "Lives" in docs/design/server/video.md), with a
+// login and a YouTube of their own.
 
 const NOW = Date.parse('2026-11-28T20:00:00Z')
-const KEY = 'AIza-the-secret-key'
-const CREDENTIALS: YouTubeCredentials = {
-  channelId: 'UCvMw4qUIPPwkcZmBRRS0vNA',
-  apiKey: KEY,
-  uploadsPlaylistId: 'UUvMw4qUIPPwkcZmBRRS0vNA',
-  handle: '@parkingdotradio',
-  updatedBy: 'someone@example.com',
-  updatedAt: new Date(NOW - 60 * 60 * 1000),
-}
-const OTHER_CHANNEL: YouTubeCredentials = {
-  ...CREDENTIALS,
-  channelId: 'UC_other-channel-0123456',
-  uploadsPlaylistId: 'UU_other-channel-0123456',
-  updatedAt: new Date(NOW),
-}
+const TOKEN = 'the-access-token'
+const ACCESS = { token: TOKEN, uploadsPlaylistId: 'UUvMw4qUIPPwkcZmBRRS0vNA' }
 
 const LIVE = { id: 'liveVideo01', title: 'NUIT EN DIRECT', startedAt: new Date(NOW - 5 * 60 * 1000) }
 const NO_UPLOADS: Uploads = { lives: [], scheduled: [] }
 const live = (fields: Partial<typeof LIVE> = {}): Uploads => ({ lives: [{ ...LIVE, ...fields }], scheduled: [] })
+const ENDED = new GoogleRefused('Google ended the login', 'invalid_grant')
 
 function setUp() {
-  let entered: YouTubeCredentials | null = CREDENTIALS
-  const load = vi.fn(async () => entered)
+  const accessToken = vi.fn<GoogleLogin['accessToken']>(async () => ACCESS)
   const uploads = vi.fn<YouTube['uploads']>(async () => NO_UPLOADS)
-  const youtube: YouTube = { channel: vi.fn(), uploads, videos: vi.fn(), hasThumbnail: vi.fn() }
   const lines: string[] = []
   const log = pino({}, { write: (line: string) => lines.push(line) }) as unknown as FastifyBaseLogger
-  const reads = videoReads({ youtube, credentials: { load, save: vi.fn() }, log })
+  const reads = videoReads({ youtube: { uploads }, login: { accessToken }, log })
   const logged = () => lines.map((line) => JSON.parse(line) as Record<string, unknown>)
-  return {
-    reads,
-    uploads,
-    load,
-    lines,
-    logged,
-    enter: (credentials: YouTubeCredentials | null) => (entered = credentials),
-  }
+  return { reads, uploads, accessToken, lines, logged, errors: () => logged().filter(({ level }) => level === 50) }
 }
 
 describe('reading YouTube', () => {
@@ -57,72 +39,68 @@ describe('reading YouTube', () => {
     vi.useRealTimers()
   })
 
-  it('reads through the credentials entered last when it starts, then every 30 seconds, loading them each time', async () => {
-    const { reads, uploads, load } = setUp()
+  it('reads with an access token of the login when it starts, then every 30 seconds', async () => {
+    const { reads, uploads, accessToken } = setUp()
     reads.start()
     await vi.advanceTimersByTimeAsync(0)
-    expect(uploads).toHaveBeenCalledExactlyOnceWith(KEY, CREDENTIALS.uploadsPlaylistId, expect.any(AbortSignal))
-    expect(await reads.current()).toMatchObject({ credentials: CREDENTIALS, live: null, scheduled: [], error: null })
+    expect(uploads).toHaveBeenCalledExactlyOnceWith(TOKEN, ACCESS.uploadsPlaylistId, expect.any(AbortSignal))
+    expect(await reads.current()).toEqual({ live: null, scheduled: [], error: null })
 
     await vi.advanceTimersByTimeAsync(READ_INTERVAL_MS - 1)
     expect(uploads).toHaveBeenCalledOnce()
     await vi.advanceTimersByTimeAsync(1)
     expect(uploads).toHaveBeenCalledTimes(2)
-    expect(load).toHaveBeenCalledTimes(2)
+    expect(accessToken).toHaveBeenCalledTimes(2)
 
     reads.stop()
     await reads.stopped()
   })
 
-  it("is null while there are no credentials, without asking YouTube, and reads through them once they're loaded", async () => {
-    const { reads, uploads, enter } = setUp()
-    enter(null)
-    reads.start()
-    await vi.advanceTimersByTimeAsync(0)
+  it("is null while the channel isn't connected, without asking YouTube, and reads it once it is", async () => {
+    const { reads, uploads, accessToken } = setUp()
+    accessToken.mockResolvedValue(null)
     expect(await reads.current()).toBeNull()
+    expect(reads.live()).toBeNull()
     expect(uploads).not.toHaveBeenCalled()
 
-    enter(CREDENTIALS)
-    await vi.advanceTimersByTimeAsync(READ_INTERVAL_MS)
-    expect(await reads.current()).toMatchObject({ credentials: CREDENTIALS, error: null })
-    expect(uploads).toHaveBeenCalledOnce()
-
-    reads.stop()
-    await reads.stopped()
+    accessToken.mockResolvedValue(ACCESS)
+    uploads.mockResolvedValue(live())
+    await reads.refresh()
+    expect(await reads.current()).toEqual({ live: LIVE, scheduled: [], error: null })
   })
 
-  it("is undefined until the credentials have been loaded, which it tries when asked, then goes on with those it has when they can't be", async () => {
-    const { reads, uploads, load, logged } = setUp()
-    load.mockRejectedValueOnce(new Error('connect ECONNREFUSED'))
-    expect(await reads.current()).toBeUndefined()
-    expect(uploads).not.toHaveBeenCalled()
-    expect(logged()).toContainEqual(expect.objectContaining({ msg: 'Failed to load the YouTube credentials from the database' }))
-
-    expect((await reads.current())?.credentials).toEqual(CREDENTIALS)
-    expect(uploads).toHaveBeenCalledOnce()
-
-    load.mockRejectedValueOnce(new Error('connect ECONNREFUSED'))
-    reads.start()
+  it('drops the live once the channel is disconnected, even when a read was under way', async () => {
+    const { reads, uploads, accessToken } = setUp()
+    uploads.mockResolvedValue(live())
+    await reads.refresh()
+    let endRead!: (uploads: Uploads) => void
+    uploads.mockImplementationOnce(() => new Promise((resolve) => (endRead = resolve)))
+    const underWay = reads.refresh()
     await vi.advanceTimersByTimeAsync(0)
-    expect(uploads).toHaveBeenCalledTimes(2)
-    expect((await reads.current())?.credentials).toEqual(CREDENTIALS)
 
-    reads.stop()
-    await reads.stopped()
+    accessToken.mockResolvedValue(null)
+    const disconnected = reads.refresh()
+    endRead(live())
+    await Promise.all([underWay, disconnected])
+
+    expect(await reads.current()).toBeNull()
+    expect(reads.live()).toBeNull()
   })
 
-  it('waits for the first read through the credentials while it is under way, but not for the later ones', async () => {
+  it('waits for the first read, which it shares, but not for the later ones', async () => {
     const { reads, uploads } = setUp()
     let answer!: (uploads: Uploads) => void
     uploads.mockImplementationOnce(() => new Promise((resolve) => (answer = resolve)))
+    reads.start()
     const first = reads.current()
     await vi.advanceTimersByTimeAsync(0)
+    expect(reads.live()).toBeNull()
     answer(live())
     expect((await first)?.live).toEqual(LIVE)
+    expect(uploads).toHaveBeenCalledOnce()
 
     uploads.mockImplementationOnce(() => new Promise(() => {}))
-    reads.start()
-    await vi.advanceTimersByTimeAsync(0)
+    await vi.advanceTimersByTimeAsync(READ_INTERVAL_MS)
     expect(uploads).toHaveBeenCalledTimes(2)
     expect((await reads.current())?.live).toEqual(LIVE)
 
@@ -131,7 +109,7 @@ describe('reading YouTube', () => {
   })
 
   it('goes on with what it read before when a read fails, saying why, until one succeeds, and logs every failure', async () => {
-    const { reads, uploads, logged } = setUp()
+    const { reads, uploads, logged, errors } = setUp()
     uploads.mockResolvedValueOnce({ ...live(), scheduled: [{ id: 'scheduled01', title: 'PROCHAINE NUIT', scheduledStart: new Date(NOW + 1000) }] })
     reads.start()
     await vi.advanceTimersByTimeAsync(0)
@@ -144,34 +122,40 @@ describe('reading YouTube', () => {
       error: 'YouTube refuses requests for now: Quota exceeded.',
     })
     expect(logged().filter(({ msg }) => msg === 'Failed to read YouTube')).toHaveLength(2)
+    expect(errors()).toEqual([])
 
     uploads.mockResolvedValue(NO_UPLOADS)
     await vi.advanceTimersByTimeAsync(READ_INTERVAL_MS)
-    expect(await reads.current()).toMatchObject({ live: null, scheduled: [], error: null })
+    expect(await reads.current()).toEqual({ live: null, scheduled: [], error: null })
 
     reads.stop()
     await reads.stopped()
   })
 
-  it('drops the live once a read fails 5 minutes or more after the last that succeeded, logging it, until a read finds it again', async () => {
-    const { reads, uploads, logged } = setUp()
+  it.each([
+    ["YouTube can't be read", ({ uploads }: ReturnType<typeof setUp>) => uploads.mockRejectedValue(new Error('YouTube cannot be reached: ETIMEDOUT'))],
+    ["the login doesn't work anymore", ({ accessToken }: ReturnType<typeof setUp>) => accessToken.mockRejectedValue(ENDED)],
+  ])('drops the live once a read fails 5 minutes or more after the last that succeeded, logging it, until a read finds it again: %s', async (_, fail) => {
+    const set = setUp()
+    const { reads, uploads, accessToken, logged } = set
     const lives = () => logged().filter(({ msg }) => String(msg).includes('live')).map(({ msg }) => msg)
-    uploads.mockResolvedValueOnce({ ...live(), scheduled: [{ id: 'scheduled01', title: 'PROCHAINE NUIT', scheduledStart: new Date(NOW + 1000) }] })
+    uploads.mockResolvedValue({ ...live(), scheduled: [{ id: 'scheduled01', title: 'PROCHAINE NUIT', scheduledStart: new Date(NOW + 1000) }] })
     reads.start()
     await vi.advanceTimersByTimeAsync(0)
 
-    uploads.mockRejectedValue(new Error('YouTube cannot be reached: ETIMEDOUT'))
+    fail(set)
     await vi.advanceTimersByTimeAsync(LIVE_KEPT_FOR_MS - READ_INTERVAL_MS)
-    expect(await reads.current()).toMatchObject({ live: LIVE, error: 'YouTube cannot be reached: ETIMEDOUT' })
+    expect(await reads.current()).toMatchObject({ live: LIVE, error: expect.any(String) })
     expect(reads.live()).toEqual(LIVE)
 
     // The read 5 minutes after the one that succeeded. The scheduled lives are kept.
     await vi.advanceTimersByTimeAsync(READ_INTERVAL_MS)
-    expect(await reads.current()).toMatchObject({ live: null, scheduled: [{ id: 'scheduled01' }], error: 'YouTube cannot be reached: ETIMEDOUT' })
+    expect(await reads.current()).toMatchObject({ live: null, scheduled: [{ id: 'scheduled01' }], error: expect.any(String) })
     expect(reads.live()).toBeNull()
     expect(lives()).toEqual(['The YouTube channel is live', 'The YouTube channel is no longer live'])
 
     uploads.mockResolvedValue(live())
+    accessToken.mockResolvedValue(ACCESS)
     await vi.advanceTimersByTimeAsync(READ_INTERVAL_MS)
     expect(reads.live()).toEqual(LIVE)
     expect(lives()).toEqual(['The YouTube channel is live', 'The YouTube channel is no longer live', 'The YouTube channel is live'])
@@ -180,38 +164,85 @@ describe('reading YouTube', () => {
     await reads.stopped()
   })
 
-  it('counts the 5 minutes from the last read that succeeded through the same channel, even with another key since', async () => {
-    const { reads, uploads, enter } = setUp()
-    uploads.mockResolvedValue(live())
-    await reads.current()
+  it('counts these 5 minutes from when the last read that succeeded started, however long it took', async () => {
+    const { reads, uploads } = setUp()
+    uploads.mockImplementationOnce(() => new Promise((resolve) => setTimeout(() => resolve(live()), 2 * READ_INTERVAL_MS)))
+    reads.start()
+    await vi.advanceTimersByTimeAsync(2 * READ_INTERVAL_MS)
+    uploads.mockRejectedValue(new Error('YouTube cannot be reached: ETIMEDOUT'))
 
-    uploads.mockRejectedValue(new Error('YouTube refused this key: API key not valid.'))
-    vi.advanceTimersByTime(LIVE_KEPT_FOR_MS - 1)
-    const newKey = { ...CREDENTIALS, apiKey: 'AIza-new-key', updatedAt: new Date(NOW) }
-    enter(newKey)
-    expect((await reads.entered(newKey)).live).toEqual(LIVE)
-    vi.advanceTimersByTime(1)
-    await reads.refresh()
+    await vi.advanceTimersByTimeAsync(LIVE_KEPT_FOR_MS - 3 * READ_INTERVAL_MS)
+    expect(reads.live()).toEqual(LIVE)
+    await vi.advanceTimersByTimeAsync(READ_INTERVAL_MS)
+    expect(Date.now()).toBe(NOW + LIVE_KEPT_FOR_MS)
     expect(reads.live()).toBeNull()
+
+    reads.stop()
+    await reads.stopped()
   })
 
-  it('gives the live without waiting for the credentials, or the first read through them: none until then', async () => {
-    const { reads, uploads, load } = setUp()
-    let loaded!: (credentials: YouTubeCredentials) => void
-    load.mockImplementationOnce(() => new Promise((resolve) => (loaded = resolve)))
-    let answer!: (uploads: Uploads) => void
-    uploads.mockImplementationOnce(() => new Promise((resolve) => (answer = resolve)))
-    const first = reads.current()
-    expect(reads.live()).toBeNull()
+  it('has the login replace an access token that YouTube refused, for the next read', async () => {
+    const { reads, uploads, accessToken } = setUp()
+    uploads.mockRejectedValueOnce(new YouTubeTokenRefused('YouTube refused the access token: Invalid Credentials'))
+    await reads.refresh()
+    expect((await reads.current())?.error).toBe('YouTube refused the access token: Invalid Credentials')
 
-    loaded(CREDENTIALS)
+    await reads.refresh()
+    expect(accessToken.mock.calls.map(([refused]) => refused)).toEqual([undefined, TOKEN])
+    expect((await reads.current())?.error).toBeNull()
+  })
+
+  it("logs an error once when the login doesn't work anymore, whatever else fails meanwhile, until it has worked again, or changed", async () => {
+    const { reads, uploads, accessToken, errors, logged } = setUp()
+    const read = () => vi.advanceTimersByTimeAsync(READ_INTERVAL_MS)
+    reads.start()
     await vi.advanceTimersByTimeAsync(0)
-    expect(uploads).toHaveBeenCalledOnce()
-    expect(reads.live()).toBeNull()
+    accessToken.mockRejectedValue(ENDED)
+    await read()
+    expect(errors()).toEqual([expect.objectContaining({ msg: "The YouTube channel's Google login doesn't work anymore" })])
+    expect((await reads.current())?.error).toBe(ENDED.message)
 
-    answer(live())
-    await first
-    expect(reads.live()).toEqual(LIVE)
+    for (let i = 0; i < 3; i++) {
+      accessToken.mockRejectedValueOnce(new GoogleUnavailable('Google cannot be reached: fetch failed'))
+      await read()
+      expect((await reads.current())?.error).toBe('Google cannot be reached: fetch failed')
+      await read()
+      expect((await reads.current())?.error).toBe(ENDED.message)
+    }
+    expect(errors()).toHaveLength(1)
+    expect(logged().filter(({ msg }) => msg === 'Failed to read YouTube')).toHaveLength(7)
+
+    // It ends for another reason.
+    accessToken.mockRejectedValue(new GoogleRefused('The client was deleted on Google Cloud', 'deleted_client'))
+    await read()
+    expect(errors()).toHaveLength(2)
+
+    // The login, or its client, is changed, but it still doesn't work.
+    await reads.refresh()
+    expect(errors()).toHaveLength(3)
+
+    // It works, then doesn't anymore.
+    accessToken.mockResolvedValue(ACCESS)
+    uploads.mockResolvedValueOnce(live())
+    await read()
+    accessToken.mockRejectedValue(new GoogleRefused('The client was deleted on Google Cloud', 'deleted_client'))
+    await read()
+    expect(errors()).toHaveLength(4)
+
+    reads.stop()
+    await reads.stopped()
+  })
+
+  it("counts a login that can't be loaded from the database as a failed read, without the query's values", async () => {
+    const { reads, uploads, accessToken, lines } = setUp()
+    uploads.mockResolvedValue(live())
+    await reads.refresh()
+    accessToken.mockRejectedValue(new DrizzleQueryError('select "refresh_token" from "youtube_login"', ['a-value'], new Error('connect ECONNREFUSED')))
+    await reads.refresh()
+
+    expect(await reads.current()).toEqual({ live: LIVE, scheduled: [], error: "The channel's Google login cannot be loaded right now" })
+    expect(lines.at(-1)).toContain('ECONNREFUSED')
+    expect(lines.join('')).not.toContain('a-value')
   })
 
   it('takes the live that started last, and the scheduled lives, the soonest first', async () => {
@@ -229,7 +260,7 @@ describe('reading YouTube', () => {
     expect(read?.scheduled.map(({ id }) => id)).toEqual(['scheduled01', 'scheduled02', 'scheduled03'])
   })
 
-  it('logs when it starts detecting a live, and when it stops, with when YouTube says it started, but never the key', async () => {
+  it('logs when it starts detecting a live, and when it stops, with when YouTube says it started, but never the token', async () => {
     const { reads, uploads, lines, logged } = setUp()
     const lives = () => logged().filter(({ msg }) => String(msg).includes('live'))
     uploads.mockResolvedValue(live())
@@ -247,98 +278,16 @@ describe('reading YouTube', () => {
       ['The YouTube channel is live', 'liveVideo02'],
       ['The YouTube channel is no longer live', 'liveVideo02'],
     ])
-    expect(lines.join('')).not.toContain(KEY)
-
-    reads.stop()
-    await reads.stopped()
-  })
-
-  it('reads right away through credentials that were entered, going on with what it read for the same channel, and starting over for another', async () => {
-    const { reads, uploads, enter, logged } = setUp()
-    uploads.mockResolvedValue(live())
-    await reads.current()
-
-    uploads.mockRejectedValue(new Error('YouTube refused this key: API key not valid.'))
-    const newKey = { ...CREDENTIALS, apiKey: 'AIza-new-key', updatedAt: new Date(NOW) }
-    enter(newKey)
-    expect(await reads.entered(newKey)).toMatchObject({ credentials: newKey, live: LIVE, error: 'YouTube refused this key: API key not valid.' })
-    expect(uploads).toHaveBeenLastCalledWith('AIza-new-key', CREDENTIALS.uploadsPlaylistId, expect.any(AbortSignal))
-
-    enter(OTHER_CHANNEL)
-    expect(await reads.entered(OTHER_CHANNEL)).toMatchObject({ credentials: OTHER_CHANNEL, live: null, scheduled: [] })
-    expect(logged().at(-2)).toMatchObject({ msg: 'The YouTube channel is no longer live', videoId: LIVE.id })
-  })
-
-  it("ignores what an older read gives once other credentials were entered, and credentials loaded before they were", async () => {
-    const { reads, uploads, load } = setUp()
-    await reads.current()
-
-    let endOldRead!: (uploads: Uploads) => void
-    uploads.mockImplementationOnce(() => new Promise((resolve) => (endOldRead = resolve)))
-    let endOldLoad!: (credentials: YouTubeCredentials) => void
-    load.mockImplementationOnce(() => new Promise((resolve) => (endOldLoad = resolve)))
-    reads.start()
-    await vi.advanceTimersByTimeAsync(0)
-    endOldLoad(CREDENTIALS)
-    await vi.advanceTimersByTimeAsync(0)
-
-    uploads.mockResolvedValue(NO_UPLOADS)
-    await reads.entered(OTHER_CHANNEL)
-    endOldRead(live())
-    await vi.advanceTimersByTimeAsync(0)
-    expect(await reads.current()).toMatchObject({ credentials: OTHER_CHANNEL, live: null })
-
-    // A load that started before they were entered, which gives the older ones.
-    load.mockResolvedValueOnce(CREDENTIALS)
-    await vi.advanceTimersByTimeAsync(READ_INTERVAL_MS)
-    expect((await reads.current())?.credentials).toEqual(OTHER_CHANNEL)
-    expect(uploads).toHaveBeenLastCalledWith(KEY, OTHER_CHANNEL.uploadsPlaylistId, expect.any(AbortSignal))
-
-    reads.stop()
-    await reads.stopped()
-  })
-
-  it('keeps credentials that were entered while a load that finds none was under way', async () => {
-    const { reads, load } = setUp()
-    let endLoad!: (credentials: YouTubeCredentials | null) => void
-    load.mockImplementationOnce(() => new Promise((resolve) => (endLoad = resolve)))
-    reads.start()
-    await vi.advanceTimersByTimeAsync(0)
-
-    await reads.entered(CREDENTIALS)
-    endLoad(null)
-    await vi.advanceTimersByTimeAsync(0)
-    expect(await reads.current()).toMatchObject({ credentials: CREDENTIALS, error: null })
-
-    reads.stop()
-    await reads.stopped()
-  })
-
-  it('reads again when refreshed, with a read that starts after it was asked', async () => {
-    const { reads, uploads } = setUp()
-    await reads.refresh()
-    expect(uploads).not.toHaveBeenCalled()
-    await reads.current()
-
-    let endRead!: (uploads: Uploads) => void
-    uploads.mockImplementationOnce(() => new Promise((resolve) => (endRead = resolve)))
-    reads.start()
-    await vi.advanceTimersByTimeAsync(0)
-    uploads.mockResolvedValue(live())
-    const reading = reads.refresh()
-    endRead(NO_UPLOADS)
-    await reading
-    expect(uploads).toHaveBeenCalledTimes(3)
-    expect((await reads.current())?.live).toEqual(LIVE)
+    expect(lines.join('')).not.toContain(TOKEN)
 
     reads.stop()
     await reads.stopped()
   })
 
   it('cuts the read under way short when it stops, without taking it for a failure', async () => {
-    const { reads, uploads, logged } = setUp()
+    const { reads, uploads, lines } = setUp()
     uploads.mockImplementation(
-      (_key, _uploads, signal) => new Promise((_resolve, reject) => signal!.addEventListener('abort', () => reject(signal!.reason))),
+      (_token, _uploads, signal) => new Promise((_resolve, reject) => signal!.addEventListener('abort', () => reject(signal!.reason))),
     )
     reads.start()
     await vi.advanceTimersByTimeAsync(0)
@@ -346,6 +295,6 @@ describe('reading YouTube', () => {
 
     reads.stop()
     await reads.stopped()
-    expect(logged().filter(({ level }) => Number(level) >= 50)).toEqual([])
+    expect(lines).toEqual([])
   })
 })

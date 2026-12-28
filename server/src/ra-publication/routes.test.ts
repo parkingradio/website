@@ -14,7 +14,7 @@ import type { Dependencies } from '../app.js'
 import { RA_ORIGIN } from '../ra-events/ra.js'
 import { graphqlEvent, raResponse } from '../ra-events/test-responses.js'
 import type { SoundCloudApp } from '../radio/soundcloud-app.js'
-import type { YouTubeCredentials } from '../video/credentials.js'
+import type { YouTubeLogin } from '../video/google-login-store.js'
 import { raPublicationRoutes } from './routes.js'
 import { signRaPublicationToken } from './token.js'
 
@@ -51,7 +51,7 @@ const findMember = vi.fn<TeamStore['findMember']>(async (id) => {
 // Parking Radio's YouTube channel's handle and SoundCloud account's link, as they're saved, or null while they aren't.
 let handle: string | null
 let soundcloudUrl: string | null
-const youtubeCredentials = { load: async () => ({ handle }) as YouTubeCredentials }
+const googleLogin = { saved: async () => ({ client: null, login: { handle } as YouTubeLogin }) }
 const soundcloud = { credentials: async () => ({ account: soundcloudUrl === null ? null : { url: soundcloudUrl } }) } as unknown as SoundCloudApp
 // Where the flyers are kept: FLYER_KEY is a PNG of 3000 × 1500 pixels.
 const photos = memoryPhotos()
@@ -95,7 +95,7 @@ async function buildApp(environment = 'production') {
     photos,
     environment,
     raEvents,
-    youtubeCredentials,
+    googleLogin,
     soundcloud,
   })
   return app

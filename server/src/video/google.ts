@@ -1,11 +1,11 @@
 import { createHash } from 'node:crypto'
 import { z } from 'zod'
 import { whyUnreachable } from '../api/errors.js'
-import { API, QUOTA_REASONS, handleOf } from './youtube.js'
+import { API, QUOTA_REASONS } from './youtube.js'
 
 // A minimal client for logging in to Google as the owner of a YouTube channel, with OAuth
-// (https://developers.google.com/identity/protocols/oauth2/web-server), and for finding which channel that is (see "The
-// channel's Google login" in docs/design/server/video.md).
+// (https://developers.google.com/identity/protocols/oauth2/web-server), and for finding which channel that is (see "The login
+// and its client" in docs/design/server/video.md).
 //
 // What's sent and what's answered are secrets: the client's secret, codes and tokens. So errors never quote an answer,
 // nor another error that could, e.g. the one of parsing its JSON, and they have no cause, which the logs would include.
@@ -38,6 +38,15 @@ const REASONS: Record<string, string> = {
   accessNotConfigured: "The YouTube Data API isn't enabled for the client's Google Cloud project",
 }
 
+// A channel's handle, e.g. "@parkingdotradio", which can be in any script, as its `customUrl` gives it. One that doesn't
+// start with "@" is an older custom address of the channel's, rather than a handle.
+const HANDLE = /^@[^\s/?#]+$/
+
+// A channel's handle, from its `customUrl`, or null when it has none.
+function handleOf(customUrl: string | undefined): string | null {
+  return customUrl && HANDLE.test(customUrl) ? customUrl : null
+}
+
 const Tokens = z.object({
   // Only what can be sent in a header: Node's fetch refuses the rest with an error that quotes it.
   access_token: z.string().regex(/^[\x21-\x7e]+$/),
@@ -47,7 +56,15 @@ const Tokens = z.object({
 })
 const OwnChannels = z.object({
   // Without any, when the account has no channel.
-  items: z.array(z.object({ id: z.string().min(1), snippet: z.object({ customUrl: z.string().optional() }).optional() })).optional(),
+  items: z
+    .array(
+      z.object({
+        id: z.string().min(1),
+        snippet: z.object({ customUrl: z.string().optional() }).optional(),
+        contentDetails: z.object({ relatedPlaylists: z.object({ uploads: z.string().min(1) }) }),
+      }),
+    )
+    .optional(),
 })
 
 // Google's error codes: OAuth's, or the reason that its other APIs give (see `ErrorAnswer` in youtube.ts).
@@ -88,7 +105,7 @@ export type Google = {
   // Ends the access of a login. Resolves too when Google says that it had already ended.
   revoke(refreshToken: string): Promise<void>
   // The YouTube channel of the account that logged in, or null when it has none.
-  channel(accessToken: string): Promise<{ id: string; handle: string | null } | null>
+  channel(accessToken: string): Promise<{ id: string; handle: string | null; uploadsPlaylistId: string } | null>
 }
 
 // Undefined when it isn't JSON, since the error would quote it.
@@ -184,9 +201,9 @@ export const google: Google = {
   },
 
   async channel(accessToken) {
-    const query = new URLSearchParams({ part: 'snippet', mine: 'true', fields: 'items(id,snippet/customUrl)' })
+    const query = new URLSearchParams({ part: 'snippet,contentDetails', mine: 'true', fields: 'items(id,snippet/customUrl,contentDetails/relatedPlaylists/uploads)' })
     const { items } = await send(`${API}/channels?${query}`, { headers: { Authorization: `Bearer ${accessToken}` } }, OwnChannels)
     const channel = items?.[0]
-    return channel ? { id: channel.id, handle: handleOf(channel.snippet?.customUrl) } : null
+    return channel ? { id: channel.id, handle: handleOf(channel.snippet?.customUrl), uploadsPlaylistId: channel.contentDetails.relatedPlaylists.uploads } : null
   },
 }

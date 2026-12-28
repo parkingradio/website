@@ -198,7 +198,8 @@ Each environment has CloudWatch alarms, `parking-radio-<environment>-<alarm>`, s
 - `errors`: the server logged an error, other than SoundCloud's below, or nginx couldn't reach it (502 or 504).
 - `soundcloud`: SoundCloud failed to give a track's stream, e.g. past its daily limit. The line's `error` says why, and
   for a 429, `rateLimit` says which limit was reached, and until when, if SoundCloud does.
-- `youtube`: the server has failed to read YouTube for 10 minutes, e.g. past the key's daily quota.
+- `youtube`: the server has failed to read YouTube for 10 minutes, e.g. past its daily quota, or because the channel's
+  Google login doesn't work anymore. The latter also sets off `errors`, as soon as it's found.
 
 An alarm notifies when it goes into alarm, and `site-down` also when it's back to OK. The others then stay in alarm for
 a while after the last line, without notifying again. They notify the SNS topic `parking-radio-<environment>-alerts`,
@@ -320,28 +321,24 @@ reach a channel of their own, e.g. on a test server, rather than Parking Radio's
 
 ## YouTube
 
-The server reads Parking Radio's YouTube channel with an API key, and acts as it with a Google login, which an admin
-makes on the admin pages (see [Video](design/server/video.md) and
-[Configuration](design/client/admin/configuration.md#connexion-youtube)). Each deployment has its own, and only
-production's are for Parking Radio's channel: the test deployment and development connect a test channel, on another
-Google account of the `parking.radio` organization, so that they never act as the real one.
+The server reads Parking Radio's YouTube channel, and can act as it, with a Google login, which an admin makes on the
+admin pages (see [Video](design/server/video.md) and
+[Configuration](design/client/admin/configuration.md#connexion-youtube)). Production and the test deployment each have a
+Google Cloud project of their own, so that neither uses the other's daily quota, and disconnecting one doesn't end the
+other's access. In each project, on [Google Cloud](https://console.cloud.google.com):
 
-On [Google Cloud](https://console.cloud.google.com), in the project of the API key, where the YouTube Data API v3 is
-enabled:
+1. Enable the YouTube Data API v3.
+2. Configure the OAuth consent screen, with "Internal" as its audience, so that only accounts of the `parking.radio`
+   organization can log in, and logins don't expire after 7 days.
+3. Create an OAuth client, of type "Web application", whose "Authorized redirect URIs" are, exactly:
 
-1. Configure the OAuth consent screen, once for the project, with "Internal" as its audience, so that only accounts of
-   the organization can log in, and logins don't expire after 7 days.
-2. Create two OAuth clients, of type "Web application": one for production, and one for the test deployment and
-   development, so that production's never accepts another redirect address, and its secret isn't shared. Their
-   "Authorized redirect URIs", exactly:
-
-   | Client | Redirect URIs |
+   | Project | Redirect URIs |
    |---|---|
    | Production | `https://parking.radio/admin/configuration/youtube` |
-   | Test and development | `https://beta.parking.radio/admin/configuration/youtube` and `http://localhost:5173/admin/configuration/youtube` |
+   | Test | `https://beta.parking.radio/admin/configuration/youtube`, and `http://localhost:5173/admin/configuration/youtube` for development |
 
-3. Google shows a client's secret once, when it's created. Enter it with the client's ID on the admin pages of its
-   deployment, along with the channel's id and the API key.
+4. Google shows a client's secret once, when it's created. Enter it with the client's ID on the admin pages of its
+   deployment.
 
 Then connect the channel, from a private window, or log out of Google afterwards, so that the browser doesn't stay
 logged in to the channel's account.

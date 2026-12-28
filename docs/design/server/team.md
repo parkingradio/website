@@ -10,14 +10,14 @@ e.g. to find the id of the one to assign: they can't invite or revoke anyone, or
 Every team member is an admin, staff or a resident:
 
 - **Admins** can do everything, including managing the team, i.e. inviting team members, revoking them, and changing
-  their role, whatever it is, and the configuration, which they see and change: the credentials of the SoundCloud app,
-  of YouTube and of the chat's Discord bot, the YouTube channel's Google login, the calendar feeds, the feature flags,
-  and who applications are emailed to.
+  their role, whatever it is, and the configuration, which they see and change: the credentials of the SoundCloud app
+  and of the chat's Discord bot, the YouTube channel's Google login, the calendar feeds, the feature flags, and who
+  applications are emailed to.
 - **Staff** do everything but manage the team and the configuration, e.g. add, change and delete artists, collectives
   and applications, and artists' and collectives' photos, change the radio's rotation, and see the YouTube channel's
   lives. They see the team, and of the configuration only the SoundCloud app, which the radio's rotation needs, though
   the calendar and the YouTube channel's lives still show some of it, e.g. the feeds and when each was last read, or
-  whether the YouTube credentials are entered.
+  whether the YouTube channel is connected.
 - **Residents** run the sessions they're assigned to, and go through applications. They see the calendar, its conflicts
   included, every session, and every application, artist and collective, and decide on applications and leave notes
   about them. Of the sessions, they only change those they're assigned to (see

@@ -2367,7 +2367,7 @@
                     "format": "date-time"
                   },
                   "error": {
-                    "description": "Why the login doesn't work anymore, or null when it does",
+                    "description": "Why the last read of YouTube through it failed, e.g. because it doesn't work anymore, or null",
                     "type": [
                       "string",
                       "null"
@@ -5269,64 +5269,6 @@
         ],
         "description": "In Québec time, ending later the same day"
       },
-      "VideoCredentials": {
-        "type": "object",
-        "properties": {
-          "ok": {
-            "type": "boolean",
-            "const": true
-          },
-          "credentials": {
-            "anyOf": [
-              {
-                "type": "object",
-                "properties": {
-                  "channelId": {
-                    "type": "string"
-                  },
-                  "handle": {
-                    "description": "The channel's handle, e.g. @parkingdotradio, or null when it has none or isn't known",
-                    "type": [
-                      "string",
-                      "null"
-                    ]
-                  },
-                  "updatedBy": {
-                    "type": "string"
-                  },
-                  "updatedAt": {
-                    "type": "string",
-                    "format": "date-time"
-                  },
-                  "error": {
-                    "description": "Why the last read of YouTube failed, or null",
-                    "type": [
-                      "string",
-                      "null"
-                    ]
-                  }
-                },
-                "required": [
-                  "channelId",
-                  "handle",
-                  "updatedBy",
-                  "updatedAt",
-                  "error"
-                ],
-                "additionalProperties": false
-              },
-              {
-                "type": "null"
-              }
-            ]
-          }
-        },
-        "required": [
-          "ok",
-          "credentials"
-        ],
-        "additionalProperties": false
-      },
       "VideoLive": {
         "type": "object",
         "properties": {
@@ -5334,9 +5276,9 @@
             "type": "boolean",
             "const": true
           },
-          "credentialsEntered": {
+          "connected": {
             "type": "boolean",
-            "description": "Whether the YouTube credentials have been entered. Until they are, no live is detected"
+            "description": "Whether the channel is connected, with its Google login. Until it is, no live is detected. Also true when its login couldn't be loaded to tell, which `error` then says"
           },
           "live": {
             "anyOf": [
@@ -5379,7 +5321,7 @@
             "description": "The scheduled lives, the soonest first"
           },
           "error": {
-            "description": "Why the last read of YouTube failed, or null",
+            "description": "Why the last read of YouTube failed, e.g. because the channel's login doesn't work anymore, or null",
             "type": [
               "string",
               "null"
@@ -5388,7 +5330,7 @@
         },
         "required": [
           "ok",
-          "credentialsEntered",
+          "connected",
           "live",
           "scheduled",
           "error"
@@ -7062,163 +7004,6 @@
         }
       }
     },
-    "/api/admin/video/credentials": {
-      "get": {
-        "operationId": "get_youtube_credentials",
-        "summary": "The YouTube channel the site reads its lives from, and why the last read failed, if it did",
-        "tags": [
-          "Video"
-        ],
-        "responses": {
-          "200": {
-            "description": "Default Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/VideoCredentials"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Default Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiError"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Default Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiError"
-                }
-              }
-            }
-          },
-          "500": {
-            "description": "Default Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiError"
-                }
-              }
-            }
-          },
-          "503": {
-            "description": "Default Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiError"
-                }
-              }
-            }
-          }
-        }
-      },
-      "put": {
-        "summary": "Entering the YouTube channel and the key it is read with",
-        "tags": [
-          "Video"
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "type": "object",
-                "properties": {
-                  "channelId": {
-                    "type": "string",
-                    "pattern": "^UC[A-Za-z0-9_-]{22}$",
-                    "description": "The channel's id, trimmed: UC then 22 letters, digits, - or _"
-                  },
-                  "apiKey": {
-                    "type": "string",
-                    "minLength": 1,
-                    "maxLength": 200,
-                    "pattern": "^[A-Za-z0-9_-]*$",
-                    "description": "The API key, only letters, digits, - or _. Trimmed, then between 1 and 200 characters"
-                  }
-                },
-                "required": [
-                  "channelId",
-                  "apiKey"
-                ]
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "Default Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/VideoCredentials"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Default Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiError"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Default Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiError"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Default Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiError"
-                }
-              }
-            }
-          },
-          "500": {
-            "description": "Default Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiError"
-                }
-              }
-            }
-          },
-          "503": {
-            "description": "Default Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiError"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
     "/api/admin/video/live": {
       "get": {
         "operationId": "get_youtube_live",
@@ -7258,114 +7043,6 @@
             }
           },
           "500": {
-            "description": "Default Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiError"
-                }
-              }
-            }
-          },
-          "503": {
-            "description": "Default Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiError"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/admin/video/credentials/check": {
-      "post": {
-        "summary": "Whether YouTube accepts a key and finds a channel, without saving them",
-        "tags": [
-          "Video"
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "type": "object",
-                "properties": {
-                  "channelId": {
-                    "type": "string",
-                    "pattern": "^UC[A-Za-z0-9_-]{22}$",
-                    "description": "The channel's id, trimmed: UC then 22 letters, digits, - or _"
-                  },
-                  "apiKey": {
-                    "type": "string",
-                    "minLength": 1,
-                    "maxLength": 200,
-                    "pattern": "^[A-Za-z0-9_-]*$",
-                    "description": "The API key, only letters, digits, - or _. Trimmed, then between 1 and 200 characters"
-                  }
-                },
-                "required": [
-                  "channelId",
-                  "apiKey"
-                ]
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "Default Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Ok"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Default Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiError"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Default Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiError"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Default Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiError"
-                }
-              }
-            }
-          },
-          "500": {
-            "description": "Default Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiError"
-                }
-              }
-            }
-          },
-          "503": {
             "description": "Default Response",
             "content": {
               "application/json": {

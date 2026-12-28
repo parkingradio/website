@@ -248,10 +248,7 @@ session whose event it publishes (see [The token, in Publishing on RA](ra-public
 | [`PUT /api/admin/radio/credentials`](radio.md#put-apiadminradiocredentials) | admin | Entering the credentials of that SoundCloud app, with Parking Radio's account |
 | [`POST /api/admin/radio/credentials/check`](radio.md#post-apiadminradiocredentialscheck) | admin | Whether SoundCloud accepts credentials and finds Parking Radio's account, without saving them |
 | [`GET /api/admin/radio/soundcloud-tracks`](radio.md#get-apiadminradiosoundcloud-tracks) | team | Parking Radio's public tracks on SoundCloud, the most recent first, each with the set it's linked to, if any, or only those that match the filters given: whether they're linked to a set, a time range |
-| [`GET /api/admin/video/credentials`](video.md#get-apiadminvideocredentials) | admin | The YouTube channel the server reads the lives from, its handle, and why the last read failed, if it did |
-| [`PUT /api/admin/video/credentials`](video.md#put-apiadminvideocredentials) | admin | Entering the YouTube channel and the key it's read with |
-| [`POST /api/admin/video/credentials/check`](video.md#post-apiadminvideocredentialscheck) | admin | Whether YouTube accepts a key and finds a channel, without saving them |
-| [`GET /api/admin/video/google-login`](video.md#get-apiadminvideogoogle-login) | admin | The YouTube channel's Google login, why it doesn't work, if it doesn't, and the OAuth client it's made with |
+| [`GET /api/admin/video/google-login`](video.md#get-apiadminvideogoogle-login) | admin | The YouTube channel's Google login, why the last read through it failed, if it did, and the OAuth client it's made with |
 | [`PUT /api/admin/video/google-client`](video.md#put-apiadminvideogoogle-client) | admin | Entering the OAuth client, once Google accepts it |
 | [`POST /api/admin/video/google-client/check`](video.md#post-apiadminvideogoogle-clientcheck) | admin | Whether Google accepts an OAuth client, without saving it |
 | [`POST /api/admin/video/google-login/start`](video.md#post-apiadminvideogoogle-loginstart) | admin | Starting to connect the channel, which gives the address of Google's page |

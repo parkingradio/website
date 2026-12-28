@@ -2,11 +2,10 @@ import type { Page } from '@playwright/test'
 import { test, expect, admin, logIn, openAdminMenu, radioPlayer } from './fixtures.ts'
 
 // The lives of the stand-in for YouTube that the server uses (see "YouTube" in the README), which these tests schedule,
-// start and end, after entering credentials for it on the Configuration page: « En direct » shows them, and the site
-// plays them. And the channel's Google login, which only works for the channel entered with these credentials. The
-// credentials, the login and the stand-in's lives are the server's, and a live is on the radio, which every page would
-// show, so these tests run one after the other, on desktop only, once every other test has run (see the `lives` project
-// in playwright.config.ts).
+// start and end, once the channel is connected on the Configuration page: « En direct » shows them, and the site plays
+// them. The channel's login and the stand-in's lives are the server's, and a live is on the radio, which every page would
+// show, so these tests run one after the other, on desktop only, once every other test has run (see the `lives` project in
+// playwright.config.ts).
 
 test.describe.configure({ mode: 'serial' })
 
@@ -21,22 +20,36 @@ async function standIn(page: Page, method: 'post' | 'delete', what: 'scheduled' 
 
 const watch = ({ id }: Video) => `https://www.youtube.com/watch?v=${id}`
 
-test('« En direct » shows the live the server detects, and the scheduled ones, once the YouTube credentials are entered', async ({ page, hasDrawer }) => {
-  await logIn(page, { at: '/admin/configuration' })
-  const form = page.locator('form').filter({ has: page.getByLabel('ID de la chaîne') })
-  await form.getByLabel('ID de la chaîne').fill('UCvMw4qUIPPwkcZmBRRS0vNA')
-  await form.getByLabel("Clé d'API").fill('AIza-e2e-stand-in-key')
-  await form.getByRole('button', { name: 'vérifier' }).click()
-  await expect(form.getByRole('status', { name: 'Identifiants acceptés par YouTube' })).toBeVisible()
-  await form.getByRole('button', { name: 'enregistrer' }).click()
-  await expect(form.getByRole('status', { name: 'Identifiants enregistrés' })).toBeVisible()
-  // The channel, by the handle the stand-in gives it.
-  await expect(form.getByRole('link', { name: '@parkingdotradio' })).toHaveAttribute('href', 'https://www.youtube.com/@parkingdotradio')
+// With the stand-in for Google, which comes straight back, always with Parking Radio's channel.
+test('the YouTube channel is connected with a Google login, on the Configuration page', async ({ page, hasDrawer }) => {
+  const secret = 'GOCSPX-e2e-stand-in'
+  await logIn(page, { at: '/admin/direct' })
+  await expect(page.getByText(/^Les directs ne peuvent pas être détectés/)).toBeVisible()
+  await (await openAdminMenu(page, hasDrawer)).getByRole('link', { name: 'configuration' }).click()
+  await expect(page.getByText(/^Aucune chaîne connectée/)).toBeVisible()
 
+  const form = page.locator('form').filter({ has: page.getByLabel('ID du client OAuth') })
+  await form.getByLabel('ID du client OAuth').fill('e2e.apps.googleusercontent.com')
+  await form.getByLabel('Secret du client OAuth').fill(secret)
+  await form.getByRole('button', { name: 'vérifier' }).click()
+  await expect(form.getByRole('status', { name: 'Identifiants acceptés par Google' })).toBeVisible()
+  await form.getByRole('button', { name: 'enregistrer' }).click()
+  await expect(page.getByText(`Client changé par ${admin.email}`)).toBeVisible()
+
+  await page.getByRole('button', { name: 'connecter', exact: true }).click()
+  await expect(page.getByText('La chaîne YouTube est connectée.')).toBeVisible()
+  await expect(page).toHaveURL('/admin/configuration')
+  await expect(page.getByText(/^Chaîne connectée/).getByRole('link', { name: '@parkingdotradio' })).toHaveAttribute('href', 'https://www.youtube.com/@parkingdotradio')
+  await expect(page.getByText(`Connectée par ${admin.email}`)).toBeVisible()
+  await expect(page.locator('body')).not.toContainText(secret)
+})
+
+test('« En direct » shows the live the server detects, and the scheduled ones', async ({ page }) => {
+  await logIn(page, { at: '/admin/direct' })
+  await expect(page.getByRole('heading', { level: 1, name: 'En direct' })).toBeVisible()
   // In case a live was left under way, e.g. by an earlier try of this test.
   await standIn(page, 'delete', 'live')
-  await (await openAdminMenu(page, hasDrawer)).getByRole('link', { name: 'en direct' }).click()
-  await expect(page.getByRole('heading', { level: 1, name: 'En direct' })).toBeVisible()
+  await page.reload()
   await expect(page.getByText('Aucun direct détecté.')).toBeVisible()
 
   const scheduled = (await standIn(page, 'post', 'scheduled'))!
@@ -57,7 +70,6 @@ test('« En direct » shows the live the server detects, and the scheduled ones,
 })
 
 test('a live the server detects is on the radio, on every page, until it ends', async ({ page }) => {
-  // The credentials the test above entered.
   const live = (await standIn(page, 'post', 'live'))!
   try {
     await page.goto('/contribuer')
@@ -75,54 +87,18 @@ test('a live the server detects is on the radio, on every page, until it ends', 
   await expect(page.getByRole('region', { name: 'lecteur' }).locator('.player-label')).toHaveText(/^(rediffusion|hors ondes)$/)
 })
 
-// With the stand-in for Google, which comes straight back, always with Parking Radio's channel.
-test('the YouTube channel is connected with a Google login, which only works for the channel entered, then disconnected', async ({ page }) => {
-  const channel = 'UCvMw4qUIPPwkcZmBRRS0vNA'
-  const secret = 'GOCSPX-e2e-stand-in'
-  const enterChannel = async (channelId: string) => {
-    const response = await page.request.put('/api/admin/video/credentials', { data: { channelId, apiKey: 'AIza-e2e-stand-in-key' } })
-    expect(response.ok()).toBe(true)
-  }
-  await logIn(page, { at: '/admin/configuration' })
-  const connect = page.getByRole('button', { name: 'connecter', exact: true })
-  await expect(page.getByText('Aucune chaîne connectée.')).toBeVisible()
-  // In case an earlier try of this test left another channel.
-  await enterChannel(channel)
-
-  const form = page.locator('form').filter({ has: page.getByLabel('ID du client OAuth') })
-  await form.getByLabel('ID du client OAuth').fill('e2e.apps.googleusercontent.com')
-  await form.getByLabel('Secret du client OAuth').fill(secret)
-  await form.getByRole('button', { name: 'vérifier' }).click()
-  await expect(form.getByRole('status', { name: 'Identifiants acceptés par Google' })).toBeVisible()
-  await form.getByRole('button', { name: 'enregistrer' }).click()
-  await expect(page.getByText(`Client changé par ${admin.email}`)).toBeVisible()
-
-  await connect.click()
-  await expect(page.getByText('La chaîne YouTube est connectée.')).toBeVisible()
-  await expect(page).toHaveURL('/admin/configuration')
-  const connected = page.getByText(/^Chaîne connectée/)
-  await expect(connected.getByRole('link', { name: '@parkingdotradio' })).toBeVisible()
-  await expect(page.getByText(`Connectée par ${admin.email}`)).toBeVisible()
-  await expect(page.locator('body')).not.toContainText(secret)
-
-  // Another channel is entered: the login doesn't work anymore, and its account can't be connected again.
-  await enterChannel('UC_other-channel-0123456')
+test('the live leaves the radio once the YouTube channel is disconnected', async ({ page }) => {
+  const live = (await standIn(page, 'post', 'live'))!
   try {
+    await logIn(page, { at: '/admin/configuration' })
+    const bar = page.getByRole('region', { name: 'lecteur' })
+    await expect(bar.locator('.player-artist')).toHaveText(live.title)
+    page.once('dialog', (dialog) => dialog.accept())
+    await page.getByRole('button', { name: 'déconnecter', exact: true }).click()
+    await expect(page.getByText(/^Aucune chaîne connectée/)).toBeVisible()
     await page.reload()
-    await expect(page.getByText(/^La connexion ne fonctionne plus/)).toBeVisible()
-    await expect(page.getByText('La chaîne YouTube est connectée.')).toBeHidden()
-    await page.getByRole('button', { name: 'reconnecter' }).click()
-    await expect(page.getByRole('alert')).toContainText(`La chaîne n'a pas pu être connectée\u00a0: This Google account's channel is @parkingdotradio (${channel})`)
-    await expect(page).toHaveURL('/admin/configuration/youtube')
+    await expect(bar.locator('.player-label')).toHaveText(/^(rediffusion|hors ondes)$/)
   } finally {
-    await enterChannel(channel)
+    await standIn(page, 'delete', 'live')
   }
-
-  // Which leaves the login as it was, and it works again.
-  await page.getByRole('link', { name: 'Configuration', exact: true }).click()
-  await expect(connected).toBeVisible()
-  await expect(page.getByText(/^La connexion ne fonctionne plus/)).toBeHidden()
-  page.once('dialog', (dialog) => dialog.accept())
-  await page.getByRole('button', { name: 'déconnecter', exact: true }).click()
-  await expect(page.getByText('Aucune chaîne connectée.')).toBeVisible()
 })
