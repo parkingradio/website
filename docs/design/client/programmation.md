@@ -64,7 +64,7 @@ single row that scrolls sideways, with "tout effacer" after it, always in view.
 ## Cette semaine
 
 In "à venir", while it's not filtering and has events, even when none is in the week shown: a week at a time, from Sunday
-to Saturday, in Québec, one column per day, the current week first.
+to Saturday, in Québec, one column per day, or on narrow screens like phones, one row per day, the current week first.
 
 Above it, its title, "cette semaine", or for another week, its Sunday, e.g. "semaine du 27 décembre" or "semaine du 1er
 novembre", then, at the end of the line, "←" and "→" ("semaine précédente" and "semaine suivante" for screen readers),
@@ -72,19 +72,17 @@ which work as the calendar's do (see [Calendrier](#calendrier)), from the week t
 the latest one does, the current week always included. The week shown stays as it is when changing tabs, while filtering,
 and once the clock goes past midnight into the next one.
 
-Each column has the day of the month, with "auj." for today, which stands out, "demain" for tomorrow, or the day of the
-week, e.g. "lun", and then the events that start that day, upcoming and past, or "—" on a grey background when there are
-none. The numbers of the days before today, and the past events, are greyed out, as in the calendar. An event that's
-still going on isn't greyed out, even under the day before. Each event has its times, its title and its lineup, as in the
-list, and, when it's cancelled, it's crossed out, with an "annulé" tag, as in the list too. The upcoming ones are in the
-list as well. The box of an event that has an event on RA links to it, the whole box (see
-[Boxes linking to RA](#boxes-linking-to-ra)).
+Each day has its number, with "auj." for today, which stands out, "demain" for tomorrow, or the day of the week, e.g.
+"lun", and then the events that start that day, upcoming and past, or "—" on a grey background when there are none. The
+numbers of the days before today, and the past events, are greyed out, as in the calendar. An event that's still going
+on isn't greyed out, even under the day before. Each event has its times, its title and its lineup, as in the list, and,
+when it's cancelled, it's crossed out, with an "annulé" tag, as in the list too. The upcoming ones are in the list as
+well. The box of an event that has an event on RA links to it, the whole box (see [Boxes linking to
+RA](#boxes-linking-to-ra)).
 
-On narrow screens like phones, the days scroll sideways, a few at a time, and the boxes aren't links: the lists' lines
-have theirs. The row starts at today, or as far as it goes, and in another week, at its Sunday, each time a week shows,
-and again when the days' width changes, e.g. when a phone is rotated, without animation, and without scrolling the page.
-The fade at the row's start (see [Fades where there's more](architecture.md#fades-where-theres-more)) is no wider than
-the days' margin, so that the day it starts at stays whole.
+On narrow screens like phones, the days are rows, one under the other, so that the whole week shows without scrolling
+sideways: the day on the left, and its events on the right, each with its times and its title, then its lineup under
+them. A day without events is a single thin line.
 
 ## The list
 
@@ -155,12 +153,13 @@ its date and how many events it has, e.g. "jeudi 11 décembre 2026, 2 événemen
 
 ## Boxes linking to RA
 
-In "cette semaine" and the calendar, except on narrow screens like phones, the box of an event that has an event on RA
-links to it, as "voir sur RA ↗" does in the list: the whole box is clickable, and opens the event on RA in a new tab.
+In "cette semaine", and in the calendar except on narrow screens like phones, the box of an event that has an event on
+RA links to it, as "voir sur RA ↗" does in the list: the whole box is clickable, and opens the event on RA in a new tab.
 Screen readers read what the box says, then the link, named as the list's, e.g. "voir sur RA : SYNTH MEETUPS, samedi 3
 octobre 2026". The box shows it's clickable: under the pointer, which becomes a hand, it inverts, black, with its words
-in white but its title in light grey, past events' grey boxes too. With the keyboard, it's outlined as the page's other
-links are. The boxes of events without one on RA aren't links, and tags never are.
+in white but its title in light grey, past events' grey boxes too. In "cette semaine" on narrow screens, it also has a
+"↗" in its top right corner. With the keyboard, it's outlined as the page's other links are. The boxes of events without
+one on RA aren't links, and tags never are.
 
 ## Endpoints
 

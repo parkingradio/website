@@ -1,7 +1,6 @@
 import type { Page } from '@playwright/test'
 import { addDays, formatLongQuebecDay, formatMonth, monthOf, quebecDayAndTime, quebecInstant, shiftMonth, startOfWeek } from '../../client/src/quebec-time.ts'
-import { nextFrames } from './drag.ts'
-import { test, expect, boxOf, expectFadesAsItScrolls, scrollsSideways, withFeature } from './fixtures.ts'
+import { test, expect, boxOf, expectFadesAsItScrolls, outOfView, scrollsSideways, scrollToPlayerBar, tabToNext, withFeature } from './fixtures.ts'
 import type { Schemas } from './fixtures.ts'
 
 // Programmation, with the `nouvelle-programmation` flag on or off, and Synth Meetups, which list the public events, the
@@ -59,12 +58,8 @@ test('Programmation lists the announced sessions by month, with a line each, and
   await expect(cancelled.locator('.lineup')).toHaveText('Sable Mouvant / Marée Basse')
   await expect(cancelled.getByRole('link')).toHaveAttribute('href', 'https://ra.co/events/2302002')
 
-  // On a phone, the page doesn't scroll sideways, but the week does.
+  // The page doesn't scroll sideways, on phones too.
   expect(await scrollsSideways(page)).toBe(false)
-  if (isMobile) {
-    expect(await page.locator('.week > ol').evaluate((days) => days.scrollWidth > days.clientWidth)).toBe(true)
-    await expectFadesAsItScrolls(page.locator('.week > ol'))
-  }
 })
 
 test.describe('« cette semaine »', () => {
@@ -74,10 +69,16 @@ test.describe('« cette semaine »', () => {
   const event = (id: string, title: string, start: string, end: string, fields: Partial<Schemas['Event']> = {}): Schemas['Event'] => ({
     id, title, type: 'other', takeover: null, start, end, cancelled: false, description: '', flyer: null, raEvent: `https://ra.co/events/${id}`, sets: [], lineup: [], ...fields,
   })
-  // As on Wednesday, December 9, 2026, at noon.
+  // As on Wednesday, December 9, 2026, at noon (see `openThatDay`). The week after has a long title and a long lineup.
   const EVENTS: Schemas['Events'] = {
     ok: true,
-    upcoming: [event('4', 'SOIR', '2026-12-09T20:00:00-05:00', '2026-12-09T22:00:00-05:00'), event('5', 'PLUS TARD', '2027-01-08T20:00:00-05:00', '2027-01-08T22:00:00-05:00')],
+    upcoming: [
+      event('4', 'SOIR', '2026-12-09T20:00:00-05:00', '2026-12-09T22:00:00-05:00'),
+      event('6', 'LES NUITS BASSES PRÉSENTENT ONDE COMMUNE', '2026-12-16T20:00:00-05:00', '2026-12-16T22:30:00-05:00', {
+        lineup: ['Clémentine Brûlée', 'Fréquence Boréale', 'Kwame Asante', 'Sable Mouvant'].map((name) => ({ id: name, name })),
+      }),
+      event('5', 'PLUS TARD', '2027-01-08T20:00:00-05:00', '2027-01-08T22:00:00-05:00'),
+    ],
     past: [
       event('3', 'MATIN', '2026-12-09T08:00:00-05:00', '2026-12-09T10:00:00-05:00'),
       event('2', 'MARDI', '2026-12-08T20:00:00-05:00', '2026-12-08T22:00:00-05:00', { cancelled: true }),
@@ -85,40 +86,45 @@ test.describe('« cette semaine »', () => {
     ],
   }
 
-  // Opens the page on `day`, at noon in Québec.
-  async function openOn(page: Page, day: string) {
-    await page.clock.setFixedTime(quebecInstant(day, '12:00')!)
+  // Opens the page on that Wednesday, at noon in Québec.
+  async function openThatDay(page: Page) {
+    await page.clock.setFixedTime(quebecInstant('2026-12-09', '12:00')!)
     await withFeature(page, 'nouvelle-programmation')
     await page.route((url) => url.pathname === '/api/events', (route) => route.fulfill({ json: EVENTS }))
     await page.goto('/programmation')
     await expect(todayIn(page)).toHaveText(/auj\./)
   }
   const todayIn = (page: Page) => page.locator('.week [aria-current="date"]')
-  const row = (page: Page) => page.locator('.week > ol')
+  const boxOfEvent = (page: Page, title: string) => page.locator('.week ul li').filter({ hasText: title })
   const arrow = (page: Page, name: 'semaine précédente' | 'semaine suivante') => page.getByRole('button', { name })
   const title = (page: Page) => page.locator('.week h2')
 
-  test('shows the week from Sunday to Saturday, with what is past greyed out', async ({ page, isMobile }) => {
-    await openOn(page, '2026-12-09')
+  test('shows the week from Sunday to Saturday, with what is past greyed out', async ({ page }) => {
+    await openThatDay(page)
     await expect(page.locator('.week-day')).toHaveText(['6 dim', '7 lun', '8 mar', '9 auj.', '10 demain', '11 ven', '12 sam'])
 
     const GREY = 'rgb(112, 112, 112)'
-    const boxOfEvent = (title: string) => page.locator('.week ul li').filter({ hasText: title })
-    for (const title of ['LUNDI', 'MATIN']) await expect(boxOfEvent(title).locator('.times')).toHaveCSS('color', GREY)
-    await expect(boxOfEvent('SOIR').locator('.times')).not.toHaveCSS('color', GREY)
-    await expect(boxOfEvent('MARDI').locator('.title')).toHaveCSS('text-decoration-line', 'line-through')
+    for (const title of ['LUNDI', 'MATIN']) await expect(boxOfEvent(page, title).locator('.times')).toHaveCSS('color', GREY)
+    await expect(boxOfEvent(page, 'SOIR').locator('.times')).not.toHaveCSS('color', GREY)
+    await expect(boxOfEvent(page, 'MARDI').locator('.title')).toHaveCSS('text-decoration-line', 'line-through')
     await expect(page.locator('.week-day .day').nth(1)).toHaveCSS('color', GREY)
     await expect(todayIn(page).locator('.day')).toHaveCSS('background-color', 'rgb(0, 0, 0)')
+  })
 
-    // The boxes link to the events on RA, past ones too, except on a phone, where the lists' lines do.
-    const link = boxOfEvent('LUNDI').getByRole('link', { name: 'voir sur RA : LUNDI, lundi 7 décembre 2026' })
-    if (isMobile) await expect(link).toHaveCount(0)
-    else await expect(link).toHaveAttribute('href', 'https://ra.co/events/1')
+  test('links the whole box of an event to its event on RA, past ones too, in a new tab', async ({ page, context }) => {
+    await context.route('https://ra.co/**', (route) => route.fulfill({ contentType: 'text/html', body: 'RA' }))
+    await openThatDay(page)
+    const box = boxOfEvent(page, 'LUNDI')
+    await expect(box.getByRole('link', { name: 'voir sur RA : LUNDI, lundi 7 décembre 2026' })).toHaveAttribute('href', 'https://ra.co/events/1')
+    // Near its corner, clear of its words.
+    const opened = page.waitForEvent('popup')
+    await box.click({ position: { x: 3, y: 3 } })
+    await expect(await opened).toHaveURL('https://ra.co/events/1')
   })
 
   test('shows the other weeks with its arrows, which stay in place whatever the title, even on the narrowest phones', async ({ page, isMobile }) => {
     if (isMobile) await page.setViewportSize({ width: 320, height: 568 })
-    await openOn(page, '2026-12-09')
+    await openThatDay(page)
     const places = async () => [await boxOf(arrow(page, 'semaine précédente')), await boxOf(arrow(page, 'semaine suivante'))].map(({ left, top }) => [left, top])
     const before = await places()
     for (const name of ['semaine du 13 décembre', 'semaine du 20 décembre', 'semaine du 27 décembre', 'semaine du 3 janvier']) {
@@ -129,82 +135,51 @@ test.describe('« cette semaine »', () => {
     expect(await scrollsSideways(page)).toBe(false)
   })
 
-  test.describe('on phones, where the days scroll sideways', () => {
-    test.skip(({ isMobile }) => !isMobile, 'The days only scroll sideways on narrow screens')
-
-    // That today is at the start of the row, within its border.
-    const expectAtToday = (page: Page) =>
-      expect.poll(async () => Math.abs((await boxOf(todayIn(page))).left - (await boxOf(row(page))).left - 1)).toBeLessThanOrEqual(1)
-
-    test('starts at today each time it shows, or as its width changes, without scrolling the page', async ({ page }) => {
-      await openOn(page, '2026-12-09')
-      await expectAtToday(page)
-      expect(await page.evaluate(() => window.scrollY)).toBe(0)
-
-      await page.getByRole('button', { name: 'passés' }).click()
-      await page.getByRole('button', { name: 'à venir' }).click()
-      await expectAtToday(page)
-
-      const { width, height } = page.viewportSize()!
-      await page.setViewportSize({ width: 1000, height })
-      await expect.poll(() => row(page).evaluate((days) => days.scrollWidth > days.clientWidth)).toBe(false)
-      await page.setViewportSize({ width, height })
-      await expectAtToday(page)
-    })
-
-    test('starts at the Sunday of another week, wherever the row was scrolled to, and at today again in the current one', async ({ page }) => {
-      await openOn(page, '2026-12-09')
-      await expectAtToday(page)
-      const scrollTo = (left: number) => row(page).evaluate((days, left) => (days.scrollLeft = left), left)
-      // Once the page has drawn the week, so that it's where the row stays.
-      const expectAtSunday = async (name: string) => {
-        await expect(title(page)).toHaveText(name)
-        await nextFrames(page)
-        expect(await row(page).evaluate((days) => days.scrollLeft)).toBe(0)
+  test('has its days side by side, or on narrow screens, one under the other, all in view', async ({ page }) => {
+    const { width: ownWidth, height } = page.viewportSize()!
+    // Checks the week shown, whose Wednesday has the event titled `wednesday`, and whose Friday has none.
+    const expectLaidOut = async (wednesday: string) => {
+      for (const width of [320, ownWidth, 800, 801]) {
+        await page.setViewportSize({ width, height })
+        const stacked = width <= 800
+        const days = await Promise.all((await page.locator('.week > ol > li').all()).map(boxOf))
+        expect(days).toHaveLength(7)
+        for (const [i, day] of days.slice(1).entries()) {
+          if (stacked) expect(day, `${width} px wide`).toMatchObject({ left: days[i].left, right: days[i].right, top: days[i].bottom })
+          else expect(day, `${width} px wide`).toMatchObject({ top: days[i].top, bottom: days[i].bottom, left: days[i].right })
+        }
+        expect(await scrollsSideways(page)).toBe(false)
+        expect(await page.locator('.week > ol').evaluate((week) => week.scrollWidth > week.clientWidth)).toBe(false)
+        // Stacked, a box that links to RA has an arrow, the events are next to their day, and a day without any is a thin line.
+        const box = boxOfEvent(page, wednesday)
+        const arrowDrawn = await box.locator('.box-link').evaluate((link) => getComputedStyle(link, '::before').content.includes('↗'))
+        expect(arrowDrawn, `${width} px wide`).toBe(stacked)
+        if (stacked) {
+          expect((await boxOf(box)).left).toBeGreaterThanOrEqual((await boxOf(page.locator('.week-day').nth(3))).right)
+          expect(days[5].height).toBeLessThan(35)
+          expect(days[3].height).toBeGreaterThan(days[5].height)
+        }
       }
-      await arrow(page, 'semaine suivante').click()
-      await expectAtSunday('semaine du 13 décembre')
-      // From the end of the row, then from its middle, then going back.
-      await scrollTo(10_000)
-      await arrow(page, 'semaine suivante').click()
-      await expectAtSunday('semaine du 20 décembre')
-      await scrollTo(300)
-      await arrow(page, 'semaine suivante').click()
-      await expectAtSunday('semaine du 27 décembre')
-      await scrollTo(10_000)
-      await arrow(page, 'semaine précédente').click()
-      await expectAtSunday('semaine du 20 décembre')
-      await arrow(page, 'semaine précédente').click()
-      await arrow(page, 'semaine précédente').click()
-      await expect(title(page)).toHaveText('cette semaine')
-      await nextFrames(page)
-      await expectAtToday(page)
-    })
+    }
+    await openThatDay(page)
+    await expectLaidOut('SOIR')
+    await arrow(page, 'semaine suivante').click()
+    await expect(title(page)).toHaveText('semaine du 13 décembre')
+    await expectLaidOut('LES NUITS BASSES')
+  })
 
-    test('starts at today when the stylesheet loads after the events', async ({ page, browserName }) => {
-      test.skip(browserName !== 'webkit', 'Only WebKit runs the app before its stylesheet is loaded')
-      await page.route(/\.css$/, async (route) => {
-        await row(page).waitFor({ state: 'attached' })
-        await route.continue()
-      })
-      await openOn(page, '2026-12-09')
-      await expect(row(page)).toHaveCSS('display', 'flex')
-      await expectAtToday(page)
-    })
-
-    test('stays where it was scrolled to when only the height of the days changes, e.g. as a font loads', async ({ page }) => {
-      await openOn(page, '2026-12-09')
-      await expectAtToday(page)
-      await row(page).evaluate((days) => (days.scrollLeft = 0))
-      await todayIn(page).evaluate((day) => (day.style.minHeight = '30rem'))
-      await nextFrames(page)
-      expect(await row(page).evaluate((days) => days.scrollLeft)).toBe(0)
-    })
-
-    test('goes as far as Saturday on a Saturday', async ({ page }) => {
-      await openOn(page, '2026-12-12')
-      await expect.poll(async () => (await boxOf(todayIn(page))).right - (await boxOf(row(page))).right).toBeLessThanOrEqual(1)
-    })
+  test('brings the whole box that the keyboard focuses into view, on narrow screens', async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 568 })
+    await openThatDay(page)
+    await arrow(page, 'semaine suivante').click()
+    const box = boxOfEvent(page, 'LES NUITS BASSES')
+    // With only its first line or two in view, above the player's bar.
+    await scrollToPlayerBar(box, 100)
+    expect(await outOfView(box)).toBeGreaterThan(50)
+    await tabToNext(page)
+    await expect(box.getByRole('link')).toBeFocused()
+    // The page scrolls to the link, which is inside of the box's border, a pixel wide.
+    await expect.poll(() => outOfView(box)).toBeLessThan(2)
   })
 })
 

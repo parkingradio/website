@@ -1,4 +1,4 @@
-import { useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { useMemo, useRef, useState } from 'react'
 import { useApi } from '../api/use-api'
 import { useTabShownCount } from '../api/use-tab-shown'
 import { useFeature } from '../config-context'
@@ -14,7 +14,6 @@ import { byMonth, plural, searchedWords } from '../public-lists'
 import { CATEGORIES, EVERY_EVENT, categoriesOf, daySpan, eventClasses, filtered, weekName, weekOf } from './programmation/events'
 import type { Category, PublicEvent } from './programmation/events'
 import { ProgrammationLegacy } from './programmation-legacy'
-import '../scroll-fades.css'
 import './programmation.css'
 
 // Programmation (see docs/design/client/programmation.md), while the `nouvelle-programmation` flag is on, and otherwise
@@ -194,28 +193,9 @@ type WeekProps = {
   onWeek: (sunday: string) => void
 }
 
-// "cette semaine", or another week: its days, from Sunday to Saturday, with the events that start each day. On narrow
-// screens, where the days scroll sideways, they start at today, or in another week, at its Sunday.
+// "cette semaine", or another week: its days, from Sunday to Saturday, with the events that start each day.
 function Week({ events, past, weeks, today, sunday, onWeek }: WeekProps) {
   const isCurrent = sunday === startOfWeek(today)
-  const start = isCurrent ? today : sunday
-  const startColumn = useRef<HTMLLIElement>(null)
-  useLayoutEffect(() => {
-    if (typeof ResizeObserver === 'undefined') return
-    const column = startColumn.current!
-    const row = column.parentElement!
-    let width = 0
-    // Which also measures the column at first, once it's laid out: Safari can get here before the stylesheets are loaded.
-    const observer = new ResizeObserver(([{ contentRect }]) => {
-      // Its height can change on its own, e.g. as a font loads, which leaves the row where it was scrolled to.
-      if (contentRect.width === width) return
-      width = contentRect.width
-      // Rather than scrollIntoView, which would scroll the page too.
-      row.scrollLeft = column.offsetLeft - (row.firstElementChild as HTMLElement).offsetLeft
-    })
-    observer.observe(column)
-    return () => observer.disconnect()
-  }, [start])
 
   return (
     <section className="week">
@@ -229,12 +209,12 @@ function Week({ events, past, weeks, today, sunday, onWeek }: WeekProps) {
           onShow={onWeek}
         />
       </div>
-      <ol className="scroll-fades-x">
+      <ol>
         {weekOf(events, sunday).map(({ day, events }, weekday) => {
           const isToday = day === today
           const classes = [events.length === 0 && 'empty', day < today && 'before-today'].filter(Boolean).join(' ')
           return (
-            <li key={day} ref={day === start ? startColumn : undefined} className={classes || undefined} aria-current={isToday ? 'date' : undefined}>
+            <li key={day} className={classes || undefined} aria-current={isToday ? 'date' : undefined}>
               <time className="week-day" dateTime={day}>
                 <span className="day">{Number(day.slice(8))}</span>{' '}
                 <span className="label">{isToday ? 'auj.' : day === addDays(today, 1) ? 'demain' : WEEKDAYS[weekday]}</span>
