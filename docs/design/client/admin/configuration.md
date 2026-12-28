@@ -12,9 +12,8 @@ top to bottom, it shows:
   read from.
 - "Features": the feature flags.
 
-Under its title, it says when the YouTube channel was just connected (see [Connexion de la chaîne
-YouTube](connexion-youtube.md)): « La chaîne YouTube est connectée. ». It no longer does once the key, the client or the
-login is changed on the page, nor when the page is loaded again.
+When the YouTube channel was just connected (see [Connexion de la chaîne YouTube](connexion-youtube.md)), it says so
+once, under its title: « La chaîne YouTube est connectée. », until the key, the client or the login is changed.
 
 ## Envoi des candidatures par e-mail
 
@@ -47,18 +46,17 @@ verified, it's only greyed out. Until then, "enregistrer" says « Vérifiez d'ab
 
 How the server reaches Parking Radio's YouTube channel, in two parts, each under its own subheading: "Clé d'API", with
 which it reads the channel, and "Connexion Google", with which it can act as the channel. It starts by saying what each
-one is for. The key works without the login, while the login needs the channel's id, which is entered with the key.
+one is for.
 
 ### Clé d'API
 
 The YouTube channel, and the API key the server reads it with (see
-[The YouTube credentials](../../server/video.md#the-youtube-credentials)). It says what the key is used for: the
-channel's lives, under way and scheduled, its public videos, among which sets are given theirs, and its handle, which
-RA's events link to. It says that the channel's id is found in the advanced settings of its YouTube account, linking to
-them (`https://www.youtube.com/account_advanced`), and the key in the credentials of a Google Cloud project, linking to
-them (`https://console.cloud.google.com/apis/credentials`), restricted to the YouTube Data API v3. It shows which team
-member last changed them, and when, or, until they're entered, that no live is detected, nor any video listed. When the
-last read of YouTube failed, it says why.
+[The YouTube credentials](../../server/video.md#the-youtube-credentials)). It says that the key is used to read the
+channel's lives, videos and handle, that the channel's id is found in the advanced settings of its YouTube account,
+linking to them (`https://www.youtube.com/account_advanced`), and the key in the credentials of a Google Cloud project,
+linking to them (`https://console.cloud.google.com/apis/credentials`), restricted to the YouTube Data API v3. It shows
+which team member last changed them, and when, or, until they're entered, that no live is detected, nor any video
+listed. When the last read of YouTube failed, it says why.
 
 Under that, a form replaces them, like the SoundCloud app's credentials: the channel's id, filled in with the current
 one, with the channel's handle under it, as a link, when it has one, and the key, whose field only shows dots in its
@@ -70,12 +68,11 @@ check mark like the SoundCloud app's.
 
 The channel's Google login, and the OAuth client it's made with (see
 [The channel's Google login](../../server/video.md#the-channels-google-login)). It says that the login lets the site act
-as the channel, which the key can't, that nothing on the site uses it yet, and that it's made on Google's page, with the
-Google account that owns the channel.
+as the channel, that nothing on the site uses it yet, and that it's made with the Google account that owns the channel.
 
-Loading it checks the login with Google, which can take a while: meanwhile, this part says « Vérification auprès de
-Google… », and the rest of the page doesn't wait for it. Then it shows the client, and under it, the channel, which
-can't be connected without the client.
+While the server checks the login with Google, this part says « Vérification auprès de Google… », and the rest of the
+page doesn't wait for it. Then it shows the client, and under it, the channel, which can't be connected without the
+client.
 
 It says that the login goes through an OAuth client of a Google Cloud project, of type "Web application", linking to the
 project's credentials, where it's created, and gives the redirect address to enter there, with "copier", which copies
@@ -95,11 +92,10 @@ YouTube](connexion-youtube.md). Until the client, and the channel's id with its 
 and say what's missing, e.g. « Entrez d'abord le client OAuth. » (see [Controls that can't be
 used](layout.md#controls-that-cant-be-used)). "déconnecter" disconnects the channel, once the team member confirms: it
 says that the site's access is removed at Google too, and that connecting the channel again takes logging in again with
-its Google account. When either one fails, the page says why under them, and a channel that couldn't be disconnected
-stays connected.
+its Google account. When either one fails, the page says why under them.
 
-Once the key's form or the client's is saved, the login is shown as it then is, e.g. not working anymore because the
-channel's id was changed.
+Saving either form, the key's or the client's, updates the login shown, since it can stop working then (see
+[Whether it works](../../server/video.md#whether-it-works)).
 
 ## Chat
 
