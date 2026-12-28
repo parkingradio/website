@@ -175,83 +175,63 @@ YouTube.
 ## The channel's Google login
 
 With the key, the server only reads what's public on the channel. Acting as the channel, e.g. creating a broadcast,
-takes a login of the Google account that owns it, which an admin makes once, on the admin pages: it's then the channel's
-login, whoever made it. The lives and the videos are still read with the key, and nothing about the login changes how
-they are.
+takes a login of the Google account that owns it, which an admin makes once, on the admin pages. Nothing uses it yet:
+the lives and the videos are still read with the key, whatever happens to the login.
 
-The login takes two things, each kept in the database, apart from the YouTube credentials:
+The login takes two things, both kept in the database:
 
-- **The client**: the ID and the secret of an OAuth client of a Google Cloud project, which Google knows the site by.
-  Each deployment has its own, or one that accepts its redirect address, `<site>/admin/configuration/youtube`, where
-  Google sends the browser back. Creating it is in [deployment.md](../../deployment.md#youtube).
-- **The login**: the refresh token that Google gives for the account, with the channel's id and handle, the ID of the
-  client it was made with, and who made it and when.
+- **The client**: the ID and the secret of an OAuth client of a Google Cloud project, which has to accept the site's
+  redirect address, `<site>/admin/configuration/youtube`, where Google sends the browser back (see
+  [deployment.md](../../deployment.md#youtube)).
+- **The login**: the refresh token that Google gives for the account.
 
-Neither the secret nor the refresh token is ever sent back, and like the access tokens, which are only kept in memory,
-they never appear in the logs, or in any error. Google's answers about them are never quoted: what the server says of
-them is its own words, or at most Google's error code, e.g. `invalid_grant`.
+Neither the secret nor the refresh token is ever sent back. Like the access tokens, which are only kept in memory, they
+never appear in the logs, or in any error, and neither do Google's answers, except for Google's error code, e.g.
+`invalid_grant`.
 
-Saving the client, connecting, disconnecting and checking the login are done one at a time, each waiting for the one
-before, so that none of them acts on a login or a client that another is replacing.
+Saving the client, connecting, disconnecting and checking the login are done one at a time.
+
+With `YOUTUBE_STAND_IN`, Google is replaced too (see "YouTube" in the [README](../../../README.md#youtube)): any client
+in the right format is accepted, and connecting skips Google's page, for a login that's always of Parking Radio's
+channel.
 
 ### Connecting
 
 1. The server gives the address of Google's page (see
    [`POST /api/admin/video/google-login/start`](#post-apiadminvideogoogle-loginstart)), where the admin chooses the
    account, and allows the server to manage its YouTube channel: the `https://www.googleapis.com/auth/youtube` scope,
-   which is enough to create and change broadcasts, and offline access, so that the login lasts. Google asks for the
-   account and for the admin's consent each time, since it only gives a refresh token when it asks for consent.
+   with offline access, so that the login lasts. It has Google ask for consent each time, since Google only gives a
+   refresh token then.
 2. Google sends the browser back to the redirect address, with a `code` and the `state` that the server gave it, or an
-   `error`. That page (see [Connexion de la chaîne YouTube](../client/admin/connexion-youtube.md)) sends the code and
-   the state to the server (see [`POST /api/admin/video/google-login`](#post-apiadminvideogoogle-login)), once: neither
-   works twice.
+   `error`. That page, [Connexion de la chaîne YouTube](../client/admin/connexion-youtube.md), sends the code and the
+   state to the server (see [`POST /api/admin/video/google-login`](#post-apiadminvideogoogle-login)).
 3. The server exchanges the code for the login's tokens, and keeps the login if it has the scope and a refresh token,
    and the account's channel is the one entered with [the YouTube credentials](#the-youtube-credentials). It replaces
-   the one before, if any. When it's refused, the one before stays as it was. Either way, nothing is revoked at Google,
-   which could take away the login that's kept too (see [Disconnecting](#disconnecting)). So to change Google accounts,
-   an admin disconnects the channel first: otherwise, the access of the account before lasts until it's removed in that
-   account.
+   the one before, if any, which otherwise stays as it was. Neither is revoked at Google, since that could end the one
+   that's kept too (see [`DELETE /api/admin/video/google-login`](#delete-apiadminvideogoogle-login)): when the one
+   replaced was of another Google account, the server's access to that account lasts until it's removed there.
 
-The `state` is random, and lasts 15 minutes. It only works for the admin it was given to, so that no one can have an
-admin connect an account of someone else's by sending them a link. It's kept in memory, with the PKCE verifier
-([RFC 7636](https://www.rfc-editor.org/rfc/rfc7636)) that the code is exchanged with, so an admin starts again if the
-server restarts meanwhile.
+The `state` is random, lasts 15 minutes, and only works for the admin it was given to, so that no one can have an admin
+connect someone else's account by sending them a link. The code is exchanged with PKCE
+([RFC 7636](https://www.rfc-editor.org/rfc/rfc7636)).
 
 ### Whether it works
 
 A login doesn't work anymore, and its `error` says why, when:
 
-- Google refuses it, e.g. because the server's access was removed in the Google account, or the client's secret isn't
-  the right one anymore.
+- Google refuses it, e.g. because the server's access was removed in the Google account.
 - The channel's id entered with the YouTube credentials isn't the login's anymore, so that the server never acts as
   another channel than the one entered.
 - The client's ID isn't the one the login was made with, since a login only works with its client.
 
-The login is kept in every case, so it works again once the channel's id, or the client, is put back as it was. A new
-secret for the same client doesn't affect it. Otherwise, an admin connects the channel again.
+The login is kept in every case, so it works again once the channel's id, or the client, is put back as it was.
 
-The server checks the login with Google by getting a new access token: when it starts, then once a day, which also keeps
-Google from ending it, or its client, for not being used in 6 months, and costs none of the key's quota. It also does
-when the login is asked for (see [`GET /api/admin/video/google-login`](#get-apiadminvideogoogle-login)), at most once a
-minute. When Google refuses, it's logged as an error when it's found, then once a day for as long as it lasts, so that
-someone is alerted (see [Alerts](../../deployment.md#alerts)). When Google can't be reached, or refuses requests for
-now, what was known of the login doesn't change, and the server tries again an hour later.
-
-What the server does as the channel uses an access token that it gets as needed. When YouTube refuses one, the server
-gets another, which finds out whether the login still works.
-
-### Disconnecting
-
-The server revokes the login at Google, then forgets it. Google then ends the access of the whole Google Cloud project
-to the account, whichever client it was given through: another deployment connected with the same account has to be
-connected again. When Google can't be reached, the login is kept, so that it can still be revoked, while one that Google
-already doesn't know is forgotten. The client is kept either way.
-
-### The stand-in
-
-With `YOUTUBE_STAND_IN`, Google is replaced too: any client in the right format is accepted, and connecting skips
-Google's page, going straight to the redirect address, for a login that's always of Parking Radio's channel,
-`UCvMw4qUIPPwkcZmBRRS0vNA`, which is refused when another channel's id is entered.
+The server checks the login with Google when it starts, then once a day, which also keeps Google from ending it for not
+being used in 6 months, and when the login is asked for (see
+[`GET /api/admin/video/google-login`](#get-apiadminvideogoogle-login)), at most once a minute. When Google refuses it,
+that's logged as an error when it's found, then once a day for as long as it lasts, so that someone is alerted (see
+[Alerts](../../deployment.md#alerts)). When Google can't be reached, or refuses requests for now, what was known of the
+login doesn't change, and the server tries again an hour later.
 
 ## `GET /api/admin/video/google-login`
 
@@ -262,7 +242,7 @@ less than a minute ago.
 | Response field | Type | |
 |---|---|---|
 | `ok` | `true` | |
-| `redirectAddress` | string | The redirect address to enter for the client on Google Cloud: `<site>/admin/configuration/youtube` |
+| `redirectAddress` | string | The redirect address to enter for the client on Google Cloud |
 | `client` | object or null | The client: its `clientId`, who last changed it (`updatedBy`, a team member's email) and when (`updatedAt`). Null until it's entered |
 | `login` | object or null | The login: the `channelId` and the `handle` of its channel, as they were when it was made, the handle being null when the channel has none, who made it (`connectedBy`, a team member's email) and when (`connectedAt`), and `error`, why it doesn't work anymore, or null when it does (see [Whether it works](#whether-it-works)). Null while the channel isn't connected |
 
@@ -274,11 +254,9 @@ less than a minute ago.
 | `clientSecret` | string | Its secret, up to 200 characters. Trimmed |
 
 Checks with Google that it knows the client, and that the secret is its own, and only then saves them, and responds like
-[`GET /api/admin/video/google-login`](#get-apiadminvideogoogle-login), once the login, if any, has been checked with
-them. Google has no request for checking a client alone, so the server asks it to refresh a made-up token: it refuses
-the client when it's wrong, and otherwise only the token. This doesn't check the redirect address, which Google only
-does on its own page. Fails with 400 (either one is blank, too long or not in its format, or Google refuses the client)
-or 503 (Google can't be reached or refuses requests for now).
+[`GET /api/admin/video/google-login`](#get-apiadminvideogoogle-login). This doesn't check that the client accepts the
+redirect address, which Google only does on its own page. Fails with 400 (either one is blank, too long or not in its
+format, or Google refuses the client) or 503 (Google can't be reached or refuses requests for now).
 
 ## `POST /api/admin/video/google-client/check`
 
@@ -305,7 +283,7 @@ Fails with 409 until both the client and the YouTube credentials, which have the
 
 Connects the channel (see [Connecting](#connecting)), and responds like
 [`GET /api/admin/video/google-login`](#get-apiadminvideogoogle-login). The state can't be used again, even when this
-fails, so connecting then starts again from
+fails: connecting then starts again from
 [`POST /api/admin/video/google-login/start`](#post-apiadminvideogoogle-loginstart).
 
 Fails with 400 (`state` isn't one that was given to this admin in the last 15 minutes, or was already used, the client's
@@ -315,6 +293,10 @@ logs, since it can be someone's own) or 503 (Google or YouTube can't be reached,
 
 ## `DELETE /api/admin/video/google-login`
 
-Disconnects the channel (see [Disconnecting](#disconnecting)), and responds like
-[`GET /api/admin/video/google-login`](#get-apiadminvideogoogle-login), whose `login` is then null, even when there was
-no login. Fails with 503 when Google can't be reached, or doesn't revoke the login, which is then kept.
+Disconnects the channel: revokes the login at Google, then forgets it, and responds like
+[`GET /api/admin/video/google-login`](#get-apiadminvideogoogle-login), even when there was no login. The client is kept.
+Google then ends the access of the whole Google Cloud project to the account: another deployment connected with the same
+account has to be connected again.
+
+Fails with 503 when Google can't be reached, or doesn't revoke the login, which is then kept, so that it can still be
+revoked. One that Google already ended is forgotten.
