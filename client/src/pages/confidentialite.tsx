@@ -2,13 +2,10 @@ import type { ReactNode } from 'react'
 import './text-page.css'
 
 // When the policy's text last changed (see docs/design/client/confidentialite.md).
-const UPDATED = '27 décembre 2026'
+const UPDATED = '9 décembre 2026'
 
 const CONTACT = 'contact@parking.radio'
 const GOOGLE_PRIVACY = 'https://policies.google.com/privacy'
-// Where a Google account's owner removes the access they gave. YouTube's policies require the privacy policy to link to it,
-// at this address (https://developers.google.com/youtube/terms/developer-policies, III.A.2.i).
-const GOOGLE_PERMISSIONS = 'https://security.google.com/settings/security/permissions'
 
 // A link to another site, which opens in a new tab.
 function Out({ href, children }: { href: string; children: ReactNode }) {
@@ -88,11 +85,6 @@ export function Confidentialite() {
           YouTube ou Google. En utilisant la vidéo de la radio, vous acceptez les{' '}
           <Out href="https://www.youtube.com/t/terms">conditions d'utilisation de YouTube</Out>, et Google traite vos
           données selon ses <Out href={GOOGLE_PRIVACY}>règles de confidentialité</Out>.
-        </p>
-        <p>
-          Seul le compte Google de la chaîne YouTube de Parking Radio peut être connecté au site, par notre équipe. L'accès du
-          site à ce compte peut être retiré en tout temps, dans nos pages d'administration ou dans les{' '}
-          <Out href={GOOGLE_PERMISSIONS}>paramètres de sécurité de Google</Out>.
         </p>
 
         <h2>Que recueillons-nous quand vous posez votre candidature&nbsp;?</h2>
