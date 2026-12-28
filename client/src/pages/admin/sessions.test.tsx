@@ -186,6 +186,64 @@ describe('The list of sessions', () => {
     expect(screen.getByTestId('path')).toHaveTextContent(/^\/admin\/sessions\?status=planned$/)
   })
 
+  // GUEST MIXES, without a date, is Zoé's, ONDES TAKEOVER hers and Abel's, SOIRÉE, which is done, Marie's, and LIVE
+  // PERFORMANCE, which is cancelled, no one's.
+  const [ABEL, MARIE, ZOE] = ['abel', 'marie', 'zoe'].map((name) => ({ id: `${name}-id`, email: `${name}@example.com` }))
+  const ASSIGNED = SESSIONS.map((session, index) => ({ ...session, assignees: [[ZOE], [ABEL, ZOE], [MARIE], []][index] }))
+  const ASSIGNED_LIST = { ...LIST, '/api/admin/sessions': { ok: true, sessions: ASSIGNED } }
+  const assignee = () => screen.findByRole<HTMLSelectElement>('combobox', { name: 'Responsable' })
+  const pickAssignee = async (value: string) => fireEvent.change(await assignee(), { target: { value } })
+
+  it('lists only the sessions of an assignee, or those without one, once picked, which the buttons count', async () => {
+    mockFetch(ASSIGNED_LIST)
+    renderAt('/admin/sessions?status=all')
+
+    expect((await assignee()).selectedOptions[0]).toHaveTextContent('tous')
+    await pickAssignee('zoe-id')
+    expect(screen.getByTestId('path')).toHaveTextContent(/^\/admin\/sessions\?status=all&assignee=zoe-id$/)
+    expect(days()).toEqual(['date à déterminer', 'sam. 14 nov. 2026'])
+    expect(counts('Statut')).toEqual(['toutes (2)', 'planifiées (2)', 'jouées (0)', 'annulées (0)'])
+    expect(counts('Annonce')).toEqual(['toutes (2)', 'annoncées (0)', 'non annoncées (2)'])
+    await expectSearch('ondes', ['sam. 14 nov. 2026'])
+    expect(counts('Statut')).toEqual(['toutes (1)', 'planifiées (1)', 'jouées (0)', 'annulées (0)'])
+    await expectSearch('', ['date à déterminer', 'sam. 14 nov. 2026'])
+
+    await pickAssignee('none')
+    expect(screen.getByTestId('path')).toHaveTextContent(/^\/admin\/sessions\?status=all&assignee=none$/)
+    expect(days()).toEqual(['lun. 31 août 2026'])
+
+    await pickAssignee('')
+    expect(screen.getByTestId('path')).toHaveTextContent(/^\/admin\/sessions\?status=all$/)
+    expect(days()).toHaveLength(4)
+  })
+
+  it('offers the logged-in team member first, even without a session, then the other assignees by email, whatever the other filters show', async () => {
+    mockFetch(ASSIGNED_LIST)
+    const { unmount } = renderAt('/admin/sessions')
+
+    // Marie's only session is done, so it isn't among the planned ones.
+    const offered = ['tous', 'admin@example.com (vous)', 'abel@example.com', 'marie@example.com', 'zoe@example.com', 'sans responsable']
+    expect([...(await assignee()).options].map((option) => option.text)).toEqual(offered)
+    await pickAssignee('admin-id')
+    expect(screen.getByText('Aucune session ne correspond à ces filtres.')).toBeInTheDocument()
+    expect([...(await assignee()).options].map((option) => option.text)).toEqual(offered)
+    unmount()
+
+    // Once, when they have one too.
+    const theirs = ASSIGNED.map((session) => ({ ...session, assignees: [...session.assignees, { id: 'admin-id', email: 'admin@example.com' }] }))
+    mockFetch({ ...LIST, '/api/admin/sessions': { ok: true, sessions: theirs } })
+    renderAt('/admin/sessions')
+    expect([...(await assignee()).options].map((option) => option.text)).toEqual(offered)
+  })
+
+  it('lists the sessions of every assignee for one it does not know', async () => {
+    mockFetch(ASSIGNED_LIST)
+    renderAt('/admin/sessions?status=all&assignee=someone')
+
+    expect((await assignee()).selectedOptions[0]).toHaveTextContent('tous')
+    expect(days()).toHaveLength(4)
+  })
+
   it('searches the sessions by title, type, takeover, performer, and day, written out or as the list shows it', async () => {
     mockFetch(LIST)
     renderAt('/admin/sessions?status=all')
@@ -2470,18 +2528,19 @@ describe('Going through the list from a session’s page', () => {
   const href = (name: string) => screen.getByRole('link', { name }).getAttribute('href')
   const title = (name: string) => waitFor(() => expect(screen.getByRole('heading', { level: 1, name })).toBeInTheDocument())
 
-  it('is where the links of the list lead, which keep its status, even for the default view, whether its sessions are announced, its search and its order', async () => {
+  it('is where the links of the list lead, which keep its status, even for the default view, whether its sessions are announced, whose they are, its search and its order', async () => {
     mockFetch(pages())
     renderAt('/admin/sessions')
 
     expect(await screen.findByRole('link', { name: named('sam. 14 nov. 2026') })).toHaveAttribute('href', '/admin/sessions/session-1?status=planned')
     fireEvent.click(screen.getByRole('button', { name: /^non annoncées/ }))
+    fireEvent.change(screen.getByRole('combobox', { name: 'Responsable' }), { target: { value: 'none' } })
     fireEvent.change(screen.getByRole('searchbox', { name: 'Rechercher' }), { target: { value: 'ondes' } })
     fireEvent.click(screen.getByRole('button', { name: 'Nom' }))
     await waitFor(() =>
       expect(screen.getByRole('link', { name: named('sam. 14 nov. 2026') })).toHaveAttribute(
         'href',
-        '/admin/sessions/session-1?status=planned&announced=false&search=ondes&sort=name&order=asc',
+        '/admin/sessions/session-1?status=planned&announced=false&assignee=none&search=ondes&sort=name&order=asc',
       ),
     )
   })
@@ -2540,11 +2599,13 @@ describe('Going through the list from a session’s page', () => {
     expect(screen.getByRole('button', { name: '← précédente' })).toBeDisabled()
   })
 
-  it('goes through what the search finds among the sessions announced or not, in the order of the list, and leads back to it as it was', async () => {
-    mockFetch(pages())
-    // Brume's sessions that aren't announced, by name, the last first: ONDES TAKEOVER, then GUEST MIXES, but not SOIRÉE,
-    // which is announced.
-    const query = '?status=all&announced=false&search=brume&sort=name&order=desc'
+  it('goes through what the search finds among the sessions announced or not, and those of an assignee, in the order of the list, and leads back to it as it was', async () => {
+    // Every session is Louis's, but the past one.
+    const assignees = [{ id: 'admin-2', email: 'louis@example.com' }]
+    mockFetch(pages([...SESSIONS.map((session) => ({ ...session, assignees })), { ...PAST, sets: SESSION.sets }]))
+    // Brume's sessions that are his and aren't announced, by name, the last first: ONDES TAKEOVER, then GUEST MIXES, but
+    // not SOIRÉE, which is announced, nor the past one.
+    const query = '?status=all&announced=false&assignee=admin-2&search=brume&sort=name&order=desc'
     renderAt(`/admin/sessions/session-2${query}`)
 
     expect(await position()).toHaveTextContent('2 / 2')
