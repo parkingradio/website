@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { STAND_IN_VIDEOS } from './stand-in-videos.js'
-import { UPLOADS_READ } from './youtube.js'
+import { PAGE_SIZE } from './youtube.js'
 import { youTubeStandIn } from './youtube-stand-in.js'
 
 // The stand-in for YouTube (see "YouTube" in the README), which tests and developers drive.
@@ -67,7 +67,7 @@ describe('the stand-in for YouTube', () => {
     const standIn = youTubeStandIn(() => NOW)
     const first = standIn.scheduleLive().id
     // Enough after it that it's no longer among the newest uploads.
-    for (let i = 0; i < UPLOADS_READ; i++) standIn.scheduleLive()
+    for (let i = 0; i < PAGE_SIZE; i++) standIn.scheduleLive()
     expect((await standIn.uploads(KEY, 'UU')).scheduled.map(({ id }) => id)).not.toContain(first)
 
     expect(standIn.startLive().id).toBe(first)
@@ -78,11 +78,11 @@ describe('the stand-in for YouTube', () => {
   it('only gives the newest uploads, as YouTube is read', async () => {
     const standIn = youTubeStandIn(() => NOW)
     const first = standIn.startLive().id
-    for (let i = 0; i < UPLOADS_READ; i++) standIn.scheduleLive()
+    for (let i = 0; i < PAGE_SIZE; i++) standIn.scheduleLive()
 
     const { lives, scheduled } = await standIn.uploads(KEY, 'UU')
     expect(lives).toEqual([])
-    expect(scheduled).toHaveLength(UPLOADS_READ)
+    expect(scheduled).toHaveLength(PAGE_SIZE)
     expect(scheduled.map(({ id }) => id)).not.toContain(first)
   })
 

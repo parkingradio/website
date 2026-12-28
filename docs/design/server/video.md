@@ -11,32 +11,35 @@ is, for the set's cover (see [Covers, in Sessions](sessions.md#covers)).
 The server reads the channel through the YouTube Data API, with a key, both entered on the admin pages (see [The YouTube
 credentials](#the-youtube-credentials)): until they are, no live is detected, and no video is listed. For the lives,
 it reads YouTube on its own, whether anything is asked for or not: about every 30 seconds, through the credentials
-entered last, and right away when they're entered. Each of these reads is of the channel's 20 newest uploads, from which
-it takes the live and the scheduled lives (see [Lives](#lives)). With a key, YouTube only shows public videos, so only
-public lives, and public scheduled lives, are known. The server keeps what it read in memory, and gives what it read
-last: requests never wait for these reads, except the team endpoints, for the first read through the credentials,
+entered last, and right away when they're entered. Each of these reads is of the channel's 50 newest uploads, from
+which it takes the live and the scheduled lives (see [Lives](#lives)). The server keeps what it read in memory, and gives
+what it read last: requests never wait for these reads, except the team endpoints, for the first read through the credentials,
 while it's under way: until it has ended, e.g. right after the server starts,
 [`GET /api/on-air`](radio.md#get-apion-air) gives no live. The channel's videos are read apart, when they're
 asked for (see [The channel's videos](#the-channels-videos)).
+
+Only what YouTube says is public counts, for the lives, the scheduled lives and the videos: the server leaves out private
+and unlisted ones itself, whatever else YouTube says of them, so that they never keep the others from being read.
 
 When a read of the lives fails, e.g. because YouTube can't be reached, refuses the key, or uses up its quota, the server
 goes on with what it read before, except for the live: once a read fails 5 minutes or more after the last one that
 succeeded, there's no live anymore, so that a live that ends while YouTube can't be read doesn't hold the radio. The
 next read that succeeds finds it again if it's still live. YouTube giving a video id that isn't 11 letters, digits, `-`
-or `_` counts as a failed read, since clients put the id in addresses. Only the team sees why the last read of the lives
-failed, in the `error` of the credentials and of the live: visitors never see YouTube's errors.
+or `_` counts as a failed read, since clients put the id in addresses, and so does a video without its privacy status,
+since it can't be told whether it's public. Only the team sees why the last read of the lives failed, in the `error` of
+the credentials and of the live: visitors never see YouTube's errors.
 
 ## Lives
 
-The channel is live when one of the uploads read is, as YouTube says: it has started, and hasn't ended. Every live of the
-channel counts, wherever it's streamed from, but a video that's only scheduled isn't live. When several are, the live is
-the one that started last. A live has its video's id and title, and when YouTube says it started, which can be before
-the server detected it. It's public: [`GET /api/on-air`](radio.md#get-apion-air) gives it, but nothing else of
-what's read from YouTube.
+The channel is live when one of the public uploads read is, as YouTube says: it has started, and hasn't ended. Every
+public live of the channel counts, wherever it's streamed from, but a video that's only scheduled isn't live. When
+several are, the live is the one that started last. A live has its video's id and title, and when YouTube says it
+started, which can be before the server detected it. It's public: [`GET /api/on-air`](radio.md#get-apion-air) gives it,
+but nothing else of what's read from YouTube.
 
-The scheduled lives are those of the uploads read that YouTube says are scheduled, and haven't started, each with its
-video's id and title, and when it's scheduled to start: the time entered on YouTube, which a live can start well after.
-Those that YouTube gives no such time for are left out.
+The scheduled lives are those of the public uploads read that YouTube says are scheduled, and haven't started, each with
+its video's id and title, and when it's scheduled to start: the time entered on YouTube, which a live can start well
+after. Those that YouTube gives no such time for are left out.
 
 The server logs when it starts detecting a live, and when it stops, e.g. once it has ended, or once YouTube hasn't been
 read for 5 minutes (see [Reading YouTube](#reading-youtube)), with the video's id and when YouTube says the live

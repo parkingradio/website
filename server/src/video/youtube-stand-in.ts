@@ -1,5 +1,5 @@
 import { STAND_IN_VIDEOS } from './stand-in-videos.js'
-import { UPLOADS_READ } from './youtube.js'
+import { PAGE_SIZE } from './youtube.js'
 import type { ChannelVideo, Live, ScheduledLive, YouTube } from './youtube.js'
 
 // What the server uses in place of YouTube with YOUTUBE_STAND_IN, e.g. in development and in tests, so that nothing
@@ -66,7 +66,7 @@ export function youTubeStandIn(now = () => new Date()): YouTubeStandIn {
     },
 
     async uploads() {
-      const read = videos.slice(0, UPLOADS_READ)
+      const read = videos.slice(0, PAGE_SIZE)
       return {
         lives: read.filter(isLive).map(({ id, title, startedAt }) => ({ id, title, startedAt })),
         scheduled: read.filter(isScheduled).map(({ id, title, scheduledStart }) => ({ id, title, scheduledStart })),

@@ -44,10 +44,6 @@ const Channels = z.object({
     .optional(),
 })
 
-// How many of the newest uploads are read, for the lives (see "Reading YouTube" in
-// docs/design/server/video.md). Up to 50 cost a single unit, for each of the two requests.
-export const UPLOADS_READ = 20
-
 const VideoId = z.string().regex(YOUTUBE_VIDEO_ID, 'not a video id')
 
 // A page of a playlist's videos, with the token of the next page, if there's one.
@@ -56,48 +52,34 @@ const PlaylistPage = z.object({
   nextPageToken: z.string().min(1).optional(),
 })
 
-// The fields of the videos that are read, which are all YouTube answers with.
-const VIDEO_FIELDS = 'items(id,snippet(title,liveBroadcastContent),liveStreamingDetails(scheduledStartTime,actualStartTime,actualEndTime))'
+// What's read of the videos, which is all YouTube answers with.
+const VIDEO_PARTS = 'snippet,status,liveStreamingDetails'
+const VIDEO_FIELDS =
+  'items(id,snippet(title,publishedAt,liveBroadcastContent),status(privacyStatus),liveStreamingDetails(scheduledStartTime,actualStartTime,actualEndTime))'
 
-// Without the videos YouTube doesn't show anymore, e.g. one deleted since the uploads were read.
-const Videos = z.object({
+const Instant = z.iso.datetime({ offset: true })
+const PublicVideo = z.object({
+  id: VideoId,
+  status: z.object({ privacyStatus: z.literal('public') }),
+  snippet: z.object({ title: z.string(), publishedAt: Instant, liveBroadcastContent: z.string() }),
+  liveStreamingDetails: z.object({ scheduledStartTime: Instant.optional(), actualStartTime: Instant.optional(), actualEndTime: Instant.optional() }).optional(),
+})
+
+// Only the public ones, without the videos YouTube doesn't show anymore, e.g. one deleted since the uploads were read. The
+// others are left out by their status alone, so that nothing else about them can fail the request.
+const PublicVideos = z.object({
   items: z
-    .array(
-      z.object({
-        id: VideoId,
-        snippet: z.object({ title: z.string(), liveBroadcastContent: z.string() }),
-        liveStreamingDetails: z
-          .object({
-            scheduledStartTime: z.iso.datetime({ offset: true }).optional(),
-            actualStartTime: z.iso.datetime({ offset: true }).optional(),
-            actualEndTime: z.iso.datetime({ offset: true }).optional(),
-          })
-          .optional(),
-      }),
-    )
-    .optional(),
+    .array(z.looseObject({ status: z.object({ privacyStatus: z.string() }) }))
+    .transform((videos) => videos.filter(({ status }) => status.privacyStatus === 'public'))
+    .pipe(z.array(PublicVideo))
+    .default([]),
 })
 
 // How many videos a page of a playlist, or a request for videos, has at most, as YouTube allows: either costs a unit. And
-// how many pages are read at most, so that a list that never ends fails rather than being read forever.
-const PAGE_SIZE = 50
+// how many pages are read at most, so that a list that never ends fails rather than being read forever. A page of the
+// newest uploads is also what the lives are read from (see "Reading YouTube" in docs/design/server/video.md).
+export const PAGE_SIZE = 50
 const MAX_PAGES = 100
-
-// What `videos` reads of each video, which is all YouTube answers with.
-const CHANNEL_VIDEO_FIELDS = 'items(id,snippet(title,publishedAt,liveBroadcastContent),status(privacyStatus),liveStreamingDetails(actualStartTime))'
-
-const ChannelVideos = z.object({
-  items: z
-    .array(
-      z.object({
-        id: VideoId,
-        snippet: z.object({ title: z.string(), publishedAt: z.iso.datetime({ offset: true }), liveBroadcastContent: z.string() }),
-        status: z.object({ privacyStatus: z.string() }),
-        liveStreamingDetails: z.object({ actualStartTime: z.iso.datetime({ offset: true }).optional() }).optional(),
-      }),
-    )
-    .optional(),
-})
 
 // What Google's APIs answer when they fail: https://cloud.google.com/apis/design/errors.
 const ErrorAnswer = z.object({
@@ -127,7 +109,7 @@ export type Live = { id: string; title: string; startedAt: Date }
 // A live that's scheduled, and hasn't started: when it's scheduled to start, as it was entered on YouTube.
 export type ScheduledLive = { id: string; title: string; scheduledStart: Date }
 
-// What's read of a channel's newest uploads: those that are live, and those that are scheduled.
+// What's read of a channel's newest uploads: the public ones that are live, and those that are scheduled.
 export type Uploads = { lives: Live[]; scheduled: ScheduledLive[] }
 
 // A public video of a channel's, as `videos` reads it: when it was published, and when its live started, for a video that
@@ -142,7 +124,7 @@ export type YouTube = {
   // the key isn't in its format or YouTube refuses it, or another error, e.g. when YouTube can't be reached, or refuses
   // requests for now.
   channel(apiKey: string, channelId: string): Promise<Channel | null>
-  // The UPLOADS_READ newest videos of an uploads playlist. Throws like `channel`, and when a video's id isn't one. `signal`
+  // The lives among the PAGE_SIZE newest videos of an uploads playlist. Throws like `channel`, and when a video's id isn't one. `signal`
   // cuts the requests short, besides their timeout.
   uploads(apiKey: string, uploadsPlaylistId: string, signal?: AbortSignal): Promise<Uploads>
   // Every public video of an uploads playlist, but the lives that are only scheduled, page after page. Throws like
@@ -212,6 +194,11 @@ async function get<T>(apiKey: string, resource: string, query: Record<string, st
   return parsed.data
 }
 
+// The public ones of up to PAGE_SIZE videos.
+async function publicVideos(apiKey: string, ids: string[], signal?: AbortSignal) {
+  return (await get(apiKey, 'videos', { part: VIDEO_PARTS, id: ids.join(','), fields: VIDEO_FIELDS }, PublicVideos, signal)).items
+}
+
 export const youtube: YouTube = {
   async channel(apiKey, channelId) {
     // Both parts in a single request, which costs a single unit.
@@ -223,14 +210,12 @@ export const youtube: YouTube = {
   },
 
   async uploads(apiKey, uploadsPlaylistId, signal) {
-    const ids = (await uploadsPage(apiKey, uploadsPlaylistId, { maxResults: UPLOADS_READ, signal }))?.ids ?? []
+    const ids = (await uploadsPage(apiKey, uploadsPlaylistId, { maxResults: PAGE_SIZE, signal }))?.ids ?? []
     if (ids.length === 0) return { lives: [], scheduled: [] }
 
-    const query = { part: 'snippet,liveStreamingDetails', id: ids.join(','), fields: VIDEO_FIELDS }
-    const { items } = await get(apiKey, 'videos', query, Videos, signal)
     const lives: Live[] = []
     const scheduled: ScheduledLive[] = []
-    for (const { id, snippet, liveStreamingDetails: details } of items ?? []) {
+    for (const { id, snippet, liveStreamingDetails: details } of await publicVideos(apiKey, ids, signal)) {
       // `liveBroadcastContent` is "upcoming" for a live that's only scheduled, and "none" for any other video, a live that
       // has ended included.
       if (snippet.liveBroadcastContent === 'live' && details?.actualStartTime && !details.actualEndTime) {
@@ -258,13 +243,10 @@ export const youtube: YouTube = {
       pageToken = page.nextPageToken
     } while (pageToken)
 
-    const items: NonNullable<z.infer<typeof ChannelVideos>['items']> = []
-    for (let start = 0; start < ids.length; start += PAGE_SIZE) {
-      const query = { part: 'snippet,status,liveStreamingDetails', id: ids.slice(start, start + PAGE_SIZE).join(','), fields: CHANNEL_VIDEO_FIELDS }
-      items.push(...((await get(apiKey, 'videos', query, ChannelVideos)).items ?? []))
-    }
-    return items
-      .filter(({ snippet, status }) => status.privacyStatus === 'public' && snippet.liveBroadcastContent !== 'upcoming')
+    const videos: z.infer<typeof PublicVideo>[] = []
+    for (let start = 0; start < ids.length; start += PAGE_SIZE) videos.push(...(await publicVideos(apiKey, ids.slice(start, start + PAGE_SIZE))))
+    return videos
+      .filter(({ snippet }) => snippet.liveBroadcastContent !== 'upcoming')
       .map(({ id, snippet, liveStreamingDetails: details }) => ({
         id,
         title: snippet.title,

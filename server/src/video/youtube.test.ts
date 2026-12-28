@@ -162,10 +162,11 @@ describe('youtube', () => {
   describe('uploads', () => {
     const upload = (videoId: unknown) => ({ kind: 'youtube#playlistItem', contentDetails: { videoId, videoPublishedAt: '2026-10-01T12:00:00Z' } })
     type Details = { scheduledStartTime?: string; actualStartTime?: string; actualEndTime?: string }
-    const video = (id: string, liveBroadcastContent = 'none', liveStreamingDetails?: Details) => ({
+    const video = (id: string, liveBroadcastContent = 'none', liveStreamingDetails?: Details, privacyStatus = 'public') => ({
       kind: 'youtube#video',
       id,
-      snippet: { title: `Title of ${id}`, liveBroadcastContent },
+      snippet: { title: `Title of ${id}`, publishedAt: '2026-10-01T12:00:00Z', liveBroadcastContent },
+      status: { privacyStatus },
       ...(liveStreamingDetails && { liveStreamingDetails }),
     })
 
@@ -178,19 +179,20 @@ describe('youtube', () => {
 
     const urls = () => fetchMock.mock.calls.map(([url]) => new URL(url))
 
-    it('reads the 20 newest uploads, then their videos, with two requests', async () => {
+    it('reads the 50 newest uploads, then their videos, with two requests', async () => {
       answers(['dQw4w9WgXcQ', 'aBcDeFgHiJk'], [video('dQw4w9WgXcQ'), video('aBcDeFgHiJk')])
 
       expect(await youtube.uploads(KEY, UPLOADS)).toEqual({ lives: [], scheduled: [] })
 
       const [uploads, videos] = urls()
       expect(uploads.pathname).toBe('/youtube/v3/playlistItems')
-      expect(Object.fromEntries(uploads.searchParams)).toEqual({ part: 'contentDetails', playlistId: UPLOADS, maxResults: '20', fields: 'items/contentDetails/videoId' })
+      expect(Object.fromEntries(uploads.searchParams)).toEqual({ part: 'contentDetails', playlistId: UPLOADS, maxResults: '50', fields: 'items/contentDetails/videoId' })
       expect(videos.pathname).toBe('/youtube/v3/videos')
       expect(Object.fromEntries(videos.searchParams)).toEqual({
-        part: 'snippet,liveStreamingDetails',
+        part: 'snippet,status,liveStreamingDetails',
         id: 'dQw4w9WgXcQ,aBcDeFgHiJk',
-        fields: 'items(id,snippet(title,liveBroadcastContent),liveStreamingDetails(scheduledStartTime,actualStartTime,actualEndTime))',
+        fields:
+          'items(id,snippet(title,publishedAt,liveBroadcastContent),status(privacyStatus),liveStreamingDetails(scheduledStartTime,actualStartTime,actualEndTime))',
       })
       for (const [url, init] of fetchMock.mock.calls) {
         expect(new Headers(init.headers).get('x-goog-api-key')).toBe(KEY)
@@ -235,6 +237,32 @@ describe('youtube', () => {
           { id: 'scheduled02', title: 'Title of scheduled02', scheduledStart: new Date('2026-10-02T01:00:00Z') },
         ],
       })
+    })
+
+    it.each(['private', 'unlisted'])('leaves out %s lives, under way or scheduled, even newer than a public one', async (privacyStatus) => {
+      const hidden = [
+        video('hiddenLive1', 'live', { actualStartTime: '2026-10-01T11:30:00Z' }, privacyStatus),
+        video('hiddenNext1', 'upcoming', { scheduledStartTime: '2026-10-02T01:00:00Z' }, privacyStatus),
+      ]
+      answers(['hiddenLive1', 'hiddenNext1'], hidden)
+      expect(await youtube.uploads(KEY, UPLOADS)).toEqual({ lives: [], scheduled: [] })
+
+      const [live, scheduled] = [video('publicLive1', 'live', { actualStartTime: '2026-10-01T11:00:00Z' }), video('publicNext1', 'upcoming', { scheduledStartTime: '2026-10-03T01:00:00Z' })]
+      answers(['hiddenLive1', 'hiddenNext1', 'publicLive1', 'publicNext1'], [...hidden, live, scheduled])
+      const read = await youtube.uploads(KEY, UPLOADS)
+      expect(read.lives.map(({ id }) => id)).toEqual(['publicLive1'])
+      expect(read.scheduled.map(({ id }) => id)).toEqual(['publicNext1'])
+    })
+
+    it('leaves out a private video whatever else is missing of it, but fails for a public one, or one without a status', async () => {
+      const live = video('publicLive1', 'live', { actualStartTime: '2026-10-01T11:00:00Z' })
+      answers(['hiddenLive1', 'publicLive1'], [{ id: 'hiddenLive1', status: { privacyStatus: 'private' } }, live])
+      expect((await youtube.uploads(KEY, UPLOADS)).lives.map(({ id }) => id)).toEqual(['publicLive1'])
+
+      answers(['publicLive2', 'publicLive1'], [{ id: 'publicLive2', status: { privacyStatus: 'public' } }, live])
+      await expect(youtube.uploads(KEY, UPLOADS)).rejects.toThrow(/^Unexpected answer from YouTube to \/videos: /)
+      answers(['hiddenLive1', 'publicLive1'], [{ id: 'hiddenLive1' }, live])
+      await expect(youtube.uploads(KEY, UPLOADS)).rejects.toThrow(/^Unexpected answer from YouTube to \/videos: /)
     })
 
     it('is empty when the channel has no uploads, whether YouTube answers with none or with a 404, without asking for videos', async () => {
@@ -350,7 +378,8 @@ describe('youtube', () => {
       expect(videos.map((url) => url.searchParams.get('id')!.split(',').length)).toEqual([50, 50, 20])
       expect(Object.fromEntries(videos[0].searchParams)).toMatchObject({
         part: 'snippet,status,liveStreamingDetails',
-        fields: 'items(id,snippet(title,publishedAt,liveBroadcastContent),status(privacyStatus),liveStreamingDetails(actualStartTime))',
+        fields:
+          'items(id,snippet(title,publishedAt,liveBroadcastContent),status(privacyStatus),liveStreamingDetails(scheduledStartTime,actualStartTime,actualEndTime))',
       })
       for (const [url, init] of fetchMock.mock.calls) {
         expect(new Headers(init.headers).get('x-goog-api-key')).toBe(KEY)
