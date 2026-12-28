@@ -1937,7 +1937,7 @@ export interface paths {
             };
             requestBody?: never;
             responses: {
-                /** @description That size of the photo, as WebP. Browsers are told not to guess another type (`X-Content-Type-Options: nosniff`), and that anyone, shared caches included, can keep it for good, without checking with the server again (`Cache-Control: public, max-age=31536000, immutable`): its URL changes whenever what it serves does */
+                /** @description That size of the photo, as WebP. Browsers are told not to guess another type (`X-Content-Type-Options: nosniff`). They can keep it for good, without checking with the server again, since its URL changes whenever what it serves does, and shared caches for 4 hours, since it can stop being public (`Cache-Control: public, max-age=31536000, s-maxage=14400, immutable`) */
                 200: {
                     headers: {
                         [name: string]: unknown;
@@ -2236,7 +2236,7 @@ export interface paths {
             };
             requestBody?: never;
             responses: {
-                /** @description That size of the photo, as WebP. Browsers are told not to guess another type (`X-Content-Type-Options: nosniff`), and that anyone, shared caches included, can keep it for good, without checking with the server again (`Cache-Control: public, max-age=31536000, immutable`): its URL changes whenever what it serves does */
+                /** @description That size of the photo, as WebP. Browsers are told not to guess another type (`X-Content-Type-Options: nosniff`). They can keep it for good, without checking with the server again, since its URL changes whenever what it serves does, and shared caches for 4 hours, since it can stop being public (`Cache-Control: public, max-age=31536000, s-maxage=14400, immutable`) */
                 200: {
                     headers: {
                         [name: string]: unknown;
@@ -3347,7 +3347,7 @@ export interface paths {
             };
             requestBody?: never;
             responses: {
-                /** @description That size of the flyer, as WebP. Browsers are told not to guess another type (`X-Content-Type-Options: nosniff`), and that anyone, shared caches included, can keep it for good, without checking with the server again (`Cache-Control: public, max-age=31536000, immutable`): its URL changes whenever what it serves does */
+                /** @description That size of the flyer, as WebP. Browsers are told not to guess another type (`X-Content-Type-Options: nosniff`). They can keep it for good, without checking with the server again, since its URL changes whenever what it serves does, and shared caches for 4 hours, since it can stop being public (`Cache-Control: public, max-age=31536000, s-maxage=14400, immutable`) */
                 200: {
                     headers: {
                         [name: string]: unknown;

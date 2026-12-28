@@ -691,7 +691,7 @@ describe('the photos and flyers of what is public', () => {
     await database.db.update(sessions).set({ flyerKey, flyerType }).where(eq(sessions.id, id))
   }
 
-  it('are served to anyone as their sizes, never as they were sent, at URLs named after them, which anyone can keep for good', async () => {
+  it('are served to anyone as their sizes, never as they were sent, at URLs named after them, which browsers can keep for good, and shared caches for 4 hours', async () => {
     const ana = await createArtist('Ana', JPEG)
     const ondes = await createCollective('Les Ondes', [ana], JPEG)
     await createSession(FUTURE(1), [], { type: 'takeover', takeover: ondes, flyer: JPEG })
@@ -711,7 +711,7 @@ describe('the photos and flyers of what is public', () => {
         expect(response.headers).toMatchObject({
           'content-type': 'image/webp',
           'x-content-type-options': 'nosniff',
-          'cache-control': 'public, max-age=31536000, immutable',
+          'cache-control': 'public, max-age=31536000, s-maxage=14400, immutable',
         })
         expect(response.headers.etag).toBeUndefined()
       }

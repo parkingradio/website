@@ -180,11 +180,11 @@ Fails with:
 ## `GET /api/events/flyers/:image/:size`
 
 Responds with a size of a flyer that an event has (see [Flyers](sessions.md#flyers)), at the URL that the event gives,
-like [`GET /api/artists/photos/:image/:size`](artists.md#get-apiartistsphotosimagesize), with the same caching: whoever
-already has it can still show it once its session is un-announced, or its flyer replaced or removed. It's served while
-any event has that flyer, even once another one that has it is un-announced. Fails like it, with 404 when no event has
-that flyer, e.g. a session that isn't announced, when `:size` isn't the name of one of its sizes, or when that size is
-missing.
+like [`GET /api/artists/photos/:image/:size`](artists.md#get-apiartistsphotosimagesize), with the same caching: copies
+of it can still be shown once its session is un-announced, or its flyer replaced or removed (see
+[Photos](artists.md#photos)). It's served while any event has that flyer, even once another one that has it is
+un-announced. Fails like it, with 404 when no event has that flyer, e.g. a session that isn't announced, when `:size`
+isn't the name of one of its sizes, or when that size is missing.
 
 ## `GET /calendar.ics`
 

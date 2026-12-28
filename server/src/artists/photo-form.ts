@@ -256,9 +256,10 @@ export async function sendPhoto(
     .send(photo)
 }
 
-// The public's sizes are named by their URL, which changes whenever what it serves does (see `publicSizes`), so anyone,
-// browsers and Cloudflare included, can keep them for good, without checking with the server again.
-const PUBLIC_CACHE_CONTROL = 'public, max-age=31536000, immutable'
+// The public's sizes are named by their URL, which changes whenever what it serves does (see `publicSizes`), so
+// browsers can keep them for good, without checking with the server again. Shared caches, e.g. Cloudflare's, only keep
+// them for 4 hours, so that they stop serving those that are no longer public.
+const PUBLIC_CACHE_CONTROL = 'public, max-age=31536000, s-maxage=14400, immutable'
 
 // Where the public gets the sizes of a photo, by width, as public profiles and events give them.
 export const PublicSizes = z.object(
@@ -289,9 +290,9 @@ export function publicSizeRoute(image: 'photo' | 'flyer', { summary, tags }: { s
       response: {
         200: {
           description:
-            `That size of the ${image}, as WebP. ${nosniff}, and that anyone, shared caches included, can keep it for good, ` +
-            `without checking with the server again (\`Cache-Control: ${PUBLIC_CACHE_CONTROL}\`): its URL changes whenever ` +
-            'what it serves does',
+            `That size of the ${image}, as WebP. ${nosniff}. They can keep it for good, without checking with ` +
+            'the server again, since its URL changes whenever what it serves does, and shared caches for 4 hours, since it can ' +
+            `stop being public (\`Cache-Control: ${PUBLIC_CACHE_CONTROL}\`)`,
           content: { [SIZE_TYPE]: { schema: Photo } },
         },
         404: ApiError,

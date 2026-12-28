@@ -405,8 +405,8 @@ when it's added (see [`POST /api/admin/sessions`](#post-apiadminsessions)), or o
 its own, and it's removed with [`DELETE /api/admin/sessions/:id/flyer`](#delete-apiadminsessionsidflyer): changing
 the session's fields never changes it. The MCP server's tools can't send one, so a session added with a tool has none,
 but they can remove one. The sizes of an announced session's flyer are public, as its event's (see [Events](events.md)),
-and can be kept for good, like those of photos (see [Photos](artists.md#photos)), even once it's un-announced, or its
-flyer replaced or removed.
+and browsers and shared caches can keep them as long as those of photos (see [Photos](artists.md#photos)), even once
+it's un-announced, or its flyer replaced or removed.
 
 ## Links
 

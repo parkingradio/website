@@ -613,7 +613,7 @@ describe('artists routes', () => {
   describe('GET /api/artists/photos/:image/:size', () => {
     const PHOTOS = '/api/artists/photos/photo-1'
 
-    it("returns a public artist's photo only at its sizes, which anyone can keep for good, without an ETag", async () => {
+    it("returns a public artist's photo only at its sizes, without an ETag, for browsers to keep for good, and shared caches for 4 hours", async () => {
       const app = await buildApp()
       await create(app, profile(), JPEG)
       publicIds.add('artist-1')
@@ -624,7 +624,7 @@ describe('artists routes', () => {
         expect(response.headers).toMatchObject({
           'content-type': 'image/webp',
           'x-content-type-options': 'nosniff',
-          'cache-control': 'public, max-age=31536000, immutable',
+          'cache-control': 'public, max-age=31536000, s-maxage=14400, immutable',
         })
         expect(response.headers.etag).toBeUndefined()
       }
