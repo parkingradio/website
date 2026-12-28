@@ -63,14 +63,15 @@ export const sectionOf = (page: PageName) => SECTIONS.find(({ only }) => only?.p
 // Whether `role` sees `section`, e.g. to list it in the menu, or to link to it.
 export const sees = (role: Role, section: (typeof SECTIONS)[number] | undefined) => !section?.only || isAtLeast(role, section.only.role)
 
-// Pages that only some roles see, the role and those above it, within sections every role sees, which give way to
-// « Page introuvable » like the sections that are: residents don't add sessions, artists, collectives or applications
-// (see "Roles" in docs/design/server/team.md).
+// Pages other than the sections that only some roles see, the role and those above it, which give way to « Page
+// introuvable » like the sections that are: residents don't add sessions, artists, collectives or applications (see
+// "Roles" in docs/design/server/team.md), and only admins connect the YouTube channel.
 const PAGES: Partial<Record<PageName, Restricted>> = {
   NewSessionPage: 'staff',
   NewArtistPage: 'staff',
   NewCollectivePage: 'staff',
   NewApplicationPage: 'staff',
+  ConnectYouTube: 'admin',
 }
 
 // Whether `role` sees `page`, as AdminPage knows it: whether it sees its section, if it's one, and the page itself.

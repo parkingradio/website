@@ -12,6 +12,7 @@ import { NewSessionPage, SessionPage, SessionsPage } from './sessions'
 import { SetPage, SetsPage } from './sets'
 import { Integrations } from './integrations'
 import { Configuration } from './configuration'
+import { ConnectYouTube } from './connect-youtube'
 import { useSees } from './logged-in'
 import { NotFound } from '../not-found'
 import './admin.css'
@@ -40,6 +41,7 @@ const pages = {
   CollectivePage,
   Integrations,
   Configuration,
+  ConnectYouTube,
 }
 
 export type PageName = keyof typeof pages

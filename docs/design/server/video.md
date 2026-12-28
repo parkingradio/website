@@ -203,8 +203,8 @@ channel.
    with offline access, so that the login lasts. It has Google ask for consent each time, since Google only gives a
    refresh token then.
 2. Google sends the browser back to the redirect address, with a `code` and the `state` that the server gave it, or an
-   `error`. That page sends the code and the state to the server (see
-   [`POST /api/admin/video/google-login`](#post-apiadminvideogoogle-login)).
+   `error`. That page, [Connexion de la chaîne YouTube](../client/admin/connexion-youtube.md), sends the code and the
+   state to the server (see [`POST /api/admin/video/google-login`](#post-apiadminvideogoogle-login)).
 3. The server exchanges the code for the login's tokens, and keeps the login if it has the scope and a refresh token,
    and the account's channel is the one entered with [the YouTube credentials](#the-youtube-credentials). It replaces
    the one before, if any, which otherwise stays as it was. Neither is revoked at Google, since that could end the one

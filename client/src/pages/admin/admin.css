@@ -353,6 +353,11 @@
   color: #666;
 }
 
+/* The channel connected with Google, set apart from the form above it, as the placeholder is when there's none. */
+.google-login-channel {
+  margin-top: 1.5rem;
+}
+
 /* The live, on « En direct », as wide as the section. */
 .live-video {
   display: block;

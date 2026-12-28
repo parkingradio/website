@@ -4,23 +4,14 @@ import type { Schema } from '../../../api/client'
 import { useApi } from '../../../api/use-api'
 import { formatDateTime } from '../describe'
 import { Button } from '../button'
+import { CopyableAddress } from '../copyable'
 
 // Connecting Claude to the admin pages, and the apps the team member connected, in the integrations section (see
 // docs/design/client/admin/integrations.md).
 
 export function ConnectClaude() {
-  const [copy, setCopy] = useState<'idle' | 'copied' | 'failed'>('idle')
   // The MCP server's, which team members give Claude.
   const address = `${window.location.origin}/mcp`
-
-  const copyAddress = async () => {
-    try {
-      await navigator.clipboard.writeText(address)
-      setCopy('copied')
-    } catch {
-      setCopy('failed')
-    }
-  }
 
   return (
     <>
@@ -28,22 +19,7 @@ export function ConnectClaude() {
         Claude peut faire pour vous presque tout ce que vous faites dans ces pages, par exemple ajouter un artiste, planifier
         une session ou trier les candidatures. Il agit en votre nom.
       </p>
-      <p>
-        Adresse du connecteur&nbsp;: <code>{address}</code>{' '}
-        <button type="button" onClick={copyAddress}>
-          copier
-        </button>
-      </p>
-      {copy === 'copied' && (
-        <p className="admin-notice" role="status">
-          Adresse copiée.
-        </p>
-      )}
-      {copy === 'failed' && (
-        <p className="admin-error" role="alert">
-          L'adresse n'a pas pu être copiée&nbsp;: sélectionnez-la pour la copier vous-même.
-        </p>
-      )}
+      <CopyableAddress label="Adresse du connecteur" address={address} />
       <ol>
         <li>Dans Claude, sur claude.ai ou dans l'application, ouvrez les paramètres, puis les connecteurs.</li>
         <li>Ajoutez un connecteur personnalisé, avec cette adresse.</li>
