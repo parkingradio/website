@@ -29,7 +29,7 @@ import {
 } from './fields.js'
 import type { SessionFields } from './fields.js'
 import { raEventUrl, setCover, youtubeVideoUrl } from './links.js'
-import { BrokenFields, Conflict, Forbidden, NoSuchReference, SESSION_CANCELLED, broadcastOf, mayChange } from './store.js'
+import { BrokenFields, Conflict, Forbidden, NoSuchReference, SESSION_CANCELLED, mayChange } from './store.js'
 import type { NewSet, SessionChanges, SessionsStore, SetChanges, SetRow, StatusChangedBy, StoredApplicationLink, StoredSession, StoredSet, StoredSetWithSession } from './store.js'
 
 // The team endpoints of sessions and their sets: add, view, change, mark as planned, done or cancelled, and delete them
@@ -284,7 +284,7 @@ function setBody(row: StoredSet): SetBody {
     soundcloudTrack: soundcloudTrackLink(row),
     youtubeVideo: link(row.youtubeVideoId, youtubeVideoUrl),
     youtubeVideoOffsetMs: row.youtubeVideoOffsetMs,
-    youtubeBroadcast: link(broadcastOf(row), youtubeVideoUrl),
+    youtubeBroadcast: link(row.youtubeBroadcastId, youtubeVideoUrl),
     cover: setCover(row),
     applications: row.applications.map((application) => ({ ...applicationLink(application), artistId: application.artistId })),
     tracklist: row.tracklist,

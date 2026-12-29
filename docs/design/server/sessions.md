@@ -134,9 +134,9 @@ isn't among them, even when it's still going on then.
 - **A done session has no planned set** (see [Status](#status)).
 - **A takeover has a collective** (see [Types and names](#types-and-names)), so a collective with takeovers can't be
   deleted.
-- **A set with a `youtubeBroadcast` can't be cancelled or deleted**, nor given another video than its broadcast's own,
-  until its broadcast is deleted (see [Broadcasts, in Video](video.md#broadcasts)). Nor can its session be cancelled or
-  deleted, since that cancels or deletes its sets.
+- **A set with a `youtubeBroadcast` can't be cancelled or deleted**, nor given a video, but for its broadcast's own once
+  it isn't planned anymore, until its broadcast is deleted (see [Broadcasts, in Video](video.md#broadcasts)). Nor can
+  its session be cancelled or deleted, since that cancels or deletes its sets.
 
 Requests that would break a rule fail with 409, even when they're sent at the same time: when two requests would break a
 rule together, one of them fails, except for the rule that a done session has no planned set, which the server keeps by
@@ -149,7 +149,7 @@ changing statuses instead (see [Status](#status)). Requests fail with 409 for:
   [Applications](#applications)),
 - deleting a collective that has takeovers,
 - cancelling or deleting a set that has a `youtubeBroadcast`, or a session with such a set, whatever that set's status,
-  or giving such a set another video.
+  or giving such a set a video, but for the one that its rule above allows.
 
 These 409s also have `session` and `set`, what's in the way, as the endpoints return them, so that it can be named and
 linked to without another request. `set` is the set in the way, if it's a set, or else null, and `session` is the session
@@ -438,8 +438,8 @@ Requests send each of these as a string, or null, or a blank string, when there'
 - A set's `youtubeVideo`: a link to the video on YouTube, as `youtube.com/watch?v=<id>`, `youtu.be/<id>`,
   `youtube.com/live/<id>`, `youtube.com/shorts/<id>` or `youtube.com/embed/<id>`, or the video's id itself, which is 11
   letters, digits, `-` or `_`. The link is reduced to the video's id. It isn't checked against YouTube: only its
-  thumbnail is (see [Covers](#covers)). Giving a set its `youtubeBroadcast`'s video, the only one it can be given
-  (see [Rules](#rules)), takes its broadcast off, while a change that gives it none leaves it.
+  thumbnail is (see [Covers](#covers)). Giving a set its `youtubeBroadcast`'s video, when it can be (see
+  [Rules](#rules)), takes its broadcast off, while a change that gives it none leaves it.
 
 Parking Radio's public tracks and videos, each with the set it's linked to, if any, are listed by
 [`GET /api/admin/radio/soundcloud-tracks`](radio.md#get-apiadminradiosoundcloud-tracks) and
@@ -722,8 +722,8 @@ removing its video resets its `youtubeVideoOffsetMs` (see [Changes, in Conventio
 whether it's a staff pick or unlisted. It takes any of the fields that `POST /api/admin/sessions/:id/sets` takes, and
 only resolves `soundcloudTrack` when it's sent (see [Links](#links)). Responds like `POST /api/admin/sessions/:id/sets`,
 with the session as it is then, and fails like it, but with 400 when there's no field, with 404 when there's no such
-set, which is checked before the track is resolved, with 409 when the set has a broadcast and is given another video
-(see [Rules](#rules)), and without the 409 for a cancelled session.
+set, which is checked before the track is resolved, with 409 when the set's broadcast keeps it from being given this
+video (see [Rules](#rules)), and without the 409 for a cancelled session.
 
 ## `PUT /api/admin/sets/:id/status`
 

@@ -156,6 +156,8 @@ While a set has no video, its live can be created on YouTube (see
   be: « ⚠ Le set est annulé, mais son direct est encore prévu sur YouTube : supprimez-le. »
 - **Once it has started**, it's the set's video, and shows as one. A page that was open before shows it once it's loaded
   again.
+- **With both a video and a live** (see [Broadcasts, in Video](../../server/video.md#broadcasts)), both links show, the
+  live's followed by « supprimer le direct », and nothing under it.
 
 The panel loads the title and the description that the server suggests, and says when it can't, « Le direct n'a pas pu
 être préparé : … ». It has:
@@ -177,9 +179,10 @@ While it's being created, which can take half a minute, nothing else on the page
 When it fails, whatever the reason, the page loads the set again first, since the live can have been created all the
 same, e.g. by a first request whose answer was lost:
 
-- **The set then has a live, or a video:** the panel closes, and the page shows it as if it had just been created. After
-  an error of the server's own (a 5xx), it also says why under it, unless that's the live the error is about: there can
-  be another one on YouTube, e.g. when someone gave the set a video in the meantime.
+- **The set then has a live, or a video:** the panel closes, and the page shows it as if it had just been created. It
+  also says why under it when there can be another live on YouTube: after an error of the server's own (a 5xx), unless
+  it's about that same live, or, without an answer, when the set has a video. Without an answer, a live is taken for the
+  one that was being created.
 - **It has neither:** the panel stays open, with what was typed, and says why.
 
 What it says is « Le direct n'a pas pu être créé : … ». Unless it's sure that nothing was created (see
@@ -189,9 +192,15 @@ qu'il est dans YouTube Studio, supprimez-le là-bas avant de réessayer. » When
 but not saved, it's instead, linking to it, « Le direct a été créé sur YouTube, mais n'a pas pu être enregistré dans le
 set : … S'il n'est pas dans le set une fois la page rechargée, supprimez-le dans YouTube Studio. »
 
-« supprimer le direct » deletes the live, on YouTube too, after confirming, « Supprimer définitivement ce direct de
-YouTube ? » The focus then goes to « créer le direct ». When it can't be deleted, e.g. because it has started, the page
-says why under it, « Le direct n'a pas pu être supprimé : … ».
+« supprimer le direct » deletes the live that the page shows, on YouTube too, after confirming, « Supprimer
+définitivement ce direct de YouTube ? » The focus then goes to « créer le direct ». When that fails, the page loads the
+set again:
+
+- **It still has that live**, e.g. because it has started: the page says why under it, « Le direct n'a pas pu être
+  supprimé : … ».
+- **It has another live, or a video**, which that live can have become: the page shows it, with the focus on its link,
+  and says « Le direct n'a pas été supprimé : le set avait changé. La page est maintenant à jour. »
+- **It has neither:** the live is gone, as if there had been an answer.
 
 ## Going through the list
 
@@ -209,7 +218,8 @@ place of « précédente » and « suivante ».
   `PUT /api/admin/sets/:id/session`, to move it.
 - `GET /api/admin/sets/:id/youtube-broadcast/draft`, each time the panel that creates its live opens,
   `POST /api/admin/sets/:id/youtube-broadcast`, to create it, then `GET /api/admin/sets/:id` when that fails, and
-  `DELETE /api/admin/sets/:id/youtube-broadcast`, for « supprimer le direct ».
+  `DELETE /api/admin/sets/:id/youtube-broadcast/:broadcastId`, for « supprimer le direct », then
+  `GET /api/admin/sets/:id` when that fails.
 - `GET /api/admin/artists`, `GET /api/admin/applications`, `GET /api/admin/radio/soundcloud-tracks` and
   `GET /api/admin/video/youtube-videos`, in the set's form, and `GET /api/admin/collectives/:id`, for a takeover's set,
   each time the form opens, as on a session's page (see [Endpoints, in Sessions](sessions.md#endpoints)).

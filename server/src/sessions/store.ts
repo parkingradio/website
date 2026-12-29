@@ -790,16 +790,12 @@ async function sessionRow(tx: Queryable, id: string): Promise<AssignedSessionRow
   return found ? { ...found.session, assignees: found.assignees } : null
 }
 
-// The broadcast of `set`, by its video's id, or null when it has none. Not along with a video, which only an older image
-// can have given a set that has one.
-export const broadcastOf = (set: Pick<SetRow, 'youtubeVideoId' | 'youtubeBroadcastId'>): string | null => (set.youtubeVideoId === null ? set.youtubeBroadcastId : null)
-
-// Throws a Conflict with the first of the sets that match `where`, a session's, or a single one, that has a broadcast
-// (see `broadcastOf`), which would be left behind on YouTube if the set was cancelled or deleted (see "Broadcasts" in
+// Throws a Conflict with the first of the sets that match `where`, a session's, or a single one, that has a broadcast,
+// which would be left behind on YouTube if the set was cancelled or deleted (see "Broadcasts" in
 // docs/design/server/video.md). In a transaction that holds the sessions' lock, so that none can be given one in the
 // meantime.
 async function checkNoBroadcast(tx: Queryable, where: SQL) {
-  const [found] = await setsWhere(tx, {}, and(where, isNotNull(sets.youtubeBroadcastId), isNull(sets.youtubeVideoId)))
+  const [found] = await setsWhere(tx, {}, and(where, isNotNull(sets.youtubeBroadcastId)))
   if (found) throw new Conflict(HAS_BROADCAST, found.session, found.set)
 }
 
@@ -1036,8 +1032,9 @@ export function sessionsStore(db: Queryable): SessionsStore {
             set.status,
           )
         }
-        // Only its broadcast's own video can take its broadcast's place.
-        if (changes.youtubeVideoId && changes.youtubeVideoId !== before.youtubeBroadcastId) await checkNoBroadcast(tx, eq(sets.id, id))
+        // Only its broadcast's own video can take its broadcast's place, once the set isn't planned anymore: before, the live
+        // hasn't started, and would be public.
+        if (changes.youtubeVideoId && (changes.youtubeVideoId !== before.youtubeBroadcastId || before.status === 'planned')) await checkNoBroadcast(tx, eq(sets.id, id))
         const saved = changes.youtubeVideoId ? { ...changes, youtubeBroadcastId: null } : changes
         await checkingSetRules(tx, id, set, (savepoint) => savepoint.update(sets).set(saved).where(eq(sets.id, id)))
         if (performers) {

@@ -76,10 +76,12 @@ const CreatedBroadcast = z.object({ id: VideoId })
 
 // Whether a broadcast's live has started, or is about to, after which there's a recording, by each status that YouTube gives
 // it (https://developers.google.com/youtube/v3/live/docs/liveBroadcasts#status.lifeCycleStatus). Another status fails the
-// request, rather than being taken for either. There's no broadcast when YouTube doesn't have it.
+// request, rather than being taken for either. One with a start has started whatever its status, e.g. once it's revoked.
+// There's no broadcast when YouTube doesn't have it.
 const HAS_STARTED = { created: false, ready: false, testStarting: false, testing: false, liveStarting: true, live: true, complete: true, revoked: false }
 const LifeCycleStatus = z.enum(Object.keys(HAS_STARTED) as (keyof typeof HAS_STARTED)[])
-const BroadcastStatus = z.object({ items: z.array(z.object({ status: z.object({ lifeCycleStatus: LifeCycleStatus }) })).max(1).default([]) })
+const BroadcastState = z.object({ status: z.object({ lifeCycleStatus: LifeCycleStatus }), snippet: z.object({ actualStartTime: z.string().optional() }).optional() })
+const BroadcastStates = z.object({ items: z.array(BroadcastState).max(1).default([]) })
 
 // A video that's live: it has started, and hasn't ended, as YouTube says.
 export type Live = { id: string; title: string; startedAt: Date }
@@ -110,10 +112,10 @@ export type YouTube = {
   // Creates a broadcast, and gives its id, which is its video's. Throws like `uploads`: a YouTubeRefused means that there's
   // no broadcast, while there can be one after any other error.
   createBroadcast(token: string, broadcast: NewBroadcast): Promise<string>
-  // Deletes the broadcast `id`, unless YouTube says that its live is starting, has started, or is over. Returns whether
-  // it's gone, which one that YouTube doesn't have already is. Throws like `uploads`: it can be gone all the same after a
+  // Deletes the broadcast `id`, unless YouTube says that its live is starting, has started, or is over: it then returns
+  // "started", or "gone" when YouTube doesn't have it. Throws like `uploads`: it can be deleted all the same after a
   // GoogleUnavailable.
-  deleteBroadcast(token: string, id: string): Promise<boolean>
+  deleteBroadcast(token: string, id: string): Promise<'deleted' | 'started' | 'gone'>
   // Whether YouTube has the 1280 × 720 size of the video's thumbnail, at the address of a set's cover (see "Covers" in
   // docs/design/server/sessions.md). Throws when YouTube can't tell, e.g. when it can't be reached, or answers otherwise.
   // `signal` cuts the request short, besides its timeout.
@@ -215,14 +217,14 @@ export const youtube: YouTube = {
 
   async deleteBroadcast(token, id) {
     try {
-      const query = { part: 'status', id, fields: 'items/status/lifeCycleStatus' }
-      const [broadcast] = (await sendToYouTube(token, 'liveBroadcasts', query, BroadcastStatus)).items
-      if (!broadcast) return true
-      if (HAS_STARTED[broadcast.status.lifeCycleStatus]) return false
+      const query = { part: 'snippet,status', id, fields: 'items(snippet/actualStartTime,status/lifeCycleStatus)' }
+      const [broadcast] = (await sendToYouTube(token, 'liveBroadcasts', query, BroadcastStates)).items
+      if (!broadcast) return 'gone'
+      if (HAS_STARTED[broadcast.status.lifeCycleStatus] || broadcast.snippet?.actualStartTime) return 'started'
       await sendToYouTube(token, 'liveBroadcasts', { id }, z.unknown(), { method: 'DELETE' })
-      return true
+      return 'deleted'
     } catch (error) {
-      if (error instanceof YouTubeRefused && error.code === 'liveBroadcastNotFound') return true
+      if (error instanceof YouTubeRefused && error.code === 'liveBroadcastNotFound') return 'gone'
       throw error
     }
   },

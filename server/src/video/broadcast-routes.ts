@@ -8,7 +8,7 @@ import { turns } from '../core/turns.js'
 import { line, sessionTitle } from '../sessions/fields.js'
 import { youtubeVideoUrl } from '../sessions/links.js'
 import { ConflictError, Link, NO_SUCH_SET, SessionResponse, conflictBody, sessionBody } from '../sessions/routes.js'
-import { broadcastOf, mayChange } from '../sessions/store.js'
+import { mayChange } from '../sessions/store.js'
 import type { SessionsStore, StoredSetWithSession } from '../sessions/store.js'
 import { NOT_THE_ASSIGNEE, sessionsLimitedTo } from '../team/roles.js'
 import { broadcastDescription, broadcastTitle } from './broadcast-text.js'
@@ -53,8 +53,9 @@ const UncertainBroadcast = ApiError.extend({
   youtubeBroadcast: Link.optional().meta({ description: "The broadcast, only when it was created, but couldn't be saved on the set" }),
 }).meta({ id: 'UncertainBroadcast' })
 
-// Why a broadcast isn't deleted once its live has started.
+// Why a broadcast isn't deleted once its live has started, or when the set has another one, or it has become its video.
 const STARTED = 'The live has started on YouTube, or is about to: it becomes the video of the set, and is not deleted'
+const NOT_ITS_BROADCAST = 'The set has another live by now, or this one has become its video: it is not deleted'
 
 // How long after it's created a broadcast is scheduled at the soonest, since YouTube only takes a start in the future.
 const SOONEST_START_MS = 60 * 1000
@@ -191,13 +192,13 @@ export async function broadcastRoutes(app: FastifyInstance, { youtube, login, se
   )
 
   api.delete(
-    '/api/admin/sets/:id/youtube-broadcast',
+    '/api/admin/sets/:id/youtube-broadcast/:broadcastId',
     {
       config: { access: 'assignee', tool: null },
       schema: {
         summary: "Deletes a set's broadcast, on YouTube too, unless its live has started, and returns the set's session",
         tags: ['Video'],
-        params: ById,
+        params: ById.extend({ broadcastId: z.string().meta({ description: "The broadcast's id, which is its video's" }) }),
         response: { 200: SessionResponse, 400: ApiError, 403: ApiError, 404: ApiError, 409: ConflictError, 503: ApiError },
       },
     },
@@ -206,12 +207,17 @@ export async function broadcastRoutes(app: FastifyInstance, { youtube, login, se
         const found = await setToChange(request)
         if ('error' in found) return reply.status(found.status).send(conflictBody(found))
         const { set, session } = found
-        const videoId = broadcastOf(set)
-        if (videoId === null) return { ok: true as const, session: sessionBody(session) }
+        const videoId = request.params.broadcastId
+        // It's already deleted, e.g. by an earlier request.
+        if (set.youtubeBroadcastId === null && set.youtubeVideoId !== videoId) return { ok: true as const, session: sessionBody(session) }
+        if (set.youtubeBroadcastId !== videoId) return reply.status(409).send(conflictBody({ error: NOT_ITS_BROADCAST }))
         const deleted = await askYouTube((token) => youtube.deleteBroadcast(token, videoId))
         if ('error' in deleted) return reply.status(deleted.status).send(conflictBody(deleted))
-        if (!deleted.answer) return reply.status(409).send(conflictBody({ error: STARTED }))
-        request.log.info({ setId: set.id, videoId, by: request.user!.id }, "Deleted a set's broadcast on YouTube")
+        if (deleted.answer === 'started') return reply.status(409).send(conflictBody({ error: STARTED }))
+        const about = { setId: set.id, videoId, by: request.user!.id }
+        if (deleted.answer === 'deleted') request.log.info(about, "Deleted a set's broadcast on YouTube")
+        // It can be one of a channel that was connected before, which is then still on that one.
+        else request.log.warn(about, "YouTube doesn't have a set's broadcast, which is only taken off the set")
         // When this fails, the set keeps a broadcast that YouTube doesn't have anymore, which trying again takes off.
         const saved = await sessions.removeBroadcast(set.id, videoId, { updatedBy: request.user!.email, updatedAt: new Date() })
         if (!saved) return reply.status(404).send(NO_SUCH_SET)

@@ -86,10 +86,10 @@ export function youTubeStandIn(now = () => new Date()): YouTubeStandIn {
 
     async deleteBroadcast(_token, id) {
       const index = videos.findIndex((video) => video.id === id)
-      if (index === -1) return true
-      if (!isScheduled(videos[index])) return false
+      if (index === -1) return 'gone'
+      if (!isScheduled(videos[index])) return 'started'
       videos.splice(index, 1)
-      return true
+      return 'deleted'
     },
 
     scheduleLive() {

@@ -140,7 +140,8 @@ test("a set's live, created from its page, can be deleted, or becomes its video 
   } finally {
     await standIn(page, 'delete', 'live')
     // In case the test failed before its live started, which would keep the session from being deleted.
-    await page.request.delete(`/api/admin/sets/${setId}/youtube-broadcast`)
+    const { youtubeBroadcast } = ((await (await page.request.get(`/api/admin/sets/${setId}`)).json()) as { set: Schemas['Set'] }).set
+    if (youtubeBroadcast) await page.request.delete(`/api/admin/sets/${setId}/youtube-broadcast/${youtubeBroadcast.id}`)
     expect((await page.request.delete(`/api/admin/sessions/${session.id}`)).ok()).toBe(true)
     expect((await page.request.delete(`/api/admin/artists/${artist.id}`)).ok()).toBe(true)
   }

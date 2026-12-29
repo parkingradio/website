@@ -1698,6 +1698,22 @@ export interface paths {
                 };
             };
         };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/sets/{id}/youtube-broadcast/{broadcastId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
         /** Deletes a set's broadcast, on YouTube too, unless its live has started, and returns the set's session */
         delete: {
             parameters: {
@@ -1705,6 +1721,8 @@ export interface paths {
                 header?: never;
                 path: {
                     id: string;
+                    /** @description The broadcast's id, which is its video's */
+                    broadcastId: string;
                 };
                 cookie?: never;
             };

@@ -388,7 +388,8 @@ has:
   empties it, since a set without a video has 0. The video's link is under both. While the set has a live created on
   YouTube that isn't its video yet (see [Creating its live on YouTube, in Sets](sets.md#creating-its-live-on-youtube)),
   what's under "YouTube", or under its button while it's folded, says « Un direct est prévu sur YouTube : pour choisir
-  une autre vidéo que la sienne, supprimez-le d'abord. »
+  une vidéo, supprimez-le d'abord. », or « … pour choisir une autre vidéo que la sienne, … » once the set isn't
+  "planifié".
 - "Tracklist": the set's tracks (see [Sets](../../server/sessions.md#sets)), in a text box, one per line, which the
   field says, so that a tracklist can be pasted. Blank lines are dropped. What's pasted is never cut: a track that's too
   long, or too many tracks, is an error, e.g. « La piste 12 dépasse 300 caractères. », where 12 is the track's place.

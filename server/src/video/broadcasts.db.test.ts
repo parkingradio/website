@@ -86,7 +86,7 @@ let created = 0
 beforeEach(async () => {
   await database.db.execute(sql`truncate sessions cascade`)
   createBroadcast.mockReset().mockImplementation(async () => `broadcast${String(++created).padStart(2, '0')}`)
-  deleteBroadcast.mockReset().mockResolvedValue(true)
+  deleteBroadcast.mockReset().mockResolvedValue('deleted')
   accessToken.mockReset().mockResolvedValue({ token: 'the-access-token', uploadsPlaylistId: 'UU' })
   saved.mockReset().mockResolvedValue(LOGIN)
   logs.length = 0
@@ -114,6 +114,10 @@ async function addSession({ sets = 1, set = {}, ...fields }: { sets?: number; se
 
 const TEXT = { title: 'ANA & BRUME', description: 'Une description' }
 const broadcastUrl = (id: string) => `/api/admin/sets/${id}/youtube-broadcast`
+// Deletes the broadcast of the set `id`, the one it has unless it's another one, `broadcast`.
+async function remove(id: string, broadcast?: string, options?: Parameters<typeof send>[3]) {
+  return send('DELETE', `${broadcastUrl(id)}/${broadcast ?? (await setWithId(id)).youtubeBroadcast!.id}`, undefined, options)
+}
 const create = (id: string, options?: Parameters<typeof send>[3]) => send('POST', broadcastUrl(id), TEXT, options)
 const setWithId = async (id: string): Promise<Set> => (await send('GET', `/api/admin/sets/${id}`)).body.set
 const watch = (id: string) => ({ id, url: `https://www.youtube.com/watch?v=${id}` })
@@ -201,13 +205,13 @@ describe("creating a set's broadcast", () => {
     expect((await send('GET', `${broadcastUrl(sets[0].id)}/draft`, undefined, { as })).status).toBe(403)
     await create(sets[0].id)
     createBroadcast.mockClear()
-    expect((await send('DELETE', broadcastUrl(sets[0].id), undefined, { as })).status).toBe(403)
+    expect((await remove(sets[0].id, undefined, { as })).status).toBe(403)
     expect(createBroadcast).not.toHaveBeenCalled()
     expect(deleteBroadcast).not.toHaveBeenCalled()
 
     const theirs = await addSession({ start: '2990-01-11T21:00-05:00', assignees: [resident] })
     expect((await create(theirs.sets[0].id, { as })).status).toBe(200)
-    expect((await send('DELETE', broadcastUrl(theirs.sets[0].id), undefined, { as })).status).toBe(200)
+    expect((await remove(theirs.sets[0].id, undefined, { as })).status).toBe(200)
   })
 
   it('creates a single one for two requests at once', async () => {
@@ -270,8 +274,6 @@ async function setWithBroadcast(fields?: Parameters<typeof addSession>[0]) {
 }
 
 describe("deleting a set's broadcast", () => {
-  const remove = (id: string) => send('DELETE', broadcastUrl(id))
-
   it('deletes it on YouTube, then takes it off the set, as a change, after which another one can be created', async () => {
     const { set, broadcast } = await setWithBroadcast()
     await database.db.execute(sql`update sets set updated_by = null`)
@@ -284,7 +286,7 @@ describe("deleting a set's broadcast", () => {
 
   it("never takes off one whose live has started, which YouTube then keeps, and which becomes the set's video", async () => {
     const { set, broadcast } = await setWithBroadcast()
-    deleteBroadcast.mockResolvedValue(false)
+    deleteBroadcast.mockResolvedValue('started')
 
     expect(await remove(set)).toMatchObject({ status: 409, body: { error: expect.stringMatching(/^The live has started/), session: null, set: null } })
 
@@ -293,15 +295,37 @@ describe("deleting a set's broadcast", () => {
     expect((await setWithId(set)).youtubeVideo).toEqual(watch(broadcast))
   })
 
-  it("does nothing for a set without one, not even to its video, which its broadcast has become", async () => {
-    const { set, broadcast } = await setWithBroadcast()
-    await store.startBroadcasts([broadcast])
-    const before = await setWithId(set)
+  it("only deletes the one it's asked about: not another one that the set has by then, nor its video, which it has become", async () => {
+    const { set, broadcast: first } = await setWithBroadcast()
+    await remove(set)
+    const second = (await create(set)).body.session.sets[0].youtubeBroadcast.id
+    deleteBroadcast.mockClear()
+    const changed = { status: 409, body: { error: expect.stringMatching(/^The set has another live by now/), session: null, set: null } }
 
-    expect((await remove(set)).status).toBe(200)
+    expect(await remove(set, first)).toMatchObject(changed)
+    expect((await setWithId(set)).youtubeBroadcast).toEqual(watch(second))
 
+    await store.startBroadcasts([second])
+    expect(await remove(set, second)).toMatchObject(changed)
+    expect((await setWithId(set)).youtubeVideo).toEqual(watch(second))
     expect(deleteBroadcast).not.toHaveBeenCalled()
+  })
+
+  it("does nothing once the set has none, e.g. since an earlier request, whose answer was lost, deleted it", async () => {
+    const { set, broadcast } = await setWithBroadcast()
+    await remove(set)
+    const before = await setWithId(set)
+    expect((await remove(set, broadcast)).status).toBe(200)
+    expect(deleteBroadcast).toHaveBeenCalledOnce()
     expect(await setWithId(set)).toEqual(before)
+  })
+
+  it("takes off one that YouTube doesn't have, warning of it, since another channel can", async () => {
+    const { set, broadcast } = await setWithBroadcast()
+    deleteBroadcast.mockResolvedValue('gone')
+    expect(await remove(set)).toMatchObject({ status: 200, body: { session: { sets: [{ youtubeBroadcast: null }] } } })
+    const warned = logs.map((line) => JSON.parse(line)).filter(({ level }) => level === 40)
+    expect(warned).toEqual([expect.objectContaining({ setId: set, videoId: broadcast })])
   })
 
   it.each([
@@ -332,13 +356,13 @@ describe("deleting a set's broadcast", () => {
     deleteBroadcast.mockImplementation(async () => {
       expect((await send('PATCH', `/api/admin/sets/${set}`, { durationMinutes: 45 })).status).toBe(200)
       await database.db.execute(sql`update sets set youtube_broadcast_id = 'anotherOne1' where id = ${set}`)
-      return true
+      return 'deleted'
     })
     expect(await remove(set)).toMatchObject({ status: 200, body: { session: { sets: [{ durationMinutes: 45, youtubeBroadcast: watch('anotherOne1') }] } } })
   })
 
   it('takes its turn with the creations', async () => {
-    const { set } = await setWithBroadcast({ sets: 2 })
+    const { set, broadcast } = await setWithBroadcast({ sets: 2 })
     const other = ((await send('GET', '/api/admin/sets')).body.sets as Set[]).find(({ id }) => id !== set)!.id
     const calls: string[] = []
     const call = <T>(name: string, answer: T) => async () => {
@@ -348,9 +372,9 @@ describe("deleting a set's broadcast", () => {
       return answer
     }
     createBroadcast.mockImplementation(call('creation', 'broadcastXY'))
-    deleteBroadcast.mockImplementation(call('deletion', true))
+    deleteBroadcast.mockImplementation(call('deletion', 'deleted' as const))
 
-    await Promise.all([remove(set), create(other), remove(set)])
+    await Promise.all([remove(set, broadcast), create(other), remove(set, broadcast)])
 
     expect(calls).toHaveLength(4)
     expect([calls[0].split(' ')[0], calls[2].split(' ')[0]]).toEqual([calls[1].split(' ')[0], calls[3].split(' ')[0]])
@@ -376,7 +400,7 @@ describe('a set that has a broadcast', () => {
       sets: [{ status: 'planned', youtubeBroadcast: watch(broadcast) }, { status: 'planned' }],
     })
 
-    await send('DELETE', broadcastUrl(set))
+    await remove(set)
     expect((await setStatus('sets', set, 'cancelled')).status).toBe(200)
     expect((await send('DELETE', `/api/admin/sets/${set}`)).status).toBe(200)
     expect((await setStatus('sessions', session, 'cancelled')).status).toBe(200)
@@ -396,14 +420,20 @@ describe('a set that has a broadcast', () => {
     expectInTheWay(await send('DELETE', `/api/admin/sessions/${other}`), { set, session: other })
   })
 
-  it("can't be given another video by hand, but can be given its broadcast's own, and changed otherwise", async () => {
+  it("can't be given a video by hand, but its broadcast's own once it isn't planned, and can be changed otherwise", async () => {
     const blocked = await setWithBroadcast()
     const { set, broadcast } = blocked
     expectInTheWay(await send('PATCH', `/api/admin/sets/${set}`, { durationMinutes: 30, youtubeVideo: 'dQw4w9WgXcQ' }), blocked)
     expect((await send('PATCH', `/api/admin/sets/${set}`, { durationMinutes: 45, youtubeVideo: null })).status).toBe(200)
     expect(await setWithId(set)).toMatchObject({ durationMinutes: 45, youtubeVideo: null, youtubeBroadcast: watch(broadcast) })
 
-    expect((await send('PATCH', `/api/admin/sets/${set}`, { youtubeVideo: watch(broadcast).url })).status).toBe(200)
+    const giveItsOwn = () => send('PATCH', `/api/admin/sets/${set}`, { youtubeVideo: watch(broadcast).url })
+    expectInTheWay(await giveItsOwn(), blocked)
+    expect((await (await app.inject({ url: `/api/sets/${set}` })).json()).set.youtubeVideo).toBeNull()
+
+    expect((await setStatus('sets', set, 'done')).status).toBe(200)
+    expectInTheWay(await send('PATCH', `/api/admin/sets/${set}`, { youtubeVideo: 'dQw4w9WgXcQ' }), blocked)
+    expect((await giveItsOwn()).status).toBe(200)
     expect(await setWithId(set)).toMatchObject({ youtubeVideo: watch(broadcast), youtubeBroadcast: null })
     expect((await setStatus('sets', set, 'cancelled')).status).toBe(200)
   })
@@ -442,12 +472,15 @@ describe("a set's broadcast", () => {
     expect(await setWithId(other)).toMatchObject({ youtubeVideo: watch(broadcast) })
   })
 
-  it("is hidden by the video of a set that has both, as an older image can leave it, which it leaves once it starts", async () => {
+  it("is beside the video of a set that has both, as an older image can leave it, where it can be deleted, until it starts", async () => {
     const { set, broadcast } = await setWithBroadcast()
-    await database.db.execute(sql`update sets set youtube_video_id = 'dQw4w9WgXcQ' where id = ${set}`)
+    const giveBoth = () => database.db.execute(sql`update sets set youtube_video_id = 'dQw4w9WgXcQ', youtube_broadcast_id = ${broadcast} where id = ${set}`)
+    await giveBoth()
+    expect(await setWithId(set)).toMatchObject({ youtubeVideo: watch('dQw4w9WgXcQ'), youtubeBroadcast: watch(broadcast) })
+    expect((await remove(set)).status).toBe(200)
     expect(await setWithId(set)).toMatchObject({ youtubeVideo: watch('dQw4w9WgXcQ'), youtubeBroadcast: null })
-    // Nothing says that the set has it, so it keeps nothing from being done.
-    expect((await send('PUT', `/api/admin/sets/${set}/status`, { status: 'cancelled' })).status).toBe(200)
+
+    await giveBoth()
     expect(await store.startBroadcasts([broadcast])).toEqual([{ setId: set, videoId: broadcast, given: false }])
     expect(await setWithId(set)).toMatchObject({ youtubeVideo: watch('dQw4w9WgXcQ'), youtubeBroadcast: null })
   })

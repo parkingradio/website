@@ -51,8 +51,8 @@ export function SetYouTube({
   onOpen: () => void
   onClose: () => void
   onCreate: PanelProps['onCreate']
-  // Deletes the live, on YouTube too.
-  onDelete: () => void
+  // Deletes the live with this id, on YouTube too.
+  onDelete: (id: string) => void
   // Why its live couldn't be created, once the panel is closed, or deleted.
   error: ReactNode
   // Whether the set is being changed, and why the team member can't change it, if they can't.
@@ -60,30 +60,38 @@ export function SetYouTube({
   notTheirs: string | null
 }) {
   const { button, close } = useFocusBack(open, onClose)
-  const shown = set.youtubeVideo ?? set.youtubeBroadcast
-  // The link gets the focus once the live is created, and « créer le direct » once it's deleted, since what had it is
-  // gone. In a layout effect, like `useFocusBack`.
+  const { youtubeVideo: video, youtubeBroadcast: live } = set
+  // The live's link gets the focus once it's created, its video's once it has become the set's video, though its id stays
+  // the same, and « créer le direct » once it's deleted, since what had the focus is gone. In a layout effect, like
+  // `useFocusBack`.
   const link = useRef<HTMLAnchorElement>(null)
-  const before = useRef(shown?.id)
+  const shown = `${video?.id} ${live?.id}`
+  const before = useRef(shown)
   useLayoutEffect(() => {
-    if (before.current === shown?.id) return
-    before.current = shown?.id
+    if (before.current === shown) return
+    before.current = shown
     ;(link.current ?? button.current)?.focus()
-  }, [shown?.id, button])
+  }, [shown, button])
 
-  if (shown) {
+  if (video || live) {
     return (
       <>
-        <a ref={link} href={shown.url} target="_blank" rel="noreferrer">
-          {shown.url}
-        </a>
-        {set.youtubeBroadcast && (
+        {video && (
+          <a ref={live ? undefined : link} href={video.url} target="_blank" rel="noreferrer">
+            {video.url}
+          </a>
+        )}
+        {live && (
           <>
-            {' '}
-            <Button unavailable={notTheirs} busy={busy} onClick={onDelete}>
+            {/* Beside a video, which only an older version of the server can have given the set, nothing's said of the live. */}
+            {video && <br />}
+            <a ref={link} href={live.url} target="_blank" rel="noreferrer">
+              {live.url}
+            </a>{' '}
+            <Button unavailable={notTheirs} busy={busy} onClick={() => onDelete(live.id)}>
               supprimer le direct
             </Button>
-            <BroadcastState status={set.status} />
+            {!video && <BroadcastState status={set.status} />}
           </>
         )}
         <ErrorMessage error={error} />

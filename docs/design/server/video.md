@@ -88,13 +88,14 @@ anymore. That doesn't count as changing the set. When another set was given that
 loses its broadcast, which is logged.
 
 A set has a video or a broadcast, never both: a broadcast can only be created for a set that has neither, is planned,
-and whose session has a start.
+and whose session has a start. Only a version of the server from before broadcasts can leave both, which the set then
+gives, so that the broadcast can still be deleted.
 
 Nothing done on the site leaves a set's broadcast behind on YouTube, where the public would see it, and where whoever
 runs the session could pick it in OBS by mistake. That's why a set that has one can't be cancelled, for instance, until
 it's deleted (see [Rules, in Sessions](sessions.md#rules)), on YouTube too, from the set's page. It's only deleted while
 it hasn't started, so that a recording never is. When the server couldn't see it start, the set can be given its video
-by hand.
+by hand once it isn't planned anymore: before, that would make a live that hasn't started public.
 
 The server finds out that broadcasts have started with its reads of the lives, i.e. about 30 seconds later, or at the
 first read that succeeds once YouTube, or the server, is back. It asks YouTube about the sets' broadcasts by their ids,
@@ -253,12 +254,14 @@ Fails with:
 A 4xx means that this request created nothing, nor has YouTube said that there's one already. After any other failure,
 no answer included, there can be a broadcast on YouTube.
 
-## `DELETE /api/admin/sets/:id/youtube-broadcast`
+## `DELETE /api/admin/sets/:id/youtube-broadcast/:broadcastId`
 
-Deletes a set's broadcast on YouTube, then takes it off the set (see [Broadcasts](#broadcasts)), which counts as
-changing the set. The server first asks YouTube for its status, and one that YouTube no longer has is only taken off the
-set. A set without a broadcast, e.g. since it has become its video in the meantime, stays as it is. Responds like [`POST
-/api/admin/sessions/:id/sets`](sessions.md#post-apiadminsessionsidsets), with the session as it is then.
+Deletes a set's broadcast, whose video's id is `broadcastId`, on YouTube, then takes it off the set (see
+[Broadcasts](#broadcasts)), which counts as changing the set. The server first asks YouTube whether it has started. One
+that YouTube doesn't have is only taken off the set, and logged as a warning, since it can also be one of a channel that
+was connected before. A set that has no broadcast anymore, e.g. since an earlier request deleted it, stays as it is.
+Responds like [`POST /api/admin/sessions/:id/sets`](sessions.md#post-apiadminsessionsidsets), with the session as it is
+then.
 
 Fails with:
 
@@ -267,7 +270,7 @@ Fails with:
 | 400 | YouTube refuses to give the broadcast's status, or to delete it, e.g. because it refuses the access token |
 | 403 | The set's session isn't assigned to the resident |
 | 404 | There's no such set |
-| 409 | The broadcast's live is starting, has started, or is over, as YouTube says: it's about to become the set's video. Or the channel isn't connected, or its login doesn't work anymore. `session` and `set` are null |
+| 409 | The set has another broadcast, or this one has become its video, e.g. since the page that asks was loaded. Or its live is starting, has started, or is over, as YouTube says: it's about to become the set's video. Or the channel isn't connected, or its login doesn't work anymore. `session` and `set` are null |
 | 503 | Google or YouTube can't be reached, refuses requests for now, or answers something unexpected |
 
 When it fails, whatever the reason, the set keeps its broadcast, even if YouTube has deleted it, e.g. when its answer

@@ -87,6 +87,9 @@ const cantPickSet = (set: SetWithSession): string | null => (set.staffPick || (s
 // What deleting the live created for a set asks to confirm (see "Broadcasts" in docs/design/server/video.md).
 const CONFIRM_DELETING_BROADCAST = 'Supprimer définitivement ce direct de YouTube\u00a0?'
 
+// What's said when a live isn't deleted since the set doesn't have it anymore, but another one, or a video.
+const SET_HAD_CHANGED = "Le direct n'a pas été supprimé\u00a0: le set avait changé. La page est maintenant à jour."
+
 // What unlisting a set asks to confirm (see "Unlisted sets" in docs/design/server/sessions.md).
 const CONFIRM_UNLISTING = "Unlister ce set\u00a0? Il n'apparaîtra plus publiquement sur le site, mais restera sur SoundCloud et YouTube."
 
@@ -439,36 +442,54 @@ function LoadedSet({ loaded }: { loaded: SetWithSession }) {
     change(() => api.PUT('/api/admin/sets/{id}/unlisted', { params, body: { unlisted } }), setUnlistedError, "La visibilité sur le site n'a pas pu être changée")
   }
 
-  // Creates the set's live on YouTube, during which nothing else can change the set, nor close the panel. When that fails,
-  // it returns why, for the panel to show, but the live can have been created all the same, by this request, or by an
-  // earlier one whose answer was lost, and saying to delete it would then be wrong: so the set is loaded again first.
-  const createBroadcast = async (text: BroadcastText) => {
+  // Creates or deletes the set's live with `send`, during which nothing else can change the set, then shows the set as the
+  // server answers. When that fails, the set is loaded again, since it can have changed all the same, e.g. when the answer
+  // was lost. Returns why it failed, with the set as it then shows, or null when it didn't.
+  const changeBroadcast = async (send: () => Promise<{ ok: true; session: Session } | ({ ok: false } & CreationFailure)>) => {
     setBusy(true)
-    const result = await api.POST('/api/admin/sets/{id}/youtube-broadcast', { params, body: text })
+    clearMessages()
+    const result = await send()
     const reloaded = result.ok ? null : await api.GET('/api/admin/sets/{id}', { params })
     setBusy(false)
     if (result.ok) {
       showAnswered(result.session)
+      return null
+    }
+    const now = reloaded?.ok ? reloaded.set : set
+    setSet(now)
+    return { why: result, now }
+  }
+
+  // Creates the set's live, and returns why it couldn't be, for the panel to show, unless the panel closes, since the set has
+  // a live, or a video.
+  const createBroadcast = async (text: BroadcastText) => {
+    const failed = await changeBroadcast(() => api.POST('/api/admin/sets/{id}/youtube-broadcast', { params, body: text }))
+    if (!failed) {
       setOpen(null)
       return null
     }
-    const failed: CreationFailure = result
-    const error = <NotCreated result={failed} />
-    if (reloaded?.ok) {
-      setSet(reloaded.set)
-      const shown = reloaded.set.youtubeVideo ?? reloaded.set.youtubeBroadcast
-      if (shown) {
-        setOpen(null)
-        // After an error of the server's own, there can be another live on YouTube than the one the set has.
-        if (failed.status !== undefined && failed.status >= 500 && shown.id !== failed.youtubeBroadcast?.id) setYoutubeError(error)
-      }
+    const { why, now } = failed
+    const error = <NotCreated result={why} />
+    const shown = now.youtubeVideo ?? now.youtubeBroadcast
+    if (shown) {
+      setOpen(null)
+      // YouTube can have another live than what the set has: after an error of the server's own, unless it's about that one,
+      // or without an answer, when the set has a video, since a live is then taken for the one that was created.
+      const another = why.status === undefined ? now.youtubeVideo !== null : why.status >= 500 && shown.id !== why.youtubeBroadcast?.id
+      if (another) setYoutubeError(error)
     }
     return error
   }
 
-  const deleteBroadcast = () => {
+  // Deletes the live `broadcastId`, which the page shows as the set's.
+  const deleteBroadcast = async (broadcastId: string) => {
     if (!window.confirm(CONFIRM_DELETING_BROADCAST)) return
-    change(() => api.DELETE('/api/admin/sets/{id}/youtube-broadcast', { params }), setYoutubeError, "Le direct n'a pas pu être supprimé")
+    const path = { id: set.id, broadcastId }
+    const failed = await changeBroadcast(() => api.DELETE('/api/admin/sets/{id}/youtube-broadcast/{broadcastId}', { params: { path } }))
+    if (!failed) return
+    const { why, now } = failed
+    if (now.youtubeBroadcast?.id === broadcastId) setYoutubeError(failure("Le direct n'a pas pu être supprimé", why))
+    else if (now.youtubeBroadcast || now.youtubeVideo) setYoutubeError(SET_HAD_CHANGED)
   }
 
   const remove = async () => {
@@ -686,7 +707,7 @@ function deleteText(set: SetWithSession): string {
   // What stays of `count` things, as `one` or `many` of them.
   const of = (count: number, one: string, many: string) => (count === 0 ? [] : [count === 1 ? one : many])
   const stay = [...of(set.performers.length, 'son artiste', 'ses artistes'), ...of(set.applications.length, 'sa candidature', 'ses candidatures')]
-  const sentences = ['Le set sera supprimé pour de bon.']
-  if (stay.length > 0) sentences.push(`${capitalized(stay.join(' et '))} ${set.performers.length + set.applications.length > 1 ? 'restent' : 'reste'}.`)
-  return sentences.join(' ')
+  const deleted = 'Le set sera supprimé pour de bon.'
+  if (stay.length === 0) return deleted
+  return `${deleted} ${capitalized(stay.join(' et '))} ${set.performers.length + set.applications.length > 1 ? 'restent' : 'reste'}.`
 }
