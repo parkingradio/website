@@ -9,8 +9,8 @@ import { byWhom } from '../describe'
 import { ErrorMessage } from '../error-message'
 import { CredentialsForm } from './credentials-form'
 
-// The Google login with which the server reads the YouTube channel, and the OAuth client it's made with, in the
-// configuration section (see "Connexion YouTube" in docs/design/client/admin/configuration.md).
+// The Google login with which the server reads the YouTube channel, and acts as it, and the OAuth client it's made
+// with, in the configuration section (see "Connexion YouTube" in docs/design/client/admin/configuration.md).
 
 type Login = Schema<'GoogleLogin'>
 
@@ -71,8 +71,8 @@ function LoadedLogin({ loaded }: { loaded: Login }) {
         }
       >
         <p>
-          Le site lit la chaîne YouTube de Parking Radio avec une connexion Google, qui passe par un client OAuth de type
-          «&nbsp;Application Web&nbsp;», créé dans les{' '}
+          Le site lit la chaîne YouTube de Parking Radio, et y crée les directs des sets, avec une connexion Google, qui
+          passe par un client OAuth de type «&nbsp;Application Web&nbsp;», créé dans les{' '}
           <a href="https://console.cloud.google.com/apis/credentials" target="_blank" rel="noreferrer">
             identifiants
           </a>{' '}
@@ -93,7 +93,10 @@ function LoadedLogin({ loaded }: { loaded: Login }) {
           {login.error && <p className="admin-error">La dernière lecture de YouTube a échoué&nbsp;: {login.error}</p>}
         </>
       ) : (
-        <p className="admin-placeholder">Aucune chaîne connectée&nbsp;: aucun direct n'est détecté, et aucune vidéo n'est listée.</p>
+        <p className="admin-placeholder">
+          Aucune chaîne connectée&nbsp;: aucun direct n'est détecté, aucune vidéo n'est listée, et les directs des sets
+          ne peuvent pas être créés.
+        </p>
       )}
       <div className="admin-toolbar">
         <Button busy={busy} unavailable={client ? null : "Entrez d'abord le client OAuth."} onClick={connect}>

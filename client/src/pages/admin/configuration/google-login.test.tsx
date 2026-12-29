@@ -25,7 +25,7 @@ const login: NonNullable<Login['login']> = {
 const NOTHING: Login = { ok: true, redirectAddress: REDIRECT, client: null, login: null }
 const UNCONNECTED: Login = { ...NOTHING, client }
 const CONNECTED: Login = { ...UNCONNECTED, login }
-const NONE = "Aucune chaîne connectée : aucun direct n'est détecté, et aucune vidéo n'est listée."
+const NONE = "Aucune chaîne connectée : aucun direct n'est détecté, aucune vidéo n'est listée, et les directs des sets ne peuvent pas être créés."
 
 const button = (name: string) => screen.getByRole('button', { name })
 const renderLogin = () => render(<GoogleLogin />)

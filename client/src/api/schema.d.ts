@@ -1045,7 +1045,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** The YouTube channel's Google login, and why it doesn't work, if it doesn't, and the OAuth client it's made with */
+        /** The YouTube channel's Google login, why the last read of the lives through it failed, if it did, and the OAuth client it's made with */
         get: {
             parameters: {
                 query?: never;
@@ -5205,7 +5205,7 @@ export interface components {
                 connectedBy: string;
                 /** Format: date-time */
                 connectedAt: string;
-                /** @description Why the last read of YouTube through it failed, e.g. because it doesn't work anymore, or null */
+                /** @description Why the last read of the lives through it failed, e.g. because it doesn't work anymore, or null */
                 error: string | null;
             } | null;
         };

@@ -5,7 +5,7 @@ top to bottom, it shows:
 
 - "Envoi des candidatures par e-mail": who the applications artists send are emailed to.
 - "Connexion SoundCloud": the credentials of the SoundCloud app the server reads SoundCloud through.
-- "Connexion YouTube": the Google login with which the server reads the YouTube channel.
+- "Connexion YouTube": the Google login with which the server reads the YouTube channel, and creates sets' lives on it.
 - "Chat": the chat, with "Connexion Discord": the Discord bot the server reaches it through, and its channel.
 - "Calendriers externes": the calendars that the studio's unavailabilities, and the time protected for sessions, are
   read from.
@@ -44,15 +44,17 @@ The channel's Google login, and the OAuth client it's made with (see
 [The login and its client](../../server/video.md#the-login-and-its-client)). It shows the client, and under it, the
 channel, which can't be connected without the client.
 
-It says that the site reads the channel with a Google login, which goes through an OAuth client of type "Web
-application", linking to the credentials of Google Cloud projects, where it's created, and gives the redirect address to
-enter there, with "copier", which copies it. It shows which team member last changed the client, and when, or that
-there's none. A form replaces it, like the SoundCloud app's credentials, with the same buttons and check marks: "ID du
-client OAuth", filled in with the current one, and "Secret du client OAuth", whose field only shows dots in its place.
+It says that the site reads the channel, and creates sets' lives on it, with a Google login, which goes through an OAuth
+client of type "Web application", linking to the credentials of Google Cloud projects, where it's created, and gives the
+redirect address to enter there, with "copier", which copies it. It shows which team member last changed the client, and
+when, or that there's none. A form replaces it, like the SoundCloud app's credentials, with the same buttons and check
+marks: "ID du client OAuth", filled in with the current one, and "Secret du client OAuth", whose field only shows dots
+in its place.
 
 Under that, it shows one of:
 
-- **Not connected:** that no channel is, so no live is detected, nor any video listed, and "connecter".
+- **Not connected:** that no channel is, so no live is detected, no video is listed, and sets' lives can't be created,
+  and "connecter".
 - **Connected:** the channel, by its handle, or its id when it has none, which links to it, who connected it and when,
   "reconnecter", and "déconnecter".
 - **Connected, but the last read of YouTube failed**, e.g. because the login doesn't work anymore: the same, and why, as

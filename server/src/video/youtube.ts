@@ -55,8 +55,8 @@ const MAX_PAGES = 100
 // videos, so that broadcasts that never start don't leave the uploads out.
 export const MAX_PENDING = 25
 
-// What's chosen for each broadcast besides its text, and what the server suggests, which is a guess of what OBS created
-// them with before (see "Settings" in docs/design/server/video.md).
+// What's chosen for each broadcast besides its text, and what the server suggests, which is what the studio uses in OBS
+// (see "Settings" in docs/design/server/video.md).
 export const LATENCIES = ['normal', 'low', 'ultraLow'] as const
 type BroadcastChoices = { latency: (typeof LATENCIES)[number]; dvr: boolean }
 export const BROADCAST_DEFAULTS: BroadcastChoices = { latency: 'normal', dvr: true }
