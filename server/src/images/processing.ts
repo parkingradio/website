@@ -1,7 +1,7 @@
 import sharp from 'sharp'
 import type { Sharp } from 'sharp'
 import { turns } from '../core/turns.js'
-import { PHOTO_MAX_PIXELS } from './profile.js'
+import { PHOTO_MAX_PIXELS } from './rules.js'
 import { PHOTO_WIDTHS } from './sizes.js'
 import type { PhotoWidth } from './sizes.js'
 

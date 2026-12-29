@@ -2,11 +2,12 @@ import { Readable } from 'node:stream'
 import type { FastifyContextConfig, FastifyReply, FastifyRequest } from 'fastify'
 import { z } from 'zod'
 import { ApiError, ById, firstIssue, nulError, wholeNumber } from '../api/schemas.js'
-import { PHOTO_MAX_BYTES, PHOTO_TYPES, PhotoFile } from './profile.js'
+import { PHOTO_MAX_BYTES, PHOTO_TYPES, PhotoFile } from './rules.js'
 import { PHOTO_WIDTHS, SIZE_TYPE, sizeKey, sizeName, widthNamed } from './sizes.js'
 import type { PhotoWidth } from './sizes.js'
 import { photoName } from './keys.js'
-import { InvalidProfile, PHOTO_ERRORS, readPhoto, validateProfile } from './store.js'
+import { InvalidProfile, validateProfile } from '../api/validate-profile.js'
+import { PHOTO_ERRORS, readPhoto } from './store.js'
 import type { PhotoErrors, Photos, SizedPhoto } from './store.js'
 
 // Reading requests that send a photo with a few fields, e.g. a profile, and serving photos, for the routes of artists,
@@ -220,7 +221,7 @@ function hasEtag(ifNoneMatch: string | undefined, etag: string): boolean {
 
 // Sends the photo of an artist or a collective, or the flyer of a session (as `what` says), to a team member, on a
 // route declared with `photoRoute`, as it was sent, or its size at `width`, or a 404 when they have none, when it's
-// missing, or when it has no such size (see artists/backfill.ts). The ETag of a photo is its key, and that of a size
+// missing, or when it has no such size (see images/backfill.ts). The ETag of a photo is its key, and that of a size
 // the key it's kept under, which are only ever that photo's, wherever it's used (see `photoKey` in keys.ts): it changes
 // exactly when the photo does, and, for a size, when how sizes are made does (see `sizeName` in sizes.ts). So a request
 // that already has it gets a 304 without anything being read, even when the photo is missing.
@@ -243,7 +244,7 @@ export async function sendPhoto(
   if (!photo && width) {
     // Until it's made, or for good when the photo can't be read: only the 404's message is logged, as for any other. A
     // photo that's missing too, which can't be told apart here, is logged when the server starts (see
-    // artists/backfill.ts).
+    // images/backfill.ts).
     return reply.status(404).send({ ok: false, error: `The ${image} of this ${what} has no size ${width} pixels wide` })
   }
   if (!photo) return sendMissingPhoto(reply, row.photoKey, what)
@@ -310,7 +311,7 @@ export function publicSizeRoute(image: 'photo' | 'flyer', { summary, tags }: { s
 
 // Sends the size that a request to a route declared with `publicSizeRoute` asks for, of the photo named `image` that
 // `find` finds, i.e. that something public has, or a 404 when there's no such size, nothing public has it, or it has no
-// such size (see artists/backfill.ts).
+// such size (see images/backfill.ts).
 export async function sendPublicSize(
   reply: FastifyReply,
   photos: Photos,

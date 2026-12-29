@@ -3,10 +3,10 @@ import { pgTable, uuid, text, timestamp, uniqueIndex, index, smallint, integer, 
 import type { AnyPgColumn } from 'drizzle-orm/pg-core'
 import { APPLICATION_DECISIONS } from '../applications/fields.js'
 import type { ApplicationDecision, PerformanceTypeId, TimeSlot } from '../applications/fields.js'
-import { KEY_EXTENSIONS } from '../artists/keys.js'
+import { KEY_EXTENSIONS } from '../images/keys.js'
 import { FEED_KINDS } from '../calendar/fields.js'
 import type { FeedKind } from '../calendar/fields.js'
-import type { PhotoFolder } from '../artists/keys.js'
+import type { PhotoFolder } from '../images/keys.js'
 import type { Country, GenreId, LinkSiteId } from '../artists/profile.js'
 import { MAX_VIDEO_OFFSET_MS, SESSION_TYPES, STATUSES } from '../sessions/fields.js'
 import type { SessionType, Status } from '../sessions/fields.js'
@@ -20,7 +20,7 @@ function oneOf(column: AnyPgColumn, values: readonly string[]) {
   return sql`${column} in (${sql.raw(values.map((value) => `'${value}'`).join(', '))})`
 }
 
-// A check that `column` is null or a key made from a photo's content, in `folder` (see `photoKey` in artists/keys.ts).
+// A check that `column` is null or a key made from a photo's content, in `folder` (see `photoKey` in images/keys.ts).
 function contentKey(column: AnyPgColumn, folder: PhotoFolder) {
   return sql`${column} ~ ${sql.raw(`'^${folder}/[0-9a-f]{64}[.](${KEY_EXTENSIONS.join('|')})$'`)}`
 }
@@ -142,7 +142,7 @@ export const artists = pgTable(
     bio: text('bio').notNull(),
     links: jsonb('links').$type<Partial<Record<LinkSiteId, string>>>().notNull(), // by site, profile names, or the address for "web"
     phone: text('phone').notNull(),
-    // Where the photo is stored (see `Photos` in artists/store.ts), and its MIME type, as checked from its contents.
+    // Where the photo is stored (see `Photos` in images/store.ts), and its MIME type, as checked from its contents.
     // Both null when the artist has no photo.
     photoKey: text('photo_key'),
     photoType: text('photo_type'),
@@ -175,7 +175,7 @@ export const collectives = pgTable(
     links: jsonb('links').$type<Partial<Record<LinkSiteId, string>>>().notNull(), // by site, profile names, or the address for "web"
     email: text('email'), // the contact's
     phone: text('phone').notNull(), // the contact's
-    // Where the photo is stored (see `Photos` in artists/store.ts), and its MIME type, as checked from its contents.
+    // Where the photo is stored (see `Photos` in images/store.ts), and its MIME type, as checked from its contents.
     // Both null when the collective has no photo.
     photoKey: text('photo_key'),
     photoType: text('photo_type'),
@@ -278,7 +278,7 @@ export const sessions = pgTable(
     applicationId: uuid('application_id').references(() => applications.id, { onDelete: 'set null' }),
     raEventId: text('ra_event_id'),
     description: text('description').notNull().default(''), // plain text, "" for none, which its type's then replaces
-    // Where the flyer is stored (see `Photos` in artists/store.ts), and its MIME type, as checked from its contents. Both
+    // Where the flyer is stored (see `Photos` in images/store.ts), and its MIME type, as checked from its contents. Both
     // null when the session has no flyer.
     flyerKey: text('flyer_key'),
     flyerType: text('flyer_type'),

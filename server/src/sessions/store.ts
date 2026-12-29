@@ -6,7 +6,7 @@ import type { NotesChange, Reference, TeamMemberReference } from '../api/schemas
 import { REJECTED_APPLICATION } from '../applications/fields.js'
 import type { ApplicationDecision } from '../applications/fields.js'
 import type { GenreId } from '../artists/profile.js'
-import type { NewPhoto } from '../artists/store.js'
+import type { NewPhoto } from '../images/store.js'
 import type { Queryable } from '../db/connection.js'
 import { applications, artists, collectives, sessionAssignees, sessions, setApplications, setPerformers, sets, setTrackReads, users, videoThumbnails } from '../db/schema.js'
 import { ASSIGNEES_FOR_STAFF, NOT_THE_ASSIGNEE } from '../team/roles.js'
@@ -55,7 +55,7 @@ type AssignedSessionRow = SessionRow & Pick<StoredSession, 'assignees'>
 export type SessionWithoutSets = Omit<StoredSession, 'sets'>
 
 // What a session stores of `flyer`, a flyer that was stored, or null for none: where it's stored (see `Photos` in
-// artists/store.ts), and its MIME type, or nulls.
+// images/store.ts), and its MIME type, or nulls.
 export function flyerColumns(flyer: Pick<NewPhoto, 'key' | 'type'> | null) {
   return { flyerKey: flyer?.key ?? null, flyerType: flyer?.type ?? null }
 }
@@ -850,7 +850,7 @@ export function sessionsStore(db: Queryable): SessionsStore {
       const session = { ...fields, ...flyerColumns(flyer) }
       return db.transaction(async (tx) => {
         await lockSessions(tx)
-        // Right after the sessions' lock (see `Photos` in artists/store.ts).
+        // Right after the sessions' lock (see `Photos` in images/store.ts).
         await flyer?.keep(tx)
         await checkTakeover(tx, session.takeoverId)
         // A new session is planned.
@@ -878,7 +878,7 @@ export function sessionsStore(db: Queryable): SessionsStore {
       const changes = { ...fields, ...(flyer === undefined ? {} : flyerColumns(flyer)) }
       return db.transaction(async (tx) => {
         await lockSessions(tx)
-        // Right after the sessions' lock (see `Photos` in artists/store.ts).
+        // Right after the sessions' lock (see `Photos` in images/store.ts).
         await flyer?.keep(tx)
         const before = await sessionRow(tx, id)
         if (!before) return null

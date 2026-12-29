@@ -7,11 +7,12 @@ import { sessionsStore } from '../sessions/store.js'
 import { storedImages } from './backfill.js'
 import { photoKey } from './keys.js'
 import type { PhotoFolder } from './keys.js'
-import { AdminArtistProfile } from './profile.js'
-import { artistsStore, validateProfile } from './store.js'
 import type { NewPhoto } from './store.js'
+import { AdminArtistProfile } from '../artists/profile.js'
+import { artistsStore } from '../artists/store.js'
+import { validateProfile } from '../api/validate-profile.js'
 
-// The photos and flyers whose missing sizes are made when the server starts (see artists/backfill.ts).
+// The photos and flyers whose missing sizes are made when the server starts (see images/backfill.ts).
 
 let database: TestDatabase
 

@@ -9,7 +9,7 @@ import { privateBucket } from '../core/private-bucket.js'
 import type { PrivateFiles } from '../core/private-bucket.js'
 import { sizesBackfill } from './backfill.js'
 import type { StoredImage } from './backfill.js'
-import { makeSizes } from './images.js'
+import { makeSizes } from './processing.js'
 import { PHOTO_WIDTHS, sizeKey } from './sizes.js'
 import type { Photos } from './store.js'
 import { keptFiles, testImage, watchDecoding } from './test-photos.js'
@@ -36,7 +36,7 @@ describe('sizesBackfill', () => {
   const kept = () => keptFiles(directory)
 
   // Deletes photos as if nothing used them, through `files` unless it's given others: whether something does is tested
-  // on the database (see artists/photos.db.test.ts).
+  // on the database (see images/photos.db.test.ts).
   const unused = (through = files): Pick<Photos, 'deleteUnused'> => ({
     deleteUnused: async (key) => {
       for (const file of [key, ...PHOTO_WIDTHS.map((width) => sizeKey(key, width))]) await through.delete(file)

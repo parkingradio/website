@@ -1,7 +1,7 @@
 import { z } from 'zod'
 import { ArtistProfile, NO_NAME } from '../artists/profile.js'
 import type { ApplicantProfile, Profile } from '../artists/profile.js'
-import { InvalidProfile } from '../artists/store.js'
+import { InvalidProfile } from '../api/validate-profile.js'
 import { ApplicantCollectiveProfile, NO_MEMBER } from '../collectives/profile.js'
 import type { ApplicantCollective } from '../collectives/profile.js'
 

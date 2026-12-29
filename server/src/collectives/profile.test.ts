@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { AdminCollectiveProfile, NO_SUCH_MEMBER } from './profile.js'
 
 // The rules in collectives/profile.ts, which every collective's profile has to follow. The server answers with the first
-// error. The rules it shares with artists' profiles are tested with them (see artists/store.test.ts).
+// error. The rules it shares with artists' profiles are tested with them (see artists/profile.test.ts).
 
 const ID = '11111111-1111-4111-8111-111111111111'
 const OTHER_ID = '22222222-2222-4222-8222-222222222222'

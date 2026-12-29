@@ -4,10 +4,11 @@ import { z } from 'zod'
 import { errorMessage } from '../api/errors.js'
 import { fromBeforeTo, startRange } from '../api/formats.js'
 import { ApiError, ById, Ok, Reference, TeamMemberReference, Timestamp, Total, changesTo, firstIssue, notesBody, notesChange, notesFields, notesOf, objectError, repeatable, trueOrFalse, zodRoutes } from '../api/schemas.js'
-import { photoRoute, readImageForm, readProfileForm, sendPhoto } from '../artists/photo-form.js'
-import { GENRES, PHOTO_MAX_BYTES, PHOTO_MAX_PIXELS, PHOTO_RULES } from '../artists/profile.js'
-import { forgetPhoto, storePhoto } from '../artists/store.js'
-import type { NewPhoto, PhotoErrors, Photos, SizedPhoto } from '../artists/store.js'
+import { photoRoute, readImageForm, readProfileForm, sendPhoto } from '../images/photo-form.js'
+import { GENRES } from '../artists/profile.js'
+import { PHOTO_MAX_BYTES, PHOTO_MAX_PIXELS, PHOTO_RULES } from '../images/rules.js'
+import { forgetPhoto, storePhoto } from '../images/store.js'
+import type { NewPhoto, PhotoErrors, Photos, SizedPhoto } from '../images/store.js'
 import { NoSoundCloudCredentials, soundCloudFailure } from '../radio/soundcloud-app.js'
 import { NOT_THE_ASSIGNEE, sessionsLimitedTo } from '../team/roles.js'
 import { effectiveDescription } from './descriptions.js'
@@ -175,7 +176,7 @@ const MovedSetResponse = z
   })
   .meta({ id: 'MovedSetResponse' })
 
-// A session's flyer follows the rules of artists' photos (see `validatePhoto` in artists/store.ts), with errors in English.
+// A session's flyer follows the rules of artists' photos (see `validatePhoto` in images/store.ts), with errors in English.
 const FLYER_ERRORS: PhotoErrors = {
   wrongType: 'The flyer must be a JPEG, PNG or WebP image',
   tooLarge: `The flyer is larger than ${PHOTO_MAX_BYTES / 1024 / 1024} MB`,

@@ -1,8 +1,10 @@
 import { and, asc, eq, inArray, sql } from 'drizzle-orm'
 import { violatesConstraint } from '../api/errors.js'
-import { keyNamed } from '../artists/keys.js'
-import { EmailTaken, artistsStore, photoColumns } from '../artists/store.js'
-import type { ArtistsStore, NewPhoto } from '../artists/store.js'
+import { keyNamed } from '../images/keys.js'
+import { photoColumns } from '../images/store.js'
+import type { NewPhoto } from '../images/store.js'
+import { EmailTaken, artistsStore } from '../artists/store.js'
+import type { ArtistsStore } from '../artists/store.js'
 import type { Reference } from '../api/schemas.js'
 import type { Queryable } from '../db/connection.js'
 import { artists, collectiveMembers, collectives } from '../db/schema.js'
@@ -12,7 +14,7 @@ import { Conflict, lockSessions, takeoverOf } from '../sessions/store.js'
 import { NO_SUCH_MEMBER } from './profile.js'
 import type { CollectiveProfile, SentMember } from './profile.js'
 
-// Keeps collectives, and their members, in the database. Their photos are kept like artists' (see artists/store.ts).
+// Keeps collectives, and their members, in the database. Their photos are kept like artists' (see images/store.ts).
 
 // A collective, as the database keeps it, and with its members, in order.
 export type CollectiveRow = typeof collectives.$inferSelect
@@ -31,7 +33,7 @@ export type CollectivesStore = {
   get(id: string): Promise<StoredCollective | null>
   // The collective, only when it's public (see "Public profiles" in docs/design/server/collectives.md).
   getPublic(id: string): Promise<StoredCollective | null>
-  // The key of the photo named `name` (see `photoName` in artists/keys.ts) that a public collective has, or null when
+  // The key of the photo named `name` (see `photoName` in images/keys.ts) that a public collective has, or null when
   // none has it.
   getPublicPhoto(name: string): Promise<string | null>
   // `createdBy` is the email of the team member who adds the collective, or null if it adds itself by applying. The
@@ -147,7 +149,7 @@ export function collectivesStore(db: Queryable): CollectivesStore {
     create({ members, photo, ...collective }) {
       return checkingEmail(() =>
         db.transaction(async (tx) => {
-          // Before its members are locked (see `Photos` in artists/store.ts).
+          // Before its members are locked (see `Photos` in images/store.ts).
           await photo?.keep(tx)
           await lockMembers(tx, members)
           const [row] = await tx.insert(collectives).values({ ...collective, ...photoColumns(photo) }).returning()
@@ -161,7 +163,7 @@ export function collectivesStore(db: Queryable): CollectivesStore {
       if (!isUuid(id)) return null
       return checkingEmail(() =>
         db.transaction(async (tx) => {
-          // Before the collective is locked (see `Photos` in artists/store.ts).
+          // Before the collective is locked (see `Photos` in images/store.ts).
           await photo?.keep(tx)
           // The collective is locked first, then its new members, and only then are its memberships replaced. Deleting
           // an artist locks the artist, then their memberships, so taking the memberships before the artists could

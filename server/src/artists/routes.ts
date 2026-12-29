@@ -2,11 +2,14 @@ import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify'
 import multipart from '@fastify/multipart'
 import { z } from 'zod'
 import { ApiError, ById, Ok, Reference, Timestamp, Total, changesTo, firstIssue, zodRoutes } from '../api/schemas.js'
-import { PhotoForm, PublicSizes, photoRoute, publicSizeRoute, publicSizes, readImageForm, readProfileForm, sendPhoto, sendPublicSize } from './photo-form.js'
-import { AdminArtistProfile, ArtistLinks, Country, GenreId, PhotoFile } from './profile.js'
+import { PhotoForm, PublicSizes, photoRoute, publicSizeRoute, publicSizes, readImageForm, readProfileForm, sendPhoto, sendPublicSize } from '../images/photo-form.js'
+import { PhotoFile } from '../images/rules.js'
+import { PHOTO_ERRORS, forgetPhoto, storePhoto } from '../images/store.js'
+import type { NewPhoto, Photos } from '../images/store.js'
+import { AdminArtistProfile, ArtistLinks, Country, GenreId } from './profile.js'
 import type { Profile } from './profile.js'
-import { EmailTaken, PHOTO_ERRORS, forgetPhoto, storePhoto } from './store.js'
-import type { ArtistRow, ArtistsStore, NewPhoto, Photos, StoredArtist } from './store.js'
+import { EmailTaken } from './store.js'
+import type { ArtistRow, ArtistsStore, StoredArtist } from './store.js'
 
 // The admin pages' side of artists: adding, viewing, changing and deleting them, and the public profiles of the artists
 // who are public (see docs/design/server/artists.md).

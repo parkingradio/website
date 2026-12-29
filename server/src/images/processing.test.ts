@@ -1,7 +1,7 @@
 import { randomBytes } from 'node:crypto'
 import { describe, expect, it } from 'vitest'
 import sharp from 'sharp'
-import { RA_FLYER_MAX_BYTES, UnreadablePhoto, makeSizes, raFlyer } from './images.js'
+import { RA_FLYER_MAX_BYTES, UnreadablePhoto, makeSizes, raFlyer } from './processing.js'
 import type { PhotoWidth } from './sizes.js'
 import { TEST_COLOUR, UNREADABLE_JPEG, colourTestImages, expectColour, testImage, watchDecoding, wideGamutTestImages } from './test-photos.js'
 

@@ -416,7 +416,7 @@ export function checkProfile(
 }
 
 // The photo is optional: a JPEG, PNG or WebP image of up to PHOTO_MAX_BYTES, whose type the server tells from its
-// contents.
+// contents (see server/src/images/rules.ts).
 export const PHOTO_MAX_BYTES = 10 * 1024 * 1024
 export const PHOTO_TYPES = ['image/jpeg', 'image/png', 'image/webp']
 // What's wrong with a photo picked in a form, if one was, or a session's flyer, which follows the same rules. When the
