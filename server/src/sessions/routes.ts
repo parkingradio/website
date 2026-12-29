@@ -631,7 +631,7 @@ export async function sessionsRoutes(app: FastifyInstance, { store, photos, reso
     {
       config: { access: 'assignee', tool: null },
       schema: {
-        summary: 'Gives a session a flyer, or replaces its flyer, which is deleted, and changes nothing else',
+        summary: 'Gives a session a flyer, or replaces its flyer, which is deleted if no other session has it, and changes nothing else',
         tags: ['Sessions'],
         params: ById,
         multipart: FlyerForm,
@@ -659,7 +659,7 @@ export async function sessionsRoutes(app: FastifyInstance, { store, photos, reso
       config: { access: 'assignee', tool: { title: "Retirer le flyer d'une session" } },
       schema: {
         operationId: 'delete_session_flyer',
-        summary: "Removes a session's flyer, which is deleted, and changes nothing else",
+        summary: "Removes a session's flyer, which is deleted if no other session has it, and changes nothing else",
         tags: ['Sessions'],
         params: ById,
         response: { 200: SessionResponse, 404: ApiError },
@@ -733,7 +733,7 @@ export async function sessionsRoutes(app: FastifyInstance, { store, photos, reso
       config: { access: 'staff', tool: { title: 'Supprimer une session' } },
       schema: {
         operationId: 'delete_session',
-        summary: "Deletes a session, its flyer and its sets, which leave the radio's rotation, but not their performers",
+        summary: "Deletes a session, its flyer if no other session has it, and its sets, which leave the radio's rotation, but not their performers",
         tags: ['Sessions'],
         params: ById,
         response: { 200: Ok, 404: ApiError, 409: ConflictError },

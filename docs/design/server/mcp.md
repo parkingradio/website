@@ -120,8 +120,9 @@ public profiles are `get_public_artist` and `get_public_collective`, and those o
 tool's description starts by pointing to its area's rules in `read_documentation`, e.g. "Once per conversation, before
 using it, read the rules with `read_documentation`, area `sessions`.": the area whose document has its endpoint. Then
 it's its endpoint's summary, which says what it does, including what else it changes, e.g. "Deletes an artist, their
-photo and their applications, and takes them out of their collectives and their sets". It also has a title in French,
-which team members see when an app asks them to confirm a change, e.g. "Supprimer un artiste".
+photo if no other artist has it, and their applications, and takes them out of their collectives and their sets". It
+also has a title in French, which team members see when an app asks them to confirm a change, e.g. "Supprimer un
+artiste".
 
 ### Arguments
 

@@ -1840,7 +1840,7 @@ export interface paths {
         get: operations["get_artist"];
         put?: never;
         post?: never;
-        /** Deletes an artist, their photo and their applications, and takes them out of their collectives and their sets */
+        /** Deletes an artist, their photo if no other artist has it, and their applications, and takes them out of their collectives and their sets */
         delete: operations["delete_artist"];
         options?: never;
         head?: never;
@@ -1926,7 +1926,7 @@ export interface paths {
                 };
             };
         };
-        /** Gives an artist a photo, or replaces their photo, which is deleted, and changes nothing else */
+        /** Gives an artist a photo, or replaces their photo, which is deleted if no other artist has it, and changes nothing else */
         put: {
             parameters: {
                 query?: never;
@@ -2018,7 +2018,7 @@ export interface paths {
             };
         };
         post?: never;
-        /** Removes an artist's photo, which is deleted, and changes nothing else */
+        /** Removes an artist's photo, which is deleted if no other artist has it, and changes nothing else */
         delete: operations["delete_artist_photo"];
         options?: never;
         head?: never;
@@ -2139,7 +2139,7 @@ export interface paths {
         get: operations["get_collective"];
         put?: never;
         post?: never;
-        /** Deletes a collective, its photo and its applications, but not its members. Fails while it has takeovers, one of which the error names: give them another collective, or another type, first */
+        /** Deletes a collective, its photo if no other collective has it, and its applications, but not its members. Fails while it has takeovers, one of which the error names: give them another collective, or another type, first */
         delete: operations["delete_collective"];
         options?: never;
         head?: never;
@@ -2225,7 +2225,7 @@ export interface paths {
                 };
             };
         };
-        /** Gives a collective a photo, or replaces its photo, which is deleted, and changes nothing else */
+        /** Gives a collective a photo, or replaces its photo, which is deleted if no other collective has it, and changes nothing else */
         put: {
             parameters: {
                 query?: never;
@@ -2317,7 +2317,7 @@ export interface paths {
             };
         };
         post?: never;
-        /** Removes a collective's photo, which is deleted, and changes nothing else */
+        /** Removes a collective's photo, which is deleted if no other collective has it, and changes nothing else */
         delete: operations["delete_collective_photo"];
         options?: never;
         head?: never;
@@ -2695,7 +2695,7 @@ export interface paths {
         get: operations["get_session"];
         put?: never;
         post?: never;
-        /** Deletes a session, its flyer and its sets, which leave the radio's rotation, but not their performers */
+        /** Deletes a session, its flyer if no other session has it, and its sets, which leave the radio's rotation, but not their performers */
         delete: operations["delete_session"];
         options?: never;
         head?: never;
@@ -2781,7 +2781,7 @@ export interface paths {
                 };
             };
         };
-        /** Gives a session a flyer, or replaces its flyer, which is deleted, and changes nothing else */
+        /** Gives a session a flyer, or replaces its flyer, which is deleted if no other session has it, and changes nothing else */
         put: {
             parameters: {
                 query?: never;
@@ -2873,7 +2873,7 @@ export interface paths {
             };
         };
         post?: never;
-        /** Removes a session's flyer, which is deleted, and changes nothing else */
+        /** Removes a session's flyer, which is deleted if no other session has it, and changes nothing else */
         delete: operations["delete_session_flyer"];
         options?: never;
         head?: never;

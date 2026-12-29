@@ -230,7 +230,7 @@ export async function collectivesRoutes(app: FastifyInstance, { store, photos }:
     {
       config: { access: 'staff', tool: null },
       schema: {
-        summary: 'Gives a collective a photo, or replaces its photo, which is deleted, and changes nothing else',
+        summary: 'Gives a collective a photo, or replaces its photo, which is deleted if no other collective has it, and changes nothing else',
         tags: ['Collectives'],
         params: ById,
         multipart: PhotoForm,
@@ -250,7 +250,7 @@ export async function collectivesRoutes(app: FastifyInstance, { store, photos }:
       config: { access: 'staff', tool: { title: "Retirer la photo d'un collectif" } },
       schema: {
         operationId: 'delete_collective_photo',
-        summary: "Removes a collective's photo, which is deleted, and changes nothing else",
+        summary: "Removes a collective's photo, which is deleted if no other collective has it, and changes nothing else",
         tags: ['Collectives'],
         params: ById,
         response: { 200: CollectiveResponse, 404: ApiError },
@@ -266,7 +266,7 @@ export async function collectivesRoutes(app: FastifyInstance, { store, photos }:
       schema: {
         operationId: 'delete_collective',
         summary:
-          "Deletes a collective, its photo and its applications, but not its members. Fails while it has takeovers, one of which the error names: give them another collective, or another type, first",
+          "Deletes a collective, its photo if no other collective has it, and its applications, but not its members. Fails while it has takeovers, one of which the error names: give them another collective, or another type, first",
         tags: ['Collectives'],
         params: ById,
         response: { 200: Ok, 404: ApiError, 409: ConflictError },

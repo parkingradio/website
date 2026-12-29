@@ -8659,7 +8659,7 @@
       },
       "delete": {
         "operationId": "delete_artist",
-        "summary": "Deletes an artist, their photo and their applications, and takes them out of their collectives and their sets",
+        "summary": "Deletes an artist, their photo if no other artist has it, and their applications, and takes them out of their collectives and their sets",
         "tags": [
           "Artists"
         ],
@@ -8836,7 +8836,7 @@
         }
       },
       "put": {
-        "summary": "Gives an artist a photo, or replaces their photo, which is deleted, and changes nothing else",
+        "summary": "Gives an artist a photo, or replaces their photo, which is deleted if no other artist has it, and changes nothing else",
         "tags": [
           "Artists"
         ],
@@ -8961,7 +8961,7 @@
       },
       "delete": {
         "operationId": "delete_artist_photo",
-        "summary": "Removes an artist's photo, which is deleted, and changes nothing else",
+        "summary": "Removes an artist's photo, which is deleted if no other artist has it, and changes nothing else",
         "tags": [
           "Artists"
         ],
@@ -9747,7 +9747,7 @@
       },
       "delete": {
         "operationId": "delete_collective",
-        "summary": "Deletes a collective, its photo and its applications, but not its members. Fails while it has takeovers, one of which the error names: give them another collective, or another type, first",
+        "summary": "Deletes a collective, its photo if no other collective has it, and its applications, but not its members. Fails while it has takeovers, one of which the error names: give them another collective, or another type, first",
         "tags": [
           "Collectives"
         ],
@@ -9934,7 +9934,7 @@
         }
       },
       "put": {
-        "summary": "Gives a collective a photo, or replaces its photo, which is deleted, and changes nothing else",
+        "summary": "Gives a collective a photo, or replaces its photo, which is deleted if no other collective has it, and changes nothing else",
         "tags": [
           "Collectives"
         ],
@@ -10059,7 +10059,7 @@
       },
       "delete": {
         "operationId": "delete_collective_photo",
-        "summary": "Removes a collective's photo, which is deleted, and changes nothing else",
+        "summary": "Removes a collective's photo, which is deleted if no other collective has it, and changes nothing else",
         "tags": [
           "Collectives"
         ],
@@ -11896,7 +11896,7 @@
       },
       "delete": {
         "operationId": "delete_session",
-        "summary": "Deletes a session, its flyer and its sets, which leave the radio's rotation, but not their performers",
+        "summary": "Deletes a session, its flyer if no other session has it, and its sets, which leave the radio's rotation, but not their performers",
         "tags": [
           "Sessions"
         ],
@@ -12083,7 +12083,7 @@
         }
       },
       "put": {
-        "summary": "Gives a session a flyer, or replaces its flyer, which is deleted, and changes nothing else",
+        "summary": "Gives a session a flyer, or replaces its flyer, which is deleted if no other session has it, and changes nothing else",
         "tags": [
           "Sessions"
         ],
@@ -12208,7 +12208,7 @@
       },
       "delete": {
         "operationId": "delete_session_flyer",
-        "summary": "Removes a session's flyer, which is deleted, and changes nothing else",
+        "summary": "Removes a session's flyer, which is deleted if no other session has it, and changes nothing else",
         "tags": [
           "Sessions"
         ],
