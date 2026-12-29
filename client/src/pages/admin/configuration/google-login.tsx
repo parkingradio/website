@@ -71,8 +71,8 @@ function LoadedLogin({ loaded }: { loaded: Login }) {
         }
       >
         <p>
-          Le site lit la chaîne YouTube de Parking Radio, et y crée les directs des sets, avec une connexion Google, qui
-          passe par un client OAuth de type «&nbsp;Application Web&nbsp;», créé dans les{' '}
+          Cette connexion Google permet au site de lire la chaîne YouTube de Parking Radio et d'y créer les directs des
+          sets. Elle passe par un client OAuth de type «&nbsp;Application Web&nbsp;», créé dans les{' '}
           <a href="https://console.cloud.google.com/apis/credentials" target="_blank" rel="noreferrer">
             identifiants
           </a>{' '}
@@ -94,8 +94,8 @@ function LoadedLogin({ loaded }: { loaded: Login }) {
         </>
       ) : (
         <p className="admin-placeholder">
-          Aucune chaîne connectée&nbsp;: aucun direct n'est détecté, aucune vidéo n'est listée, et les directs des sets
-          ne peuvent pas être créés.
+          Aucune chaîne connectée&nbsp;: le site ne peut ni détecter les directs, ni lister les vidéos, ni créer les
+          directs des sets.
         </p>
       )}
       <div className="admin-toolbar">
