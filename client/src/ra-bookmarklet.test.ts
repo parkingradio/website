@@ -261,9 +261,12 @@ describe('The bookmarklet', () => {
     ['no answer', 'RA n’a pas répondu', throws(new TypeError('Failed to fetch'))],
     ['a server error', 'RA a répondu 502', () => new Response('Bad gateway', { status: 502 })],
     ['a server error with messages', 'RA a répondu 504 (Upstream timed out)', () => Response.json({ errors: [{ message: 'Upstream timed out.' }] }, { status: 504 })],
+    ['a server error with an event', 'RA a répondu 502', () => Response.json({ data: { createEvent: { id: '2400123' } } }, { status: 502 })],
+    ['a 4xx status that is not JSON', 'RA a répondu 403', () => new Response('<html>', { status: 403 })],
     ['an answer that is not JSON', 'RA n’a pas répondu comme prévu', () => new Response('<html>')],
     ['neither an event nor an error', 'RA n’a pas répondu comme prévu', () => Response.json({ data: { createEvent: null } })],
     ['an event without its id, with an error', 'RA n’a pas répondu comme prévu', () => Response.json({ data: { createEvent: { id: null } }, errors: [{ message: 'No id.' }] })],
+    ['an id that is not a number', 'RA n’a pas répondu comme prévu', () => Response.json({ data: { createEvent: { id: 'abc' } } })],
     ['errors that are not a list', 'RA n’a pas répondu comme prévu', () => Response.json({ errors: { message: 'Not a list.' } })],
   ])('says to check on RA before trying again when it can’t tell whether RA created the event: %s', async (_, why, create) => {
     answers.create = create
