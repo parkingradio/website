@@ -61,7 +61,9 @@ An artist can have a [photo](images.md). It's sent with the artist's profile whe
 [`PUT /api/admin/artists/:id/photo`](#put-apiadminartistsidphoto), which replaces theirs, and it's removed with
 [`DELETE /api/admin/artists/:id/photo`](#delete-apiadminartistsidphoto): changing their profile never changes it. The
 MCP server's tools can't send a photo, but they can remove one. It's deleted once no artist has it anymore: removing or
-replacing an artist's photo, or deleting the artist, never removes it from another artist who has the same.
+replacing an artist's photo, or deleting the artist, never removes it from another artist who has the same. Once
+deleted, it stays in its bucket's previous versions, as a backup, for as long as the database's backups are kept, like
+the artist's row, and is gone for good after that.
 
 The public gets the photo of a public artist (see [Public profiles](#public-profiles)) at most 1280 pixels wide, and
 without its metadata, e.g. where it was taken, never as it was sent. Once the artist is private again, or once their
