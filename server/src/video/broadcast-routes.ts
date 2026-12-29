@@ -7,7 +7,7 @@ import type { CollectivesStore } from '../collectives/store.js'
 import { turns } from '../core/turns.js'
 import { line, sessionTitle } from '../sessions/fields.js'
 import { youtubeVideoUrl } from '../sessions/links.js'
-import { ConflictError, NO_SUCH_SET, SessionResponse, conflictBody, sessionBody } from '../sessions/routes.js'
+import { ConflictError, Link, NO_SUCH_SET, SessionResponse, conflictBody, sessionBody } from '../sessions/routes.js'
 import { mayChange } from '../sessions/store.js'
 import type { SessionsStore, StoredSetWithSession } from '../sessions/store.js'
 import { NOT_THE_ASSIGNEE, sessionsLimitedTo } from '../team/roles.js'
@@ -46,11 +46,13 @@ const BroadcastDraft = z
     ok: z.literal(true),
     title: z.string().meta({ description: `The title the server suggests, which can be longer than the ${TITLE_MAX_LENGTH} characters that YouTube takes` }),
     description: z.string().meta({ description: 'The description it suggests' }),
-    withoutLinks: z
-      .array(z.object({ kind: z.enum(['artist', 'collective']), id: z.string(), name: z.string() }))
-      .meta({ description: "The set's performers, then its takeover's collective, that have no links in their profile" }),
+    withoutLinks: z.array(z.string()).meta({ description: "The names of the set's performers, then of its takeover's collective, that have no links in their profile" }),
   })
   .meta({ id: 'BroadcastDraft' })
+
+const UncertainBroadcast = ApiError.extend({
+  youtubeBroadcast: Link.optional().meta({ description: "The broadcast, only when it was created, but couldn't be saved on the set" }),
+}).meta({ id: 'UncertainBroadcast' })
 
 // How long after it's created a broadcast is scheduled at the soonest, since YouTube only takes a start in the future.
 const SOONEST_START_MS = 60 * 1000
@@ -110,17 +112,14 @@ export async function broadcastRoutes(app: FastifyInstance, { youtube, login, se
       // Without asking Google whether the login still works, which creating the broadcast does.
       if (!(await login.saved()).login) return reply.status(409).send(conflictBody(NOT_CONNECTED))
       const { set, session } = found
-      const profiles = await Promise.all([
-        ...set.performers.map(async ({ id }) => ({ kind: 'artist' as const, profile: await artists.get(id) })),
-        ...(session.takeover ? [collectives.get(session.takeover.id).then((profile) => ({ kind: 'collective' as const, profile }))] : []),
-      ])
+      const profiles = await Promise.all([...set.performers.map(({ id }) => artists.get(id)), session.takeover && collectives.get(session.takeover.id)])
       // Without those deleted since the set was read.
-      const credited = profiles.flatMap(({ kind, profile }) => (profile ? [{ kind, id: profile.id, name: profile.name, links: profile.links }] : []))
+      const credited = profiles.filter((profile) => profile !== null)
       return {
         ok: true as const,
         title: broadcastTitle(set.performers, session.takeover && sessionTitle(session), session.startAt!),
         description: broadcastDescription(credited),
-        withoutLinks: credited.filter(({ links }) => Object.keys(links).length === 0).map(({ kind, id, name }) => ({ kind, id, name })),
+        withoutLinks: credited.filter(({ links }) => Object.keys(links).length === 0).map(({ name }) => name),
       }
     },
   )
@@ -134,7 +133,7 @@ export async function broadcastRoutes(app: FastifyInstance, { youtube, login, se
         tags: ['Video'],
         params: ById,
         body: BroadcastFields,
-        response: { 200: SessionResponse, 400: ApiError, 403: ApiError, 404: ApiError, 409: ConflictError, 503: ApiError },
+        response: { 200: SessionResponse, 400: ApiError, 403: ApiError, 404: ApiError, 409: ConflictError, 503: UncertainBroadcast },
       },
     },
     (request, reply) =>
@@ -156,13 +155,17 @@ export async function broadcastRoutes(app: FastifyInstance, { youtube, login, se
           throw error
         }
         const change = { youtubeBroadcastId: videoId, updatedBy: request.user!.email, updatedAt: new Date() }
+        let failure: unknown
         const saved = await sessions.giveBroadcast(set.id, change).catch((error: unknown) => {
-          request.log.error({ err: withoutValues(error), videoId }, "Failed to save a set's broadcast")
+          failure = withoutValues(error)
           return null
         })
-        // Never a 4xx, whatever the reason, e.g. the set being deleted meanwhile, since there's a broadcast.
+        // Never a 4xx, whatever the reason, e.g. the set being deleted meanwhile, since there's a broadcast, which nothing
+        // else keeps track of.
         if (!saved) {
-          return reply.status(503).send({ ok: false, error: `The broadcast was created on YouTube, but couldn't be saved on the set: ${youtubeVideoUrl(videoId)}` })
+          request.log.error({ err: failure, setId: set.id, videoId }, "Failed to save a set's broadcast, which is on YouTube")
+          const youtubeBroadcast = { id: videoId, url: youtubeVideoUrl(videoId) }
+          return reply.status(503).send({ ok: false, error: "The broadcast was created on YouTube, but couldn't be saved on the set", youtubeBroadcast })
         }
         request.log.info({ setId: set.id, videoId, by: request.user!.id }, "Created a set's broadcast on YouTube")
         return { ok: true as const, session: sessionBody(saved) }

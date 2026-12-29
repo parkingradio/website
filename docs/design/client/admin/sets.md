@@ -91,10 +91,11 @@ then shows:
 
   Saving the form closes it, and the details then show the set as it was saved.
 - "Supprimer": deletes the set for good, after confirming, then shows the list as "← sets" does when the page goes
-  through it (see [Going through the list](#going-through-the-list)), or else its session's page, e.g. when it was opened
-  from there. Its artists, and the applications it comes from, stay, which the page says of those it has, e.g. « Le set
-  sera supprimé pour de bon. Ses artistes et ses candidatures restent. ». For a set with a live created on YouTube that
-  isn't its video yet, it adds « Son direct restera sur YouTube : supprimez-le dans YouTube Studio. »
+  through it (see [Going through the list](#going-through-the-list)), or else its session's page, e.g. when it was
+  opened from there. Its artists, and the applications it comes from, stay, which the page says of those it has, e.g.
+  « Le set sera supprimé pour de bon. Ses artistes et ses candidatures restent. ». For a set with a live created on
+  YouTube that isn't its video yet, it adds « Son direct restera sur YouTube : s'il ne servira pas, supprimez-le dans
+  YouTube Studio. »
 
 Once a change is saved that leaves the set's session with sets that add up to more than it, e.g. a longer set, the page
 warns of it at the top of "Session", above its session (see [Warnings](layout.md#warnings)), naming the session and
@@ -138,9 +139,8 @@ goes back to "déplacer".
 
 ### Creating its live on YouTube
 
-While a set has no video, its live can be created on YouTube from its page, shortly before it's played, rather than in
-OBS, where it's then picked among the existing ones (see [Broadcasts, in Video](../../server/video.md#broadcasts)). It
-all happens in "YouTube", among the set's details:
+While a set has no video, its live can be created on YouTube (see
+[Broadcasts, in Video](../../server/video.md#broadcasts)), in "YouTube", among its details:
 
 - **Without a live**, « créer le direct » follows the "-", and opens a panel under it. It can't be used for a set that
   isn't "planifié", saying « Seul un set planifié peut avoir un direct. », nor while its session has no date, saying « La
@@ -150,7 +150,8 @@ all happens in "YouTube", among the set's details:
   la vidéo du set une fois commencé. » For a set that's "annulé" or "joué", a warning is there instead (see
   [Warnings](layout.md#warnings)). "annulé": « ⚠ Ce direct n'a pas commencé. S'il ne servira pas, supprimez-le dans
   YouTube Studio, puis retirez-le du set. » "joué": « ⚠ Le site n'a pas vu ce direct commencer. Vérifiez dans YouTube
-  Studio s'il a eu lieu. », since the server may only have been unable to read YouTube meanwhile.
+  Studio s'il a eu lieu. S'il a eu lieu, choisissez sa vidéo avec « modifier ». », since the server may only have been
+  unable to read YouTube meanwhile.
 - **Once it has started**, it's the set's video, and shows as one. A page that was open before shows it once it's loaded
   again.
 
@@ -159,24 +160,32 @@ The panel loads the title and the description that the server suggests, and says
 
 - « Le direct sera visible sur YouTube dès sa création. Sa pochette se choisit ensuite dans YouTube Studio. »
 - When some of the performers, or the takeover's collective, have no links in their profile, a warning that names them,
-  each linking to their page, in a new tab so that the panel isn't left, e.g. « ⚠ Aucun lien sur le site pour Aurore et
-  Haute Rive. Ajoutez-les à leur profil, puis rouvrez ce formulaire. », or « à son profil » for a single one. Residents
-  can't change profiles, so for them, it ends with « Demandez à l'équipe de les ajouter à leur profil, puis rouvrez ce
-  formulaire. »
+  e.g. « ⚠ Aucun lien sur le site pour Aurore et Haute Rive. Ajoutez-les à leur profil, puis rouvrez ce formulaire. »,
+  or « à son profil » for a single one. Residents can't change profiles, so for them, it ends with « Demandez à l'équipe
+  de les ajouter à leur profil, puis rouvrez ce formulaire. »
 - « Titre », on one line, which gets the focus once it's there, and « Description », both filled in, which can be changed.
   They're checked as the admin forms are (see [Forms](layout.md#forms)): « Indiquez un titre. », « Le titre dépasse 100
   caractères. », « La description dépasse 5000 caractères. » and « YouTube n'accepte ni « < » ni « > ». »
 - « créer le direct », which creates it, without confirming, then closes the panel, shows the live, and gives the focus to
   its link, and "annuler", which closes the panel, and gives the focus back to « créer le direct ».
 
+While it's being created, which can take half a minute, nothing else on the page can be changed, "déplacer" and
+"modifier" included.
+
 When it fails, whatever the reason, the page loads the set again first, since the live can have been created all the
-same, e.g. by a first request whose answer was lost. If the set then has a live, or a video, the page shows it as if it
-had just been created. Otherwise the page shows the set as it is then, the panel stays open, with what was typed, and
-says why, « Le direct n'a pas pu être
-créé : … ». Unless it's sure that nothing was created (see
-[`POST /api/admin/sets/:id/youtube-broadcast`](../../server/video.md#post-apiadminsetsidyoutube-broadcast)), it adds « Il
-a peut-être été créé quand même : attendez une minute, puis rechargez la page. S'il n'y est toujours pas, mais qu'il est
-dans YouTube Studio, supprimez-le là-bas avant de réessayer. »
+same, e.g. by a first request whose answer was lost:
+
+- **The set then has a live, or a video:** the panel closes, and the page shows it as if it had just been created. After
+  an error of the server's own (a 5xx), it also says why under it, unless that's the live the error is about: there can
+  be another one on YouTube, e.g. when someone gave the set a video in the meantime.
+- **It has neither:** the panel stays open, with what was typed, and says why.
+
+What it says is « Le direct n'a pas pu être créé : … ». Unless it's sure that nothing was created (see
+[`POST /api/admin/sets/:id/youtube-broadcast`](../../server/video.md#post-apiadminsetsidyoutube-broadcast)), it adds
+« Il a peut-être été créé quand même : attendez une minute, puis rechargez la page. S'il n'y est toujours pas, mais
+qu'il est dans YouTube Studio, supprimez-le là-bas avant de réessayer. » When the server says that the live was created,
+but not saved, it's instead, linking to it, « Le direct a été créé sur YouTube, mais n'a pas pu être enregistré dans le
+set : … S'il n'est pas dans le set une fois la page rechargée, supprimez-le dans YouTube Studio. »
 
 « retirer » takes the live off the set, after confirming: « Retirer ce direct du set ? Il restera sur YouTube : s'il ne
 servira pas, supprimez-le dans YouTube Studio. » The focus then goes to « créer le direct ». When it can't be taken off,

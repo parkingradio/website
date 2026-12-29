@@ -36,7 +36,7 @@ import type { NewSet, SessionChanges, SessionsStore, SetChanges, SetRow, StatusC
 // (see docs/design/server/sessions.md).
 
 // A link of a session or a set, as the endpoints return it.
-const Link = z.object({ id: z.string(), url: z.string() }).meta({ id: 'SessionLink' })
+export const Link = z.object({ id: z.string(), url: z.string() }).meta({ id: 'SessionLink' })
 
 // The application a session comes from, as the endpoints return it, and one a set comes from, with its artist.
 const ApplicationLink = z

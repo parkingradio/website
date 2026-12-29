@@ -37,12 +37,13 @@ let store: SessionsStore
 let app: FastifyInstance
 let testApp: FastifyInstance
 let resident: string
+const logs: string[] = []
 // An artist with links, and one without.
 let ana: string
 let brume: string
 
 async function buildApp(environment: string) {
-  const app = Fastify()
+  const app = Fastify({ logger: { stream: { write: (line: string) => logs.push(line) } } })
   useZodSchemas(app)
   await app.register(fastifyCookie)
   acceptSessions(app, { [resident]: 'resident' })
@@ -85,6 +86,7 @@ beforeEach(async () => {
   createBroadcast.mockReset().mockImplementation(async () => `broadcast${String(++created).padStart(2, '0')}`)
   accessToken.mockReset().mockResolvedValue({ token: 'the-access-token', uploadsPlaylistId: 'UU' })
   saved.mockReset().mockResolvedValue(LOGIN)
+  logs.length = 0
 })
 
 type Set = { id: string; youtubeVideo: { id: string } | null; youtubeBroadcast: { id: string; url: string } | null; updatedBy: string | null; updatedAt: string | null }
@@ -126,10 +128,7 @@ describe("the draft of a set's broadcast", () => {
     expect(status).toBe(200)
     expect(body.title).toBe('ANA & BRUME | HAUTE RIVE TAKEOVER @ parking.radio | 2990.01.10')
     expect(body.description).toMatch(/^ANA\n• https:\/\/soundcloud\.com\/ana\n\nBRUME\n\nHAUTE RIVE\n\nPARKING\n/)
-    expect(body.withoutLinks).toEqual([
-      { kind: 'artist', id: brume, name: 'Brume' },
-      { kind: 'collective', id: collective, name: 'Haute Rive' },
-    ])
+    expect(body.withoutLinks).toEqual(['Brume', 'Haute Rive'])
     expect(accessToken).not.toHaveBeenCalled()
   })
 
@@ -232,7 +231,7 @@ describe("creating a set's broadcast", () => {
   it.each([
     ['deleted', (id: string) => send('DELETE', `/api/admin/sets/${id}`)],
     ['given a video', (id: string) => send('PATCH', `/api/admin/sets/${id}`, { youtubeVideo: 'dQw4w9WgXcQ' })],
-  ])("gives the broadcast's address, with a 503, when it can't be saved since the set was %s meanwhile", async (_, change) => {
+  ])("gives the broadcast, with a 503, and logs it, when it can't be saved since the set was %s meanwhile", async (_, change) => {
     const { sets } = await addSession({ sets: 2 })
     createBroadcast.mockImplementation(async () => {
       expect((await change(sets[0].id)).status).toBe(200)
@@ -240,7 +239,9 @@ describe("creating a set's broadcast", () => {
     })
     const { status, body } = await create(sets[0].id)
     expect(status).toBe(503)
-    expect(body.error).toContain('https://www.youtube.com/watch?v=broadcastXY')
+    expect(body.youtubeBroadcast).toEqual(watch('broadcastXY'))
+    const logged = logs.map((line) => JSON.parse(line)).filter(({ level }) => level === 50)
+    expect(logged).toEqual([expect.objectContaining({ setId: sets[0].id, videoId: 'broadcastXY' })])
   })
 
   it('still gives it to a set that was cancelled meanwhile, so that the team keeps track of it', async () => {

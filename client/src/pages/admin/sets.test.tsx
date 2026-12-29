@@ -877,7 +877,7 @@ describe("Creating a set's live on YouTube, from its page", () => {
     expect(panel()).not.toBeInTheDocument()
     expect(jsonBody(requestsTo('POST', '/api/admin/sets/set-8/youtube-broadcast')[0])).toEqual({ title: 'BRUME LIVE', description: DRAFT.description })
     expect(screen.getByText(/^Pas encore commencé\. Dans OBS/)).toBeInTheDocument()
-    expect(screen.getByText(/^Le set sera supprimé/)).toHaveTextContent('Son direct restera sur YouTube : supprimez-le dans YouTube Studio.')
+    expect(screen.getByText(/^Le set sera supprimé/)).toHaveTextContent("Son direct restera sur YouTube : s'il ne servira pas, supprimez-le dans YouTube Studio.")
   })
 
   it("says what's wrong with its text, sending nothing, and gives the focus back once it's cancelled", async () => {
@@ -894,11 +894,10 @@ describe("Creating a set's live on YouTube, from its page", () => {
   })
 
   it("names who has no links, whom residents ask the team about, since they can't change profiles", async () => {
-    const withoutLinks = [{ kind: 'artist', id: 'artist-2', name: 'Brume' }, { kind: 'collective', id: 'collective-1', name: 'Ondes' }]
+    const withoutLinks = ['Brume', 'Ondes']
     await openPanel({ [DRAFT_URL]: { ...DRAFT, withoutLinks } })
     const warning = () => spaced(screen.getByText(/Aucun lien/).textContent)
     expect(warning()).toMatch(/Aucun lien sur le site pour Brume et Ondes\. Ajoutez-les à leur profil, puis rouvrez ce formulaire\.$/)
-    expect(screen.getAllByRole('link', { name: 'Ondes' }).at(-1)).toHaveAttribute('href', '/admin/artistes/collectifs/collective-1')
     cleanup()
 
     const theirs = page({ ...next(), assignees: [{ id: 'resident-id', email: 'resident@example.com' }] })
@@ -906,8 +905,12 @@ describe("Creating a set's live on YouTube, from its page", () => {
     expect(warning()).toMatch(/pour Brume\. Demandez à l'équipe de les ajouter à son profil, puis rouvrez ce formulaire\.$/)
   })
 
+  // What the server answers when it created the live, but couldn't save it.
+  const NOT_SAVED = answeredWith(503, { ok: false, error: "The broadcast was created on YouTube, but couldn't be saved on the set", youtubeBroadcast: BROADCAST })
+
   it.each([
     ['the answer was lost', undefined],
+    ["the server couldn't tell that it was saved", NOT_SAVED],
     ['a first request had created it', answeredWith(409, { ok: false, error: 'This set already has a broadcast', session: null, set: null })],
   ])('shows the live that the set has all the same when creating it fails, rather than saying to delete it: %s', async (_, answer) => {
     await openPanel()
@@ -916,7 +919,7 @@ describe("Creating a set's live on YouTube, from its page", () => {
 
     expect(await liveLink()).toHaveFocus()
     expect(panel()).not.toBeInTheDocument()
-    expect(screen.queryByText(/n'a pas pu être créé/)).not.toBeInTheDocument()
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
 
     // The panel is closed for good: it doesn't come back once the live is taken off.
     mockFetch({ ...page(), 'DELETE /api/admin/sets/set-8/youtube-broadcast': { ok: true, session: next() } })
@@ -924,6 +927,34 @@ describe("Creating a set's live on YouTube, from its page", () => {
     fireEvent.click(screen.getByRole('button', { name: 'retirer' }))
     await waitFor(() => expect(createButton()).toHaveFocus())
     expect(panel()).not.toBeInTheDocument()
+  })
+
+  it.each([
+    ['was created, but not saved', NOT_SAVED, `Le direct a été créé sur YouTube, mais n'a pas pu être enregistré dans le set : ${BROADCAST.url}S'il n'est pas dans le set`],
+    ['may have been created', answeredWith(503, { ok: false, error: 'Boom' }), "Le direct n'a pas pu être créé : BoomIl a peut-être été créé quand même"],
+  ])("still tells of a live that %s once the panel is closed, since the set was given a video meanwhile", async (_, answer, told) => {
+    await openPanel()
+    const video = { id: 'dQw4w9WgXcQ', url: 'https://www.youtube.com/watch?v=dQw4w9WgXcQ' }
+    mockFetch({ ...page(next({ youtubeVideo: video })), [CREATE]: answer })
+    fireEvent.click(createButton())
+
+    expect(await screen.findByRole('link', { name: video.url })).toHaveFocus()
+    expect(panel()).not.toBeInTheDocument()
+    expect(spaced(screen.getByRole('alert').textContent)).toContain(told)
+  })
+
+  it('keeps the rest of the page from changing the set, or closing the panel, until the live is created', async () => {
+    const created = held()
+    await openPanel({ [CREATE]: created.body })
+    fireEvent.click(createButton())
+    const buttons = () => ['déplacer', 'modifier', 'annulé', 'supprimer le set'].map((name) => screen.getByRole('button', { name }))
+    await waitFor(() => buttons().forEach(expectBusy))
+    fireEvent.click(screen.getByRole('button', { name: 'modifier' }))
+    expect(panel()).toBeInTheDocument()
+
+    await created.answer({ ok: true, session: next({ youtubeBroadcast: BROADCAST }) })
+    expect(await liveLink()).toBeInTheDocument()
+    buttons().forEach(expectUsable)
   })
 
   it.each([
@@ -970,7 +1001,7 @@ describe("Creating a set's live on YouTube, from its page", () => {
   it.each([
     ['cancelled', "Ce direct n'a pas commencé. S'il ne servira pas, supprimez-le dans YouTube Studio, puis retirez-le du set."],
     // The site may only have been unable to read YouTube.
-    ['done', "Le site n'a pas vu ce direct commencer. Vérifiez dans YouTube Studio s'il a eu lieu."],
+    ['done', "Le site n'a pas vu ce direct commencer. Vérifiez dans YouTube Studio s'il a eu lieu. S'il a eu lieu, choisissez sa vidéo avec"],
   ] as const)("warns of the live of a set that's %s", async (status, warning) => {
     mockFetch(page(next({ youtubeBroadcast: BROADCAST, status })))
     renderAt('/admin/sets/set-8')

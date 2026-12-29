@@ -6,7 +6,8 @@ import { useApi } from '../../api/use-api'
 import type { Loaded } from '../../api/use-api'
 import { STATUSES, checkSet, performersApplications, setFormValues, setsWithSession, videoOffsetText } from '../../session-fields'
 import type { Session, SessionStatus, SetWithSession } from '../../session-fields'
-import { SetYouTube } from './broadcast'
+import { NotCreated, SetYouTube } from './broadcast'
+import type { BroadcastText, CreationFailure } from './broadcast'
 import { Button, ToggleButton } from './button'
 import {
   MISSING,
@@ -380,11 +381,11 @@ function LoadedSet({ loaded }: { loaded: SetWithSession }) {
   const [open, setOpen] = useState<OpenForm>(null)
   const [busy, setBusy] = useState(false)
   // Why its status couldn't be changed, why whether it's a staff pick, or unlisted, couldn't be, why its live couldn't be
-  // taken off it, and why it couldn't be deleted.
+  // created, or taken off it, and why it couldn't be deleted.
   const [statusError, setStatusError] = useState<ReactNode>(null)
   const [staffPickError, setStaffPickError] = useState<ReactNode>(null)
   const [unlistedError, setUnlistedError] = useState<ReactNode>(null)
-  const [removeError, setRemoveError] = useState<ReactNode>(null)
+  const [youtubeError, setYoutubeError] = useState<ReactNode>(null)
   const [deleteError, setDeleteError] = useState<ReactNode>(null)
   const notTheirs = useNotTheirs()(set.session)
   // Only staff and admins choose the staff picks, whatever the session (see "Staff picks" in docs/design/server/sessions.md).
@@ -405,7 +406,7 @@ function LoadedSet({ loaded }: { loaded: SetWithSession }) {
     setStatusError(null)
     setStaffPickError(null)
     setUnlistedError(null)
-    setRemoveError(null)
+    setYoutubeError(null)
     setDeleteError(null)
     setLeft(null)
   }
@@ -436,9 +437,36 @@ function LoadedSet({ loaded }: { loaded: SetWithSession }) {
     change(() => api.PUT('/api/admin/sets/{id}/unlisted', { params, body: { unlisted } }), setUnlistedError, "La visibilité sur le site n'a pas pu être changée")
   }
 
+  // Creates the set's live on YouTube, during which nothing else can change the set, nor close the panel. When that fails,
+  // it returns why, for the panel to show, but the live can have been created all the same, by this request, or by an
+  // earlier one whose answer was lost, and saying to delete it would then be wrong: so the set is loaded again first.
+  const createBroadcast = async (text: BroadcastText) => {
+    setBusy(true)
+    const result = await api.POST('/api/admin/sets/{id}/youtube-broadcast', { params, body: text })
+    const reloaded = result.ok ? null : await api.GET('/api/admin/sets/{id}', { params })
+    setBusy(false)
+    if (result.ok) {
+      showAnswered(result.session)
+      setOpen(null)
+      return null
+    }
+    const failed: CreationFailure = result
+    const error = <NotCreated result={failed} />
+    if (reloaded?.ok) {
+      setSet(reloaded.set)
+      const shown = reloaded.set.youtubeVideo ?? reloaded.set.youtubeBroadcast
+      if (shown) {
+        setOpen(null)
+        // After an error of the server's own, there can be another live on YouTube than the one the set has.
+        if (failed.status !== undefined && failed.status >= 500 && shown.id !== failed.youtubeBroadcast?.id) setYoutubeError(error)
+      }
+    }
+    return error
+  }
+
   const removeBroadcast = () => {
     if (!window.confirm(CONFIRM_REMOVING_BROADCAST)) return
-    change(() => api.DELETE('/api/admin/sets/{id}/youtube-broadcast', { params }), setRemoveError, "Le direct n'a pas pu être retiré")
+    change(() => api.DELETE('/api/admin/sets/{id}/youtube-broadcast', { params }), setYoutubeError, "Le direct n'a pas pu être retiré")
   }
 
   const remove = async () => {
@@ -499,7 +527,7 @@ function LoadedSet({ loaded }: { loaded: SetWithSession }) {
       {answered && <SetsTooLong sets={answered.sets} durationMinutes={answered.durationMinutes} session={answered} />}
       <p>
         <Link to={sessionPath(set.session)}>{sessionName(set.session)}</Link>{' '}
-        <Button ref={moveButton} unavailable={notTheirs} onClick={() => openForm('move')}>
+        <Button ref={moveButton} unavailable={notTheirs} busy={busy} onClick={() => openForm('move')}>
           déplacer
         </Button>
       </p>
@@ -528,7 +556,7 @@ function LoadedSet({ loaded }: { loaded: SetWithSession }) {
       ) : (
         <>
           <div className="admin-toolbar">
-            <Button ref={editButton} unavailable={notTheirs} onClick={() => openForm('set')}>
+            <Button ref={editButton} unavailable={notTheirs} busy={busy} onClick={() => openForm('set')}>
               modifier
             </Button>
           </div>
@@ -541,17 +569,9 @@ function LoadedSet({ loaded }: { loaded: SetWithSession }) {
                 open={open === 'broadcast'}
                 onOpen={() => openForm('broadcast')}
                 onClose={() => setOpen(null)}
-                onSaved={(session) => {
-                  showAnswered(session)
-                  setOpen(null)
-                }}
-                onReloaded={(reloaded) => {
-                  setSet(reloaded)
-                  // The live was created all the same.
-                  if (reloaded.youtubeVideo || reloaded.youtubeBroadcast) setOpen(null)
-                }}
+                onCreate={createBroadcast}
                 onRemove={removeBroadcast}
-                removeError={removeError}
+                error={youtubeError}
                 busy={busy}
                 notTheirs={notTheirs}
               />
@@ -667,6 +687,6 @@ function deleteText(set: SetWithSession): string {
   const stay = [...of(set.performers.length, 'son artiste', 'ses artistes'), ...of(set.applications.length, 'sa candidature', 'ses candidatures')]
   const sentences = ['Le set sera supprimé pour de bon.']
   if (stay.length > 0) sentences.push(`${capitalized(stay.join(' et '))} ${set.performers.length + set.applications.length > 1 ? 'restent' : 'reste'}.`)
-  if (set.youtubeBroadcast) sentences.push('Son direct restera sur YouTube\u00a0: supprimez-le dans YouTube Studio.')
+  if (set.youtubeBroadcast) sentences.push("Son direct restera sur YouTube\u00a0: s'il ne servira pas, supprimez-le dans YouTube Studio.")
   return sentences.join(' ')
 }

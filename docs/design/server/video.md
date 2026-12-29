@@ -13,15 +13,15 @@ The server reads the channel through the YouTube Data API, with [the channel's G
 login](#the-channels-google-login): until an admin connects it, no live is detected, and no video is listed. For the
 lives, it reads YouTube on its own, whether anything is asked for or not: about every 30 seconds, and right away when
 the login, or the client it's made with, is changed. Each of these reads is of the channel's 50 newest uploads, from
-which it takes the live and the scheduled lives (see [Lives](#lives)), along with the sets' broadcasts, which it asks
-about in the same requests (see [Broadcasts](#broadcasts)). The server keeps what it read in memory, and gives what it
-read last: requests never wait for these reads, except the team endpoints, for the first one since the server started.
-Until that one has ended, [`GET /api/on-air`](radio.md#get-apion-air) gives no live. The channel's videos are read
-apart, when they're asked for (see [The channel's videos](#the-channels-videos)).
+which it takes the live and the scheduled lives (see [Lives](#lives)), and of the sets' broadcasts (see
+[Broadcasts](#broadcasts)). The server keeps what it read in memory, and gives what it read last: requests never wait
+for these reads, except the team endpoints, for the first one since the server started. Until that one has ended,
+[`GET /api/on-air`](radio.md#get-apion-air) gives no live. The channel's videos are read apart, when they're asked for
+(see [The channel's videos](#the-channels-videos)).
 
 Only what YouTube says is public counts, for the lives, the scheduled lives and the videos. The login can also see the
 private and unlisted ones: the server leaves them out itself, whatever else YouTube says of them, so that they never
-keep the others from being read. All it takes from one of those is whether it has started, when it's a set's broadcast.
+keep the others from being read.
 
 When a read of the lives fails, e.g. because the login doesn't work anymore, or can't be loaded from the database, or
 because YouTube can't be reached, or its quota is used up, the server goes on with what it read before, except for the
@@ -88,16 +88,14 @@ anymore. That doesn't count as changing the set. When another set was given that
 loses its broadcast, which is logged.
 
 A set has a video or a broadcast, never both: giving it a video by hand takes its broadcast off, and one can only be
-created for a set that has neither, is planned, and whose session has a start. Going back to an earlier version of the
-server for a while can leave a set with both: it then only shows its video, and loses its broadcast once that starts.
+created for a set that has neither, is planned, and whose session has a start.
 
 The server finds out that broadcasts have started with its reads of the lives, i.e. about 30 seconds later, or at the
 first read that succeeds once YouTube, or the server, is back. It asks YouTube about the sets' broadcasts by their ids,
 in the same request as the uploads, so that they're found however old they are, and cost nothing more. That request has
-at most 50 videos: the broadcasts come first, at most 25 of them, those of the latest sessions, so that those that never
-start don't keep the lives from being detected, then the newest uploads. A broadcast that isn't among these uploads is
-never taken for the channel's live, nor for a scheduled one. When what was found can't be saved, that's logged as an
-error, and the next read tries again.
+at most 50 videos: the broadcasts come first, at most 25 of them, so that those that never start don't keep the lives
+from being detected, then the newest uploads. A broadcast that isn't among these uploads is never taken for the
+channel's live, nor for a scheduled one.
 
 The server never changes a broadcast on YouTube once it's created, nor deletes it: when it's taken off its set, or when
 the set is cancelled or deleted, it stays on the channel, to be deleted in YouTube Studio. One that never starts, or
@@ -172,7 +170,7 @@ Whether the channel is live, and its scheduled lives, as the server last read th
 | Response field | Type | |
 |---|---|---|
 | `ok` | `true` | |
-| `connected` | boolean | Whether the channel is connected. Until it is, no live is detected. Also `true` when the login couldn't be loaded from the database to tell, which `error` then says |
+| `connected` | boolean | Whether the channel is connected. Until it is, no live is detected. Also `true` when the database couldn't be read to tell, which `error` then says |
 | `live` | object or null | The live, with its video's `id` and `title` on YouTube, and `startedAt`, when YouTube says it started, as [`GET /api/on-air`](radio.md#get-apion-air) gives it. Null when none is detected, e.g. while no read has succeeded, or once one has failed 5 minutes or more after the last that did (see [Reading YouTube](#reading-youtube)) |
 | `scheduled` | list of objects | The scheduled lives, each with its video's `id` and `title`, and `scheduledStart`, when it's scheduled to start, the soonest first. Empty when there are none |
 | `error` | string or null | Why the last read of the lives failed, or null when it succeeded, or while the channel isn't connected (see [Reading YouTube](#reading-youtube)). Only kept in memory, like the rest |
@@ -217,7 +215,7 @@ What the broadcast of a set would be (see [Broadcasts](#broadcasts)), before it'
 | `ok` | `true` | |
 | `title` | string | The title the server suggests, which can be longer than the 100 characters that YouTube takes |
 | `description` | string | The description it suggests |
-| `withoutLinks` | list of objects | The performers, in order, then the takeover's collective, that have no links in their profile: each one's `kind`, `"artist"` or `"collective"`, `id` and `name` |
+| `withoutLinks` | list of strings | The names of the performers, in order, then of the takeover's collective, that have no links in their profile |
 
 Fails with 403 and 404, and with 409 for the same reasons as
 [`POST /api/admin/sets/:id/youtube-broadcast`](#post-apiadminsetsidyoutube-broadcast), but only checks that the channel
@@ -245,12 +243,10 @@ Fails with:
 | 403 | The set's session isn't assigned to the resident |
 | 404 | There's no such set |
 | 409 | The set isn't planned, has a video, or a broadcast already, or its session has no start. Or the channel isn't connected, or its login doesn't work anymore. `session` and `set` are null |
-| 503 | Google or YouTube can't be reached, refuses requests for now, or answers something unexpected, or YouTube says that the broadcast already exists. Or the broadcast was created, but couldn't be saved, e.g. because the set was deleted, or given a video, in the meantime: the error then has its address |
+| 503 | Google or YouTube can't be reached, refuses requests for now, or answers something unexpected, or YouTube says that the broadcast already exists. Or the broadcast was created, but couldn't be saved, e.g. because the set was deleted, or given a video, in the meantime: the error then has it, as `youtubeBroadcast`, with its `id` and `url` |
 
 A 4xx means that this request created nothing, nor has YouTube said that there's one already. After any other failure,
-no answer included, there can be a broadcast on YouTube: callers read the set again, which can have it, and otherwise
-have the team member look in YouTube Studio before trying again. After a 409 too, the set can have the broadcast of an
-earlier request whose answer was lost.
+no answer included, there can be a broadcast on YouTube.
 
 ## `DELETE /api/admin/sets/:id/youtube-broadcast`
 

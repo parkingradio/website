@@ -470,8 +470,7 @@ the status of a request for the thumbnail: 200 when it has it, and 404 when it d
 while YouTube can't be reached, isn't an answer, and the video keeps its last answer, across restarts too. Answers are
 about videos, whichever set has them. A video is checked when a set is given it: the request waits up to about 3 seconds
 for the answers about the videos of all of its sets together, and saves the sets without them otherwise. It's then
-checked every minute until it has an answer, and again an hour after its last. So is a video that a set gets once its
-broadcast has started, which nothing waits for. Apps use `cover` rather than making it
+checked every minute until it has an answer, and again an hour after its last. Apps use `cover` rather than making it
 from the video, since where covers come from can change.
 
 ## Staff picks

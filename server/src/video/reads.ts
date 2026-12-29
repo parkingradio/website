@@ -101,7 +101,7 @@ export function videoReads({ youtube, login, sessions, log }: Options): VideoRea
     } catch (error) {
       if (stopping.signal.aborted) return
       if (error instanceof YouTubeTokenRefused) refused = token
-      const why = error instanceof DrizzleQueryError ? "The channel's Google login cannot be loaded right now" : errorMessage(error)
+      const why = error instanceof DrizzleQueryError ? 'The database cannot be read right now' : errorMessage(error)
       // An error, so that someone is alerted right away, but only once: the reads that follow fail the same way.
       if (error instanceof GoogleRefused && logged !== why) {
         log.error(error, "The YouTube channel's Google login doesn't work anymore")

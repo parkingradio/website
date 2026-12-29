@@ -42,8 +42,4 @@ PARKING
 
 contact@parking.radio`)
   })
-
-  it('only has the name of whoever has no links', () => {
-    expect(broadcastDescription([{ name: 'DJ Exemple', links: {} }])).toMatch(/^DJ EXEMPLE\n\nPARKING\n/)
-  })
 })

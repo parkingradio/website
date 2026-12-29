@@ -247,7 +247,7 @@ describe('reading YouTube', () => {
     accessToken.mockRejectedValue(new DrizzleQueryError('select "refresh_token" from "youtube_login"', ['a-value'], new Error('connect ECONNREFUSED')))
     await reads.refresh()
 
-    expect(await reads.current()).toEqual({ live: LIVE, scheduled: [], error: "The channel's Google login cannot be loaded right now" })
+    expect(await reads.current()).toEqual({ live: LIVE, scheduled: [], error: 'The database cannot be read right now' })
     expect(lines.at(-1)).toContain('ECONNREFUSED')
     expect(lines.join('')).not.toContain('a-value')
   })

@@ -1693,7 +1693,7 @@ export interface paths {
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": components["schemas"]["ApiError"];
+                        "application/json": components["schemas"]["UncertainBroadcast"];
                     };
                 };
             };
@@ -4894,13 +4894,8 @@ export interface components {
             title: string;
             /** @description The description it suggests */
             description: string;
-            /** @description The set's performers, then its takeover's collective, that have no links in their profile */
-            withoutLinks: {
-                /** @enum {string} */
-                kind: "artist" | "collective";
-                id: string;
-                name: string;
-            }[];
+            /** @description The names of the set's performers, then of its takeover's collective, that have no links in their profile */
+            withoutLinks: string[];
         };
         BroadcastFields: {
             /** @description On a single line, trimmed */
@@ -5761,10 +5756,17 @@ export interface components {
             start: string;
             end: string;
         };
+        UncertainBroadcast: {
+            /** @constant */
+            ok: false;
+            error: string;
+            /** @description The broadcast, only when it was created, but couldn't be saved on the set */
+            youtubeBroadcast?: components["schemas"]["SessionLink"];
+        };
         VideoLive: {
             /** @constant */
             ok: true;
-            /** @description Whether the channel is connected, with its Google login. Until it is, no live is detected. Also true when its login couldn't be loaded to tell, which `error` then says */
+            /** @description Whether the channel is connected, with its Google login. Until it is, no live is detected. Also true when the database couldn't be read to tell, which `error` then says */
             connected: boolean;
             /** @description The live, or null when none is detected, e.g. while no read has succeeded, or once one has failed 5 minutes or more after the last that did */
             live: components["schemas"]["LiveVideo"] | null;

@@ -1149,30 +1149,9 @@
           "withoutLinks": {
             "type": "array",
             "items": {
-              "type": "object",
-              "properties": {
-                "kind": {
-                  "type": "string",
-                  "enum": [
-                    "artist",
-                    "collective"
-                  ]
-                },
-                "id": {
-                  "type": "string"
-                },
-                "name": {
-                  "type": "string"
-                }
-              },
-              "required": [
-                "kind",
-                "id",
-                "name"
-              ],
-              "additionalProperties": false
+              "type": "string"
             },
-            "description": "The set's performers, then its takeover's collective, that have no links in their profile"
+            "description": "The names of the set's performers, then of its takeover's collective, that have no links in their profile"
           }
         },
         "required": [
@@ -5367,6 +5346,27 @@
         ],
         "description": "In Québec time, ending later the same day"
       },
+      "UncertainBroadcast": {
+        "type": "object",
+        "properties": {
+          "ok": {
+            "type": "boolean",
+            "const": false
+          },
+          "error": {
+            "type": "string"
+          },
+          "youtubeBroadcast": {
+            "description": "The broadcast, only when it was created, but couldn't be saved on the set",
+            "$ref": "#/components/schemas/SessionLink"
+          }
+        },
+        "required": [
+          "ok",
+          "error"
+        ],
+        "additionalProperties": false
+      },
       "VideoLive": {
         "type": "object",
         "properties": {
@@ -5376,7 +5376,7 @@
           },
           "connected": {
             "type": "boolean",
-            "description": "Whether the channel is connected, with its Google login. Until it is, no live is detected. Also true when its login couldn't be loaded to tell, which `error` then says"
+            "description": "Whether the channel is connected, with its Google login. Until it is, no live is detected. Also true when the database couldn't be read to tell, which `error` then says"
           },
           "live": {
             "anyOf": [
@@ -7952,7 +7952,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ApiError"
+                  "$ref": "#/components/schemas/UncertainBroadcast"
                 }
               }
             }
