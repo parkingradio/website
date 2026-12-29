@@ -70,6 +70,9 @@ export const SetBody = z
     soundcloudTrack: Link.nullable().meta({ description: "SoundCloud's id for the track, and the link it was resolved from" }),
     youtubeVideo: Link.nullable(),
     youtubeVideoOffsetMs: z.number().int().meta({ description: "Where the set's track starts in its video, in milliseconds: 0 when they're in sync, or when the set has no video" }),
+    youtubeBroadcast: Link.nullable().meta({
+      description: "The live created for the set on YouTube, from the admin pages, while it hasn't started as far as the server knows: it then becomes its video. Never public",
+    }),
     cover: z
       .string()
       .nullable()
@@ -123,7 +126,7 @@ export const SessionBody = z
   .meta({ id: 'Session' })
 export type SessionBody = z.infer<typeof SessionBody>
 
-const SessionResponse = z.object({ ok: z.literal(true), session: SessionBody })
+export const SessionResponse = z.object({ ok: z.literal(true), session: SessionBody })
 
 // A set's session, as what names the set gives it, e.g. an application's sets: its id, title and start.
 export const SessionReference = SessionBody.pick({ id: true, title: true, start: true })
@@ -230,7 +233,7 @@ const NewSessionConflictError = ConflictError.extend({
 }).meta({ id: 'NewSessionConflictError' })
 
 export const NO_SUCH_SESSION_ERROR: ApiError = { ok: false, error: NO_SUCH_SESSION }
-const NO_SUCH_SET: ApiError = { ok: false, error: 'No such set' }
+export const NO_SUCH_SET: ApiError = { ok: false, error: 'No such set' }
 
 // Why a request failed, and what's in the way, when it's about a session or a set, and which of the sets added with a
 // session it's about, if it's about one of them, and the one in the way, if that's another one of them.
@@ -281,6 +284,8 @@ function setBody(row: StoredSet): SetBody {
     soundcloudTrack: soundcloudTrackLink(row),
     youtubeVideo: link(row.youtubeVideoId, youtubeVideoUrl),
     youtubeVideoOffsetMs: row.youtubeVideoOffsetMs,
+    // Not along with a video, which only an older image can have given a set that has one.
+    youtubeBroadcast: link(row.youtubeVideoId === null ? row.youtubeBroadcastId : null, youtubeVideoUrl),
     cover: setCover(row),
     applications: row.applications.map((application) => ({ ...applicationLink(application), artistId: application.artistId })),
     tracklist: row.tracklist,
@@ -951,6 +956,24 @@ export async function sessionsRoutes(app: FastifyInstance, { store, photos, reso
         () => store.moveSetToSession(request.params.id, request.body.session, by, sessionsLimitedTo(request.user!)),
         ({ session, previousSession }) => ({ ok: true as const, session: sessionBody(session), previousSession: sessionBody(previousSession) }),
       )
+    },
+  )
+
+  // The other endpoints of sets' broadcasts, which use YouTube, are in video/broadcast-routes.ts. Not a tool, like them.
+  api.delete(
+    '/api/admin/sets/:id/youtube-broadcast',
+    {
+      config: { access: 'assignee', tool: null },
+      schema: {
+        summary: "Takes a set's broadcast off the set, but not off YouTube, and returns its session",
+        tags: ['Video'],
+        params: ById,
+        response: { 200: SessionResponse, 404: ApiError },
+      },
+    },
+    async (request, reply) => {
+      const by = { updatedBy: request.user!.email, updatedAt: new Date() }
+      return saving(reply, NO_SUCH_SET, () => store.removeBroadcast(request.params.id, by, sessionsLimitedTo(request.user!)))
     },
   )
 

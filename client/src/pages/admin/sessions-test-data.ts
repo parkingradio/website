@@ -191,6 +191,7 @@ export function studioSet(id: string, fields: Partial<StudioSet>): StudioSet {
     soundcloudTrack: null,
     youtubeVideo: null,
     youtubeVideoOffsetMs: 0,
+    youtubeBroadcast: null,
     cover: null,
     applications: [],
     tracklist: [],

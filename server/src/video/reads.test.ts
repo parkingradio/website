@@ -5,6 +5,8 @@ import type { FastifyBaseLogger } from 'fastify'
 import type { GoogleLogin } from './google-login.js'
 import { GoogleRefused, GoogleUnavailable, YouTubeRefused, YouTubeTokenRefused } from './google.js'
 import { LIVE_KEPT_FOR_MS, READ_INTERVAL_MS, videoReads } from './reads.js'
+import type { SessionsStore } from '../sessions/store.js'
+import { MAX_PENDING } from './youtube.js'
 import type { Uploads, YouTube } from './youtube.js'
 
 // Reading YouTube on its own, for the lives (see "Reading YouTube" and "Lives" in docs/design/server/video.md), with a
@@ -15,18 +17,20 @@ const TOKEN = 'the-access-token'
 const ACCESS = { token: TOKEN, uploadsPlaylistId: 'UUvMw4qUIPPwkcZmBRRS0vNA' }
 
 const LIVE = { id: 'liveVideo01', title: 'NUIT EN DIRECT', startedAt: new Date(NOW - 5 * 60 * 1000) }
-const NO_UPLOADS: Uploads = { lives: [], scheduled: [] }
-const live = (fields: Partial<typeof LIVE> = {}): Uploads => ({ lives: [{ ...LIVE, ...fields }], scheduled: [] })
+const NO_UPLOADS: Uploads = { lives: [], scheduled: [], started: [] }
+const live = (fields: Partial<typeof LIVE> = {}): Uploads => ({ lives: [{ ...LIVE, ...fields }], scheduled: [], started: [] })
 const ENDED = new GoogleRefused('Google ended the login', 'invalid_grant')
 
 function setUp() {
   const accessToken = vi.fn<GoogleLogin['accessToken']>(async () => ACCESS)
   const uploads = vi.fn<YouTube['uploads']>(async () => NO_UPLOADS)
+  const pendingBroadcasts = vi.fn<SessionsStore['pendingBroadcasts']>(async () => [])
+  const startBroadcasts = vi.fn<SessionsStore['startBroadcasts']>(async () => [])
   const lines: string[] = []
   const log = pino({}, { write: (line: string) => lines.push(line) }) as unknown as FastifyBaseLogger
-  const reads = videoReads({ youtube: { uploads }, login: { accessToken }, log })
+  const reads = videoReads({ youtube: { uploads }, login: { accessToken }, sessions: { pendingBroadcasts, startBroadcasts }, log })
   const logged = () => lines.map((line) => JSON.parse(line) as Record<string, unknown>)
-  return { reads, uploads, accessToken, lines, logged, errors: () => logged().filter(({ level }) => level === 50) }
+  return { reads, uploads, accessToken, pendingBroadcasts, startBroadcasts, lines, logged, errors: () => logged().filter(({ level }) => level === 50) }
 }
 
 describe('reading YouTube', () => {
@@ -42,7 +46,7 @@ describe('reading YouTube', () => {
     const { reads, uploads, accessToken } = setUp()
     reads.start()
     await vi.advanceTimersByTimeAsync(0)
-    expect(uploads).toHaveBeenCalledExactlyOnceWith(TOKEN, ACCESS.uploadsPlaylistId, expect.any(AbortSignal))
+    expect(uploads).toHaveBeenCalledExactlyOnceWith(TOKEN, ACCESS.uploadsPlaylistId, { pending: [], signal: expect.any(AbortSignal) })
     expect(await reads.current()).toEqual({ live: null, scheduled: [], error: null })
 
     await vi.advanceTimersByTimeAsync(READ_INTERVAL_MS - 1)
@@ -248,6 +252,33 @@ describe('reading YouTube', () => {
     expect(lines.join('')).not.toContain('a-value')
   })
 
+  it("asks about the sets' broadcasts along with the lives, and saves those that have started", async () => {
+    const { reads, uploads, pendingBroadcasts, startBroadcasts, logged } = setUp()
+    pendingBroadcasts.mockResolvedValue(['broadcast01', 'broadcast02'])
+    uploads.mockResolvedValue({ ...live(), started: ['broadcast02'] })
+    startBroadcasts.mockResolvedValue([{ setId: 'set-2', videoId: 'broadcast02', given: true }])
+
+    await reads.refresh()
+
+    expect(pendingBroadcasts).toHaveBeenCalledExactlyOnceWith(MAX_PENDING)
+    expect(uploads.mock.calls[0][2]).toMatchObject({ pending: ['broadcast01', 'broadcast02'] })
+    expect(startBroadcasts).toHaveBeenCalledExactlyOnceWith(['broadcast02'])
+    expect(logged()).toContainEqual(expect.objectContaining({ level: 30, setId: 'set-2', videoId: 'broadcast02' }))
+  })
+
+  it("keeps the live when saving that a broadcast has started fails, and tries again at the next read", async () => {
+    const { reads, uploads, startBroadcasts, errors } = setUp()
+    uploads.mockResolvedValue({ ...live(), started: ['broadcast01'] })
+    startBroadcasts.mockRejectedValueOnce(new DrizzleQueryError('update "sets"', ['broadcast01'], new Error('connect ECONNREFUSED')))
+
+    await reads.refresh()
+    expect(await reads.current()).toEqual({ live: LIVE, scheduled: [], error: null })
+    expect(errors()).toEqual([expect.objectContaining({ msg: "Failed to save that sets' broadcasts have started" })])
+
+    await reads.refresh()
+    expect(startBroadcasts).toHaveBeenCalledTimes(2)
+  })
+
   it('takes the live that started last, and the scheduled lives, the soonest first', async () => {
     const { reads, uploads } = setUp()
     const later = { id: 'liveVideo02', title: 'AUTRE DIRECT', startedAt: new Date(NOW - 60 * 1000) }
@@ -255,6 +286,7 @@ describe('reading YouTube', () => {
     uploads.mockResolvedValue({
       lives: [LIVE, later, { ...LIVE, id: 'liveVideo03', startedAt: new Date(NOW - 60 * 60 * 1000) }],
       scheduled: [scheduled('scheduled03', 3000), scheduled('scheduled01', 1000), scheduled('scheduled02', 2000)],
+      started: [],
     })
 
     const read = await reads.current()
@@ -290,7 +322,7 @@ describe('reading YouTube', () => {
   it('cuts the read under way short when it stops, without taking it for a failure', async () => {
     const { reads, uploads, lines } = setUp()
     uploads.mockImplementation(
-      (_token, _uploads, signal) => new Promise((_resolve, reject) => signal!.addEventListener('abort', () => reject(new GoogleUnavailable('Google cannot be reached: This operation was aborted')))),
+      (_token, _uploads, options) => new Promise((_resolve, reject) => options!.signal!.addEventListener('abort', () => reject(new GoogleUnavailable('Google cannot be reached: This operation was aborted')))),
     )
     reads.start()
     await vi.advanceTimersByTimeAsync(0)

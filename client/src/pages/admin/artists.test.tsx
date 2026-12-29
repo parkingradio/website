@@ -94,6 +94,7 @@ const STUB_SET: StudioSet = {
   soundcloudTrack: null,
   youtubeVideo: null,
   youtubeVideoOffsetMs: 0,
+  youtubeBroadcast: null,
   cover: null,
   applications: [],
   tracklist: [],

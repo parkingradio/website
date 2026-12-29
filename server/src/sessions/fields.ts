@@ -115,7 +115,7 @@ function minutes(message: string, min: number, max: number) {
 
 // Free text on a single line: each run of spaces, tabs or line breaks becomes a single space, like a name's (see `line`
 // in artists/profile.ts), and it's trimmed, then up to `maxLength` characters, or empty for none.
-function line(maxLength: number, message: string) {
+export function line(maxLength: number, message: string) {
   return z
     .string({ error: message })
     .overwrite((value) => value.replace(/\s+/g, ' '))

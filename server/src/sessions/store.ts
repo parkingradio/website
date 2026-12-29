@@ -277,6 +277,18 @@ export type SessionsStore = {
   // Returns the set's session as it is then, or null if the set didn't exist. Its performers stay, and the session's
   // other sets keep their order. Makes the session follow its sets, as `by` says (see `followSets`).
   deleteSet(id: string, by: StatusChangedBy, onlyAssignedTo: string | null): Promise<StoredSession | null>
+  // Gives the set the broadcast that was just created for it on YouTube, as a change to the set. Returns null too when the
+  // set has a video or a broadcast by then. Nothing else is checked again: a set that was e.g. cancelled while its broadcast
+  // was being created still gets it, so that the team doesn't lose track of it.
+  giveBroadcast(id: string, change: { youtubeBroadcastId: string; updatedBy: string; updatedAt: Date }): Promise<StoredSession | null>
+  // Takes the set's broadcast off it, if it has one, as a change to the set.
+  removeBroadcast(id: string, by: { updatedBy: string; updatedAt: Date }, onlyAssignedTo: string | null): Promise<StoredSession | null>
+  // The sets' broadcasts, by their videos' ids: only the first `limit`, those of the latest sessions first.
+  pendingBroadcasts(limit: number): Promise<string[]>
+  // Makes those of `videoIds` that are sets' broadcasts their videos, now that they have started, which doesn't count as
+  // changing the sets. A set that has a video, or whose broadcast is another set's video, only loses its broadcast. Returns
+  // the sets it was done for, with whether each one got the video.
+  startBroadcasts(videoIds: string[]): Promise<{ setId: string; videoId: string; given: boolean }[]>
   // The sessions that come from one of the applications `applicationIds`, or that have a set that does, in the order of
   // `list`, with all their sets.
   ofApplications(applicationIds: string[]): Promise<StoredSession[]>
@@ -1005,7 +1017,9 @@ export function sessionsStore(db: Queryable): SessionsStore {
             set.status,
           )
         }
-        await checkingSetRules(tx, id, set, (savepoint) => savepoint.update(sets).set(changes).where(eq(sets.id, id)))
+        // A video given by hand takes the place of the set's broadcast.
+        const saved = changes.youtubeVideoId ? { ...changes, youtubeBroadcastId: null } : changes
+        await checkingSetRules(tx, id, set, (savepoint) => savepoint.update(sets).set(saved).where(eq(sets.id, id)))
         if (performers) {
           await tx.delete(setPerformers).where(eq(setPerformers.setId, id))
           await addPerformers(tx, id, performers)
@@ -1134,6 +1148,61 @@ export function sessionsStore(db: Queryable): SessionsStore {
         await closeGap(tx, session.id, set.position)
         await followSets(tx, session.id, by)
         return sessionWithId(tx, session.id)
+      })
+    },
+
+    async giveBroadcast(id, change) {
+      if (!isUuid(id)) return null
+      return db.transaction(async (tx) => {
+        await lockSessions(tx)
+        const [given] = await tx
+          .update(sets)
+          .set(change)
+          .where(and(eq(sets.id, id), isNull(sets.youtubeVideoId), isNull(sets.youtubeBroadcastId)))
+          .returning({ sessionId: sets.sessionId })
+        return given ? sessionWithId(tx, given.sessionId) : null
+      })
+    },
+
+    async removeBroadcast(id, by, onlyAssignedTo) {
+      if (!isUuid(id)) return null
+      return db.transaction(async (tx) => {
+        await lockSessions(tx)
+        const found = await setAndSession(tx, id)
+        if (!found) return null
+        checkAssigned(found.session, onlyAssignedTo)
+        await tx.update(sets).set({ ...by, youtubeBroadcastId: null }).where(eq(sets.id, id))
+        return sessionWithId(tx, found.session.id)
+      })
+    },
+
+    async pendingBroadcasts(limit) {
+      const rows = await db
+        .select({ videoId: sets.youtubeBroadcastId })
+        .from(sets)
+        .innerJoin(sessions, eq(sessions.id, sets.sessionId))
+        .where(isNotNull(sets.youtubeBroadcastId))
+        .orderBy(sql`${sessions.startAt} desc nulls last`, desc(sets.createdAt))
+        .limit(limit)
+      return rows.map(({ videoId }) => videoId!)
+    },
+
+    async startBroadcasts(videoIds) {
+      return db.transaction(async (tx) => {
+        await lockSessions(tx)
+        const started = await tx.select().from(sets).where(inArray(sets.youtubeBroadcastId, videoIds))
+        const done: Awaited<ReturnType<SessionsStore['startBroadcasts']>> = []
+        for (const { id: setId, youtubeBroadcastId, youtubeVideoId } of started) {
+          const videoId = youtubeBroadcastId!
+          const [taken] = await tx.select({ id: sets.id }).from(sets).where(eq(sets.youtubeVideoId, videoId))
+          const given = youtubeVideoId === null && !taken
+          await tx
+            .update(sets)
+            .set({ youtubeBroadcastId: null, youtubeVideoId: given ? videoId : youtubeVideoId })
+            .where(eq(sets.id, setId))
+          done.push({ setId, videoId, given })
+        }
+        return done
       })
     },
 

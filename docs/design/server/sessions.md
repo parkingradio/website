@@ -81,9 +81,10 @@ A set, as the endpoints below return it, also has:
 | `id` | string | |
 | `createdAt` | string | When the set was added |
 | `createdBy` | string | The email of the team member who added it |
-| `updatedBy`, `updatedAt` | string or null | Who last changed the set (a team member's email), and when. Moving it to another session counts. Status changes don't, nor does making it a staff pick or not, unlisting it or listing it again, nor do changes to its session (e.g. its start changing, or moving the set or another one among the session's sets), a performer being deleted, or one of its applications being deleted |
+| `updatedBy`, `updatedAt` | string or null | Who last changed the set (a team member's email), and when. Moving it to another session counts. Status changes don't, nor does making it a staff pick or not, unlisting it or listing it again, nor do changes to its session (e.g. its start changing, or moving the set or another one among the session's sets), a performer being deleted, one of its applications being deleted, or its broadcast becoming its video |
 | `status` | `"planned"`, `"done"` or `"cancelled"` | See [Status](#status) |
 | `statusUpdatedBy`, `statusUpdatedAt` | string or null | Who last changed the status (a team member's email), and when (see [Status](#status)) |
+| `youtubeBroadcast` | object or null | The live that was created for the set on YouTube from its page, while it hasn't started as far as the server knows, with its video's `id` and `url`, like `youtubeVideo` (see [Links](#links)), which it then becomes: see [Broadcasts, in Video](video.md#broadcasts). It isn't sent when adding or changing the set. Only the team sees it |
 | `cover` | string or null | See [Covers](#covers) |
 | `staffPick` | boolean | Whether the set is a staff pick: see [Staff picks](#staff-picks) |
 | `staffPickUpdatedBy`, `staffPickUpdatedAt` | string or null | Who last made it a staff pick, or not (a team member's email), and when |
@@ -431,7 +432,8 @@ Requests send each of these as a string, or null, or a blank string, when there'
 - A set's `youtubeVideo`: a link to the video on YouTube, as `youtube.com/watch?v=<id>`, `youtu.be/<id>`,
   `youtube.com/live/<id>`, `youtube.com/shorts/<id>` or `youtube.com/embed/<id>`, or the video's id itself, which is 11
   letters, digits, `-` or `_`. The link is reduced to the video's id. It isn't checked against YouTube: only its
-  thumbnail is (see [Covers](#covers)).
+  thumbnail is (see [Covers](#covers)). Giving the set a video takes its `youtubeBroadcast` off, if it has one, while
+  a change that gives it none leaves it.
 
 Parking Radio's public tracks and videos, each with the set it's linked to, if any, are listed by
 [`GET /api/admin/radio/soundcloud-tracks`](radio.md#get-apiadminradiosoundcloud-tracks) and
@@ -468,7 +470,8 @@ the status of a request for the thumbnail: 200 when it has it, and 404 when it d
 while YouTube can't be reached, isn't an answer, and the video keeps its last answer, across restarts too. Answers are
 about videos, whichever set has them. A video is checked when a set is given it: the request waits up to about 3 seconds
 for the answers about the videos of all of its sets together, and saves the sets without them otherwise. It's then
-checked every minute until it has an answer, and again an hour after its last. Apps use `cover` rather than making it
+checked every minute until it has an answer, and again an hour after its last. So is a video that a set gets once its
+broadcast has started, which nothing waits for. Apps use `cover` rather than making it
 from the video, since where covers come from can change.
 
 ## Staff picks

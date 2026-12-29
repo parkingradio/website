@@ -1,11 +1,11 @@
 import { z } from 'zod'
 import { whyUnreachable } from '../api/errors.js'
 import { YOUTUBE_VIDEO_ID, thumbnailUrl } from '../sessions/links.js'
-import { YouTubeRefused, sendToYouTube } from './google.js'
+import { GoogleUnavailable, YouTubeRefused, sendToYouTube } from './google.js'
 
 // A minimal client for the YouTube Data API (https://developers.google.com/youtube/v3/docs), which reads a channel with an
-// access token of its Google login (see docs/design/server/video.md). Each request costs a unit of the daily quota. And
-// whether YouTube has a video's thumbnail, which it's asked without the API (see `hasThumbnail`).
+// access token of its Google login, and creates broadcasts on it (see docs/design/server/video.md). Each request costs a
+// unit of the daily quota. And whether YouTube has a video's thumbnail, which it's asked without the API (see `hasThumbnail`).
 //
 // YouTube's answers are checked against these schemas rather than trusted.
 const REQUEST_TIMEOUT_MS = 10_000
@@ -31,15 +31,18 @@ const PublicVideo = z.object({
   liveStreamingDetails: z.object({ scheduledStartTime: Instant.optional(), actualStartTime: Instant.optional(), actualEndTime: Instant.optional() }).optional(),
 })
 
+const StartedVideo = z.object({ id: z.string(), liveStreamingDetails: z.object({ actualStartTime: z.string().min(1) }) })
+
 // Only the public ones, without the videos YouTube doesn't show anymore, e.g. one deleted since the uploads were read. The
-// others are left out by their status alone, so that nothing else about them can fail the request.
-const PublicVideos = z.object({
-  items: z
-    .array(z.looseObject({ status: z.object({ privacyStatus: z.string() }) }))
-    .transform((videos) => videos.filter(({ status }) => status.privacyStatus === 'public'))
-    .pipe(z.array(PublicVideo))
-    .default([]),
-})
+// others are left out by their status alone, so that nothing else about them can fail the request. And the ids of those
+// whose live has started, even if it has ended since, whatever their status.
+const Videos = z
+  .object({ items: z.array(z.looseObject({ status: z.object({ privacyStatus: z.string() }) })).default([]) })
+  .transform(({ items }) => ({
+    items: items.filter(({ status }) => status.privacyStatus === 'public'),
+    started: items.flatMap((video) => StartedVideo.safeParse(video).data?.id ?? []),
+  }))
+  .pipe(z.object({ items: z.array(PublicVideo), started: z.array(z.string()) }))
 
 // How many videos a page of a playlist, or a request for videos, has at most, as YouTube allows: either costs a unit. And
 // how many pages are read at most, so that a list that never ends fails rather than being read forever. A page of the
@@ -47,14 +50,41 @@ const PublicVideos = z.object({
 export const PAGE_SIZE = 50
 const MAX_PAGES = 100
 
+// How many of the sets' broadcasts are asked about at most, along with the newest uploads, in a request for PAGE_SIZE
+// videos, so that broadcasts that never start don't leave the uploads out.
+export const MAX_PENDING = 25
+
+// How a broadcast is created, so that nothing changes in the studio, where OBS created them before (see "Settings" in
+// docs/design/server/video.md). The latency and the DVR are guesses, which can be changed here.
+const BROADCAST_SETTINGS = {
+  snippet: { categoryId: '10' }, // Music
+  status: { selfDeclaredMadeForKids: false },
+  contentDetails: {
+    latencyPreference: 'normal',
+    enableDvr: true,
+    // As OBS has them when it creates a broadcast and goes live right away.
+    enableAutoStart: true,
+    enableAutoStop: true,
+    monitorStream: { enableMonitorStream: false },
+  },
+}
+// Longer than the other requests': when this one is cut short, the broadcast can be created without anyone knowing.
+const CREATE_TIMEOUT_MS = 30_000
+
+const CreatedBroadcast = z.object({ id: VideoId })
+
 // A video that's live: it has started, and hasn't ended, as YouTube says.
 export type Live = { id: string; title: string; startedAt: Date }
 
 // A live that's scheduled, and hasn't started: when it's scheduled to start, as it was entered on YouTube.
 export type ScheduledLive = { id: string; title: string; scheduledStart: Date }
 
-// What's read of a channel's newest uploads: the public ones that are live, and those that are scheduled.
-export type Uploads = { lives: Live[]; scheduled: ScheduledLive[] }
+// What's read of a channel's newest uploads: the public ones that are live, and those that are scheduled. And, of the
+// sets' broadcasts that were asked about, the ids of those that have started.
+export type Uploads = { lives: Live[]; scheduled: ScheduledLive[]; started: string[] }
+
+// A broadcast to create, scheduled at `start`.
+export type NewBroadcast = { title: string; description: string; start: Date; privacy: 'public' | 'unlisted' }
 
 // A public video of a channel's, as `videos` reads it: when it was published, and when its live started, for a video that
 // was a live, or is one.
@@ -63,11 +93,15 @@ export type ChannelVideo = { id: string; title: string; publishedAt: Date; liveS
 export type YouTube = {
   // The public lives among the PAGE_SIZE newest videos of an uploads playlist. Throws a YouTubeRefused, e.g. a
   // YouTubeTokenRefused, or a GoogleUnavailable, e.g. when YouTube can't be reached, refuses requests for now, or
-  // gives a video's id that isn't one. `signal` cuts the requests short, besides their timeout.
-  uploads(token: string, uploadsPlaylistId: string, signal?: AbortSignal): Promise<Uploads>
+  // gives a video's id that isn't one. `signal` cuts the requests short, besides their timeout. `pending` are the ids of
+  // the sets' broadcasts to ask about, at most MAX_PENDING, which take the place of as many uploads that aren't.
+  uploads(token: string, uploadsPlaylistId: string, options?: { pending?: string[]; signal?: AbortSignal }): Promise<Uploads>
   // Every public video of an uploads playlist, but the lives that are only scheduled, page after page. Throws like
   // `uploads`, and when there are more pages than there should be.
   videos(token: string, uploadsPlaylistId: string): Promise<ChannelVideo[]>
+  // Creates a broadcast, and gives its id, which is its video's. Throws like `uploads`: a YouTubeRefused means that there's
+  // no broadcast, while there can be one after any other error.
+  createBroadcast(token: string, broadcast: NewBroadcast): Promise<string>
   // Whether YouTube has the 1280 × 720 size of the video's thumbnail, at the address of a set's cover (see "Covers" in
   // docs/design/server/sessions.md). Throws when YouTube can't tell, e.g. when it can't be reached, or answers otherwise.
   // `signal` cuts the request short, besides its timeout.
@@ -87,7 +121,7 @@ async function uploadsPage(
   const fields = 'nextPageToken,items/contentDetails/videoId'
   const query = { part: 'contentDetails', playlistId, maxResults: String(PAGE_SIZE), fields, ...(pageToken && { pageToken }) }
   try {
-    const { items, nextPageToken } = await sendToYouTube(token, 'playlistItems', query, PlaylistPage, signal)
+    const { items, nextPageToken } = await sendToYouTube(token, 'playlistItems', query, PlaylistPage, { signal })
     return { ids: (items ?? []).map((item) => item.contentDetails.videoId), nextPageToken }
   } catch (error) {
     if (error instanceof YouTubeRefused && error.code === 'playlistNotFound') return null
@@ -95,19 +129,23 @@ async function uploadsPage(
   }
 }
 
-// The public ones of up to PAGE_SIZE videos.
-async function publicVideos(token: string, ids: string[], signal?: AbortSignal) {
-  return (await sendToYouTube(token, 'videos', { part: VIDEO_PARTS, id: ids.join(','), fields: VIDEO_FIELDS }, PublicVideos, signal)).items
+// The public ones of up to PAGE_SIZE videos, and the ids of those that have started (see `Videos`).
+function readVideos(token: string, ids: string[], signal?: AbortSignal) {
+  return sendToYouTube(token, 'videos', { part: VIDEO_PARTS, id: ids.join(','), fields: VIDEO_FIELDS }, Videos, { signal })
 }
 
 export const youtube: YouTube = {
-  async uploads(token, uploadsPlaylistId, signal) {
-    const ids = (await uploadsPage(token, uploadsPlaylistId, { signal }))?.ids ?? []
-    if (ids.length === 0) return { lives: [], scheduled: [] }
+  async uploads(token, uploadsPlaylistId, { pending = [], signal } = {}) {
+    const uploads = (await uploadsPage(token, uploadsPlaylistId, { signal }))?.ids ?? []
+    const ids = [...new Set([...pending, ...uploads])].slice(0, PAGE_SIZE)
+    if (ids.length === 0) return { lives: [], scheduled: [], started: [] }
 
+    const { items, started } = await readVideos(token, ids, signal)
     const lives: Live[] = []
     const scheduled: ScheduledLive[] = []
-    for (const { id, snippet, liveStreamingDetails: details } of await publicVideos(token, ids, signal)) {
+    for (const { id, snippet, liveStreamingDetails: details } of items) {
+      // A broadcast that was only asked about isn't one of the channel's lives.
+      if (!uploads.includes(id)) continue
       // `liveBroadcastContent` is "upcoming" for a live that's only scheduled, and "none" for any other video, a live that
       // has ended included.
       if (snippet.liveBroadcastContent === 'live' && details?.actualStartTime && !details.actualEndTime) {
@@ -116,7 +154,7 @@ export const youtube: YouTube = {
         scheduled.push({ id, title: snippet.title, scheduledStart: new Date(details.scheduledStartTime) })
       }
     }
-    return { lives, scheduled }
+    return { lives, scheduled, started: started.filter((id) => pending.includes(id)) }
   },
 
   async videos(token, uploadsPlaylistId) {
@@ -136,7 +174,7 @@ export const youtube: YouTube = {
     } while (pageToken)
 
     const videos: z.infer<typeof PublicVideo>[] = []
-    for (let start = 0; start < ids.length; start += PAGE_SIZE) videos.push(...(await publicVideos(token, ids.slice(start, start + PAGE_SIZE))))
+    for (let start = 0; start < ids.length; start += PAGE_SIZE) videos.push(...(await readVideos(token, ids.slice(start, start + PAGE_SIZE))).items)
     return videos
       .filter(({ snippet }) => snippet.liveBroadcastContent !== 'upcoming')
       .map(({ id, snippet, liveStreamingDetails: details }) => ({
@@ -145,6 +183,22 @@ export const youtube: YouTube = {
         publishedAt: new Date(snippet.publishedAt),
         liveStartedAt: details?.actualStartTime ? new Date(details.actualStartTime) : null,
       }))
+  },
+
+  async createBroadcast(token, { title, description, start, privacy }) {
+    const broadcast = {
+      ...BROADCAST_SETTINGS,
+      snippet: { ...BROADCAST_SETTINGS.snippet, title, description, scheduledStartTime: start.toISOString() },
+      status: { ...BROADCAST_SETTINGS.status, privacyStatus: privacy },
+    }
+    const query = { part: 'snippet,status,contentDetails', fields: 'id' }
+    try {
+      return (await sendToYouTube(token, 'liveBroadcasts', query, CreatedBroadcast, { insert: broadcast, timeoutMs: CREATE_TIMEOUT_MS })).id
+    } catch (error) {
+      // The one refusal after which there can be a broadcast, e.g. an earlier request's.
+      if (error instanceof YouTubeRefused && error.code === 'ALREADY_EXISTS') throw new GoogleUnavailable('YouTube says that this broadcast already exists')
+      throw error
+    }
   },
 
   // From the status alone, which a HEAD request gets without the image: 200 when YouTube has it, and 404 when it doesn't,

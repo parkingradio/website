@@ -1503,6 +1503,278 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/admin/sets/{id}/youtube-broadcast/draft": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The title and the description that a set's broadcast on YouTube would have, and which of its performers, or its takeover's collective, have no links */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["BroadcastDraft"];
+                    };
+                };
+                /** @description Default Response */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description Default Response */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description Default Response */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description Default Response */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description Default Response */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ConflictError"];
+                    };
+                };
+                /** @description Default Response */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/sets/{id}/youtube-broadcast": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Creates a set's broadcast on YouTube, which becomes its video once its live has started, and returns its session. A 4xx means that this request created nothing */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["BroadcastFields"];
+                };
+            };
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @enum {boolean} */
+                            ok: true;
+                            session: components["schemas"]["Session"];
+                        };
+                    };
+                };
+                /** @description Default Response */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description Default Response */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description Default Response */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description Default Response */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description Default Response */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ConflictError"];
+                    };
+                };
+                /** @description Default Response */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description Default Response */
+                503: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+            };
+        };
+        /** Takes a set's broadcast off the set, but not off YouTube, and returns its session */
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @enum {boolean} */
+                            ok: true;
+                            session: components["schemas"]["Session"];
+                        };
+                    };
+                };
+                /** @description Default Response */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description Default Response */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description Default Response */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description Default Response */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description Default Response */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+            };
+        };
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/admin/artists": {
         parameters: {
             query?: never;
@@ -4615,6 +4887,26 @@ export interface components {
             redirect?: string;
             unknownClient?: boolean;
         };
+        BroadcastDraft: {
+            /** @constant */
+            ok: true;
+            /** @description The title the server suggests, which can be longer than the 100 characters that YouTube takes */
+            title: string;
+            /** @description The description it suggests */
+            description: string;
+            /** @description The set's performers, then its takeover's collective, that have no links in their profile */
+            withoutLinks: {
+                /** @enum {string} */
+                kind: "artist" | "collective";
+                id: string;
+                name: string;
+            }[];
+        };
+        BroadcastFields: {
+            /** @description On a single line, trimmed */
+            title: string;
+            description: string;
+        };
         CalendarAvailableStretch: {
             /** Format: date-time */
             start: string;
@@ -5299,6 +5591,8 @@ export interface components {
             youtubeVideo: components["schemas"]["SessionLink"] | null;
             /** @description Where the set's track starts in its video, in milliseconds: 0 when they're in sync, or when the set has no video */
             youtubeVideoOffsetMs: number;
+            /** @description The live created for the set on YouTube, from the admin pages, while it hasn't started as far as the server knows: it then becomes its video. Never public */
+            youtubeBroadcast: components["schemas"]["SessionLink"] | null;
             /** @description Its cover's URL, its video's thumbnail on YouTube, or null when it has no video, or YouTube doesn't have it, or it isn't known yet */
             cover: string | null;
             /** @description The applications it comes from, at most one per performer, in the order of their artists among the performers */
@@ -5383,6 +5677,8 @@ export interface components {
             youtubeVideo: components["schemas"]["SessionLink"] | null;
             /** @description Where the set's track starts in its video, in milliseconds: 0 when they're in sync, or when the set has no video */
             youtubeVideoOffsetMs: number;
+            /** @description The live created for the set on YouTube, from the admin pages, while it hasn't started as far as the server knows: it then becomes its video. Never public */
+            youtubeBroadcast: components["schemas"]["SessionLink"] | null;
             /** @description Its cover's URL, its video's thumbnail on YouTube, or null when it has no video, or YouTube doesn't have it, or it isn't known yet */
             cover: string | null;
             /** @description The applications it comes from, at most one per performer, in the order of their artists among the performers */

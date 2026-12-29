@@ -54,6 +54,7 @@ export const storedSet = (names: string[], status: StoredSet['status'] = 'planne
   soundcloudTrackUrl: null,
   youtubeVideoId: null,
   youtubeVideoOffsetMs: 0,
+  youtubeBroadcastId: null,
   updatedBy: null,
   updatedAt: null,
   status,

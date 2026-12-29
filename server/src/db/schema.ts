@@ -365,6 +365,11 @@ export const sets = pgTable(
     soundcloudTrackId: text('soundcloud_track_id'),
     soundcloudTrackUrl: text('soundcloud_track_url'),
     youtubeVideoId: text('youtube_video_id'),
+    // The live that was created for the set on YouTube, by its video's id, until it has started, when it becomes the set's
+    // video (see "Broadcasts" in docs/design/server/video.md). A set never has both, which the server sees to, under the
+    // sessions' lock, rather than a constraint, with which an older image, which doesn't know of broadcasts, would fail to
+    // give the set a video.
+    youtubeBroadcastId: text('youtube_broadcast_id'),
     // Where the set's track starts in its video, in milliseconds, 0 when they're in sync, or when it has no video (see
     // SET_FIELDS).
     youtubeVideoOffsetMs: integer('youtube_video_offset_ms').notNull().default(0),

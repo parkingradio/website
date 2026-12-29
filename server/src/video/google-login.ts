@@ -5,7 +5,7 @@ import { GoogleRefused } from './google.js'
 import type { AccessToken, Google, GoogleClient } from './google.js'
 import type { EnteredClient, GoogleLoginStore, YouTubeLogin } from './google-login-store.js'
 
-// The Google login with which the server reads the YouTube channel, and can act as it: connecting it, disconnecting it, and
+// The Google login with which the server reads the YouTube channel, and acts as it: connecting it, disconnecting it, and
 // getting access tokens with it (see "The login and its client" in docs/design/server/video.md).
 
 // How long an admin has to log in on Google's page.

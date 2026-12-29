@@ -321,8 +321,8 @@ reach a channel of their own, e.g. on a test server, rather than Parking Radio's
 
 ## YouTube
 
-The server reads Parking Radio's YouTube channel, and can act as it, with a Google login, which an admin makes on the
-admin pages (see [Video](design/server/video.md) and
+The server reads Parking Radio's YouTube channel, and creates sets' lives on it, with a Google login, which an admin
+makes on the admin pages (see [Video](design/server/video.md) and
 [Configuration](design/client/admin/configuration.md#connexion-youtube)). Production and the test deployment each have a
 Google Cloud project of their own, so that neither uses the other's daily quota, and disconnecting one doesn't end the
 other's access. In each project, on [Google Cloud](https://console.cloud.google.com):

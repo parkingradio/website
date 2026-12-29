@@ -87,6 +87,8 @@ are shown this week, except:
 - The endpoints of [the YouTube channel's Google login](video.md#the-login-and-its-client): connecting it takes secrets,
   and a browser where its owner logs in, and disconnecting it can only be undone by logging in again.
   `GET /api/admin/video/live`, which is a tool, says whether it's connected, and why the last read failed.
+- The endpoints of [sets' broadcasts](video.md#broadcasts): creating one publishes on the YouTube channel right away, with
+  a text that comes from profiles the public wrote.
 - The endpoints that add, change and remove [calendar feeds](calendar.md#feeds): adding one, or changing it, can send
   its link, which is a secret, and a feed that's removed can only be added again with its link.
   `GET /api/admin/calendar/feeds` and `POST /api/admin/calendar/feeds/refresh`, which reads every feed again, are tools.
