@@ -102,8 +102,8 @@ type Options = {
   environment: string
   // Parking Radio's events, read from RA, which are read again once the bookmarklet saved one it created.
   raEvents: Pick<RaEventsReader, 'invalidate'>
-  // Where Parking Radio's media links come from: its YouTube channel's handle, and its SoundCloud account, each with their
-  // credentials.
+  // Where Parking Radio's media links come from: its YouTube channel's handle, with the channel's Google login, and its
+  // SoundCloud account, with the SoundCloud app's credentials.
   googleLogin: Pick<GoogleLogin, 'saved'>
   soundcloud: Pick<SoundCloudApp, 'credentials'>
 }

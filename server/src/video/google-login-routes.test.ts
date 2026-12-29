@@ -129,7 +129,7 @@ describe('the endpoints of the Google login', () => {
     expect(logs.join('')).not.toContain(CLIENT.clientSecret)
   })
 
-  it('refuse an answer that was already used, or another channel than the one connected, which only the response names', async () => {
+  it('refuse an answer that was already used, or another channel than the one connected, which neither the response nor the logs name', async () => {
     const channel = vi.fn(googleStandIn.channel)
     const { send, start, saved, logs } = await setUp({ channel })
     await send('PUT', CLIENT_URL, CLIENT)
@@ -139,10 +139,7 @@ describe('the endpoints of the Google login', () => {
 
     channel.mockResolvedValueOnce({ id: 'UC_other-channel-0123456', handle: '@madeup', uploadsPlaylistId: 'UU_other-channel-0123456' })
     const other = await send('POST', URL, await start())
-    expect(other.status).toBe(400)
-    expect(other.body.error).toBe(
-      `This Google account's channel is @madeup (UC_other-channel-0123456), not the one connected, @parkingdotradio (${CHANNEL_ID}): disconnect that one first`,
-    )
+    expect(other).toEqual({ status: 400, body: { ok: false, error: "This Google account's channel isn't the one connected: disconnect that one first" } })
     expect(logs.join('')).toContain("This Google account's channel isn't the one connected")
     expect(logs.join('')).not.toMatch(/@madeup|UC_other/)
     expect(saved.login?.channelId).toBe(CHANNEL_ID)

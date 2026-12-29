@@ -29,8 +29,7 @@ live: once a read fails 5 minutes or more after the last one that succeeded, the
 that ends while YouTube can't be read doesn't hold the radio. The next read that succeeds finds it again if it's still
 live. YouTube giving a video id that isn't 11 letters, digits, `-` or `_` counts as a failed read, since clients put the
 id in addresses, and so does a video without its privacy status, since it can't be told whether it's public. Only the
-team sees why the last read of the lives failed, in the `error` of the login and of the live: visitors never see
-YouTube's errors.
+team sees why the last read of the lives failed, in the `error` of the login and of the live.
 
 ## Lives
 
@@ -50,11 +49,11 @@ started, so that how long lives take to be detected can be checked.
 
 ## The channel's videos
 
-The channel's videos are listed by [`GET /api/admin/video/youtube-videos`](#get-apiadminvideoyoutube-videos). Only
-public videos are listed: an unlisted or private video is never listed, so a set linked to one never appears as a
-video's `set`, and it's still given by its link. Nor are the lives that are only scheduled, which aren't recordings
-yet, while a live that has started is, from then on. A video is dated by when its live started, as YouTube says, or, for
-a video that wasn't a live, when it was published.
+The channel's videos are listed by [`GET /api/admin/video/youtube-videos`](#get-apiadminvideoyoutube-videos). An
+unlisted or private video can still be given to a set by its link, but that set then never appears as a video's `set`.
+The lives that are only scheduled aren't listed, since they aren't recordings yet, while a live that has started is,
+from then on. A video is dated by when its live started, as YouTube says, or, for a video that wasn't a live, when it
+was published.
 
 The server reads them from YouTube when they're asked for, and keeps the outcome, successful or not, for 5 minutes, or
 until the channel is connected again. A read costs some of the daily quota of the client's Google Cloud project, about 2
@@ -168,13 +167,12 @@ and the start:
 ## The channel's Google login
 
 The server reads the channel, and acts as it to create broadcasts, with a login of the Google account that owns it. An
-admin connects the channel on the admin pages, which apps can't do: until then, there's no live, and the videos can't be
-listed. The channel's handle, e.g. `@parkingdotradio`, which RA's events link to (see [The event, in Publishing on
-RA](ra-publication.md#the-event)), is only known while it's connected.
+admin connects the channel on the admin pages, which apps can't do. The channel's handle, e.g. `@parkingdotradio`, which
+RA's events link to (see [The event, in Publishing on RA](ra-publication.md#the-event)), is only known while it's
+connected.
 
 The login can stop working, e.g. because the server's access was removed in the Google account. YouTube can't be read
-then, until an admin connects the channel again: the reads of the lives fail (see [Reading YouTube](#reading-youtube)),
-and so does listing the videos.
+then, until an admin connects the channel again.
 
 ## `GET /api/admin/video/live`
 
@@ -183,7 +181,7 @@ Whether the channel is live, and its scheduled lives, as the server last read th
 | Response field | Type | |
 |---|---|---|
 | `ok` | `true` | |
-| `connected` | boolean | Whether the channel is connected. Until it is, no live is detected. Also `true` when the database couldn't be read to tell, which `error` then says |
+| `connected` | boolean | Whether the channel is connected. Also `true` when the database couldn't be read to tell, which `error` then says |
 | `live` | object or null | The live, with its video's `id` and `title` on YouTube, and `startedAt`, when YouTube says it started, as [`GET /api/on-air`](radio.md#get-apion-air) gives it. Null when none is detected, e.g. while no read has succeeded, or once one has failed 5 minutes or more after the last that did (see [Reading YouTube](#reading-youtube)) |
 | `scheduled` | list of objects | The scheduled lives, each with its video's `id` and `title`, and `scheduledStart`, when it's scheduled to start, the soonest first. Empty when there are none |
 | `error` | string or null | Why the last read of the lives failed, or null when it succeeded, or while the channel isn't connected (see [Reading YouTube](#reading-youtube)). Only kept in memory, like the rest |
@@ -312,13 +310,9 @@ alerted right away (see [Alerts](../../deployment.md#alerts)). YouTube refusing 
 if it refused the access token, the reads of the lives have it replaced within about a minute.
 
 In development and in tests, `YOUTUBE_STAND_IN` has the server use stand-ins for YouTube and Google instead, so that
-nothing reaches them (see "YouTube" in the [README](../../../README.md#youtube)). Any client in the right format is
-accepted, and connecting skips Google's page, for a login that's always of Parking Radio's channel. Lives are simulated
-through endpoints that only exist with the stand-in, with videos of their own, or with a real YouTube video, so that the
-site can play it. A broadcast that's created is one of the scheduled lives, whatever its privacy. The channel's videos
-are then a sample of Parking Radio's, `STAND_IN_VIDEOS` in `server/src/video/stand-in-videos.ts`, and the simulated
-lives that have started. Only the videos of `STAND_IN_VIDEOS`, which are real, have thumbnails (see [Covers, in
-Sessions](sessions.md#covers)).
+nothing reaches them (see "YouTube" in the [README](../../../README.md#youtube)). Lives are then simulated, through
+endpoints that only exist with the stand-in, and a broadcast that's created is one of the scheduled lives, whatever its
+privacy.
 
 ## Connecting
 
@@ -397,9 +391,8 @@ fails: connecting then starts again from
 Fails with 400 (`state` isn't one that was given to this admin in the last 15 minutes, or was already used, the client's
 ID changed since, Google refuses the code or the client, or gives no refresh token, the scope wasn't allowed, YouTube
 refuses to give the account's channel, e.g. because its API isn't enabled for the client's Google Cloud project, the
-account has no channel, or its channel isn't the one already connected: the error has both channels' handles and ids, but
-not the logs, since the account can be someone's own) or 503 (Google or YouTube can't be reached, or refuses requests for
-now).
+account has no channel, or its channel isn't the one already connected) or 503 (Google or YouTube can't be reached, or
+refuses requests for now).
 
 ## `DELETE /api/admin/video/google-login`
 

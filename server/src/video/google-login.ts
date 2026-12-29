@@ -13,16 +13,8 @@ export const START_LASTS_MS = 15 * 60 * 1000
 // Access tokens last an hour. They're renewed a little before they expire, so that one doesn't expire mid-request.
 const TOKEN_RENEWAL_MARGIN_MS = 5 * 60 * 1000
 
-// The channel can't be connected, for a reason that isn't Google's, which the message says. `logged` is what the logs say
-// instead, when the message names an account that isn't Parking Radio's.
-export class CannotConnect extends Error {
-  constructor(
-    message: string,
-    readonly logged = message,
-  ) {
-    super(message)
-  }
-}
+// The channel can't be connected, for a reason that isn't Google's, which the message says.
+export class CannotConnect extends Error {}
 
 export type GoogleLogin = {
   // Where Google sends the browser back.
@@ -105,13 +97,8 @@ export function googleLogin({ google, store, siteOrigin, log }: Options): Google
         const { accessToken, refreshToken } = await google.exchange(client, { code, verifier: start.verifier, redirectAddress })
         const channel = await google.channel(accessToken.value)
         if (!channel) throw new CannotConnect('This Google account has no YouTube channel')
-        if (login && login.channelId !== channel.id) {
-          const named = ({ id, handle }: { id: string; handle: string | null }) => (handle ? `${handle} (${id})` : id)
-          throw new CannotConnect(
-            `This Google account's channel is ${named(channel)}, not the one connected, ${named({ ...login, id: login.channelId })}: disconnect that one first`,
-            "This Google account's channel isn't the one connected",
-          )
-        }
+        // Without naming it, since the account can be someone's own, and the logs have the message too.
+        if (login && login.channelId !== channel.id) throw new CannotConnect("This Google account's channel isn't the one connected: disconnect that one first")
         await store.saveLogin({
           refreshToken,
           channelId: channel.id,

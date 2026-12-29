@@ -1,16 +1,15 @@
 import { randomBytes } from 'node:crypto'
 import { STAND_IN_VIDEOS } from './stand-in-videos.js'
-import { PAGE_SIZE } from './youtube.js'
 import type { ChannelVideo, Live, ScheduledLive, YouTube } from './youtube.js'
 
 // What the server uses in place of YouTube with YOUTUBE_STAND_IN, e.g. in development and in tests, so that nothing
 // reaches YouTube (see "YouTube" in the README). It takes any access token, and has no uploads until it has lives. Lives
 // are simulated: they can be scheduled, started and ended (see `scheduleLive`, `startLive` and `endLive`), each with a
-// video of its own, with a made-up id, or a real video's, so that the site can play it, which goes at the top of the
-// uploads when it's scheduled, and again when it starts, as on YouTube. They're only kept in memory. The broadcasts created
-// for sets are scheduled lives too, whatever their privacy, though in development they're unlisted: they'd otherwise never be
-// on the radio there. The channel's videos are those of STAND_IN_VIDEOS, which aren't lives anymore, and the lives that have started. Only the videos of
-// STAND_IN_VIDEOS, which are real, have thumbnails, so that pages only load sets' covers that YouTube has.
+// video of its own, with a made-up id, or a real video's, so that the site can play it. They're only kept in memory. The
+// broadcasts created for sets are scheduled lives too, whatever their privacy, though in development they're unlisted:
+// they'd otherwise never be on the radio there. The channel's videos are those of STAND_IN_VIDEOS, which aren't lives
+// anymore, and the lives that have started. Only the videos of STAND_IN_VIDEOS, which are real, have thumbnails, so that
+// pages only load sets' covers that YouTube has.
 
 export type YouTubeStandIn = YouTube & {
   // Schedules a live, a day after the last one scheduled, or after now, and gives its video's id and title.
@@ -41,8 +40,9 @@ export function youTubeStandIn(now = () => new Date()): YouTubeStandIn {
   const videos: Video[] = []
   let made = 0
 
-  // A video of its own for a live, at the top of the uploads, unless it's given one: its id is 11 characters, as YouTube's
-  // are, and random, since sets keep the ids of theirs once the server restarts.
+  // A video of its own for a live, unless it's given one: its id is 11 characters, as YouTube's are, and random, since sets
+  // keep the ids of theirs once the server restarts. The newest goes first, since `videos()` only gives the first live of
+  // each video.
   function newLive({ id, title }: { id?: string; title?: string } = {}): Video {
     made += 1
     const video = { id: id ?? randomBytes(8).toString('base64url'), title: title ?? `Stand-in live ${made}` }
@@ -61,10 +61,9 @@ export function youTubeStandIn(now = () => new Date()): YouTubeStandIn {
 
   return {
     async uploads(_token, _uploadsPlaylistId, { pending = [] } = {}) {
-      const read = videos.slice(0, PAGE_SIZE)
       return {
-        lives: read.filter(isLive).map(({ id, title, startedAt }) => ({ id, title, startedAt })),
-        scheduled: read.filter(isScheduled).map(({ id, title, scheduledStart }) => ({ id, title, scheduledStart })),
+        lives: videos.filter(isLive).map(({ id, title, startedAt }) => ({ id, title, startedAt })),
+        scheduled: videos.filter(isScheduled).map(({ id, title, scheduledStart }) => ({ id, title, scheduledStart })),
         started: pending.filter((id) => videos.some((video) => video.id === id && video.startedAt !== undefined)),
       }
     },
@@ -104,9 +103,6 @@ export function youTubeStandIn(now = () => new Date()): YouTubeStandIn {
       const scheduled = videos.filter(isScheduled).sort((a, b) => a.scheduledStart.getTime() - b.scheduledStart.getTime())
       const video = (videoId === undefined ? scheduled[0] : scheduled.find(({ id }) => id === videoId)) ?? newLive({ id: videoId })
       video.startedAt = now()
-      // At the top of the uploads, as YouTube puts it when it starts.
-      videos.splice(videos.indexOf(video), 1)
-      videos.unshift(video)
       return { id: video.id, title: video.title! }
     },
 

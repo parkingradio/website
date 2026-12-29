@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { STAND_IN_VIDEOS } from './stand-in-videos.js'
-import { BROADCAST_DEFAULTS, PAGE_SIZE } from './youtube.js'
+import { BROADCAST_DEFAULTS } from './youtube.js'
 import { youTubeStandIn } from './youtube-stand-in.js'
 
 // The stand-in for YouTube (see "YouTube" in the README), which tests and developers drive.
@@ -10,7 +10,7 @@ const DAY_MS = 24 * 60 * 60 * 1000
 const TOKEN = 'any-token'
 
 describe('the stand-in for YouTube', () => {
-  it('schedules lives a day apart, each with a video of its own at the top of the uploads', async () => {
+  it('schedules lives a day apart, each with a video of its own', async () => {
     const standIn = youTubeStandIn(() => NOW)
     expect(await standIn.uploads(TOKEN, 'UU')).toEqual({ lives: [], scheduled: [], started: [] })
 
@@ -84,29 +84,6 @@ describe('the stand-in for YouTube', () => {
     expect(await standIn.deleteBroadcast(TOKEN, started)).toBe('started')
 
     expect(await standIn.uploads(TOKEN, 'UU')).toMatchObject({ lives: [{ id: started }], scheduled: [] })
-  })
-
-  it('puts a scheduled live at the top of the uploads once it starts, as YouTube does', async () => {
-    const standIn = youTubeStandIn(() => NOW)
-    const first = standIn.scheduleLive().id
-    // Enough after it that it's no longer among the newest uploads.
-    for (let i = 0; i < PAGE_SIZE; i++) standIn.scheduleLive()
-    expect((await standIn.uploads(TOKEN, 'UU')).scheduled.map(({ id }) => id)).not.toContain(first)
-
-    expect(standIn.startLive().id).toBe(first)
-
-    expect((await standIn.uploads(TOKEN, 'UU')).lives).toMatchObject([{ id: first }])
-  })
-
-  it('only gives the newest uploads, as YouTube is read', async () => {
-    const standIn = youTubeStandIn(() => NOW)
-    const first = standIn.startLive().id
-    for (let i = 0; i < PAGE_SIZE; i++) standIn.scheduleLive()
-
-    const { lives, scheduled } = await standIn.uploads(TOKEN, 'UU')
-    expect(lives).toEqual([])
-    expect(scheduled).toHaveLength(PAGE_SIZE)
-    expect(scheduled.map(({ id }) => id)).not.toContain(first)
   })
 
   it("lists its videos as the channel's, and the lives that have started, but not those that are only scheduled", async () => {

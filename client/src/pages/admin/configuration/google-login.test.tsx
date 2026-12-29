@@ -28,7 +28,7 @@ const CONNECTED: Login = { ...UNCONNECTED, login }
 const NONE = "Aucune chaîne connectée : aucun direct n'est détecté, et aucune vidéo n'est listée."
 
 const button = (name: string) => screen.getByRole('button', { name })
-const renderLogin = () => render(<GoogleLogin onChanged={() => {}} />)
+const renderLogin = () => render(<GoogleLogin />)
 
 describe('The Google login of the YouTube channel', () => {
   let go: ReturnType<typeof vi.spyOn>
