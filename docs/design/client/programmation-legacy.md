@@ -22,8 +22,9 @@ Each event shows its date, and:
   studio.
 - Its lineup, the event's `lineup` (see [Events](../server/events.md#whats-public)). A synth meetup without one that
   isn't cancelled shows "OPEN JAM", as on RA, and any other event without one shows no lineup.
-- Its flyer, at its 320-pixel size (see [Photos](../server/artists.md#photos)), downloaded once it's about to come into
-  view, and shown as a small square thumbnail, cropped from the middle. Events without a flyer get a plain placeholder.
+- Its flyer, at its 320-pixel size (see [Public sizes](../server/images.md#public-sizes)), downloaded once it's about to
+  come into view, and shown as a small square thumbnail, cropped from the middle. Events without a flyer get a plain
+  placeholder.
 
 When the event has an event on RA, its flyer, title and a "voir sur RA ↗" button link to it. Otherwise, neither its flyer
 nor its title is a link, and there's no button.

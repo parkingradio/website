@@ -22,7 +22,7 @@ readonly PHOTO="$(mktemp)"
 readonly EMPTY="$(mktemp)"
 readonly CUT="$(mktemp)"
 # Other photos, unlike any that another check keeps, since one that's the same as a photo that's kept is kept once (see
-# "Photos" in docs/design/server/artists.md).
+# "Storage" in docs/design/server/images.md).
 readonly OTHER="$(mktemp)"
 readonly THIRD="$(mktemp)"
 trap 'rm -f "$PHOTO" "$EMPTY" "$CUT" "$OTHER" "$THIRD"' EXIT

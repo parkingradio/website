@@ -480,8 +480,8 @@ export function day(offset: number): string {
 }
 
 // A photo: a square PNG of one colour, e.g. "#e4572e", between the widths of the sizes the server makes of it, 320 and
-// 1280 pixels, so that one is smaller than the photo, and the other isn't larger (see "Photos" in
-// docs/design/server/artists.md).
+// 1280 pixels, so that one is smaller than the photo, and the other isn't larger (see "Sizes" in
+// docs/design/server/images.md).
 function photo(colour: string): Blob {
   const SIZE = 640
   const pixel = Buffer.from(colour.slice(1), 'hex')

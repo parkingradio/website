@@ -281,7 +281,7 @@ Each deployment gets a private S3 bucket for the files only the app reads and wr
 assets. The bucket is versioned and keeps the previous versions of files for as long as the database's backups
 are kept.
 
-Photos and flyers are kept there with their sizes (see [Photos](design/server/artists.md#photos)). Whenever the server
+Photos and flyers are kept there with their sizes (see [Sizes](design/server/images.md#sizes)). Whenever the server
 starts, it makes, in the background, the sizes that the photos and flyers it keeps don't have, e.g. the first time an
 image with new sizes is deployed: until it's done, pages show those as missing images. Its log (see
 [Logs](#logs)) says:

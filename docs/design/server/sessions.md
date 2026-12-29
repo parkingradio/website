@@ -248,12 +248,13 @@ one that's planned can have sets that are done.
 A session is prepared behind the scenes, then announced, which makes it public, as an event, with its sets, which are
 then public on their own too, except the unlisted ones (see [Unlisted sets](#unlisted-sets)), and makes public the
 profiles and photos of its sets' performers, and of the collective whose takeover it is, with its members (see
-[Events](events.md)). Un-announcing it makes them private again, unless something else makes them public, though the
-sizes of photos and flyers that were already fetched can still be shown (see [Photos](artists.md#photos)). A new session
-isn't announced. Whether it's announced doesn't depend on its status, e.g. a cancelled session can stay announced. Only
-a session with a start can be announced, and an announced session's start can't be removed until it's un-announced,
-which it always can be: requests that would leave an announced session without a start fail with 400
-(`"An announced session has a start"`), even when they're sent at the same time.
+[Events](events.md)). Un-announcing it makes them private again, unless something else makes them public, though
+[copies of its flyer and of those photos](images.md#public-sizes) can last: up to 4 hours in shared caches, e.g.
+Cloudflare's, and for good in the browsers that already have them. A new session isn't announced. Whether it's announced
+doesn't depend on its status, e.g. a cancelled session can stay announced. Only a session with a start can be announced,
+and an announced session's start can't be removed until it's un-announced, which it always can be: requests that would
+leave an announced session without a start fail with 400 (`"An announced session has a start"`), even when they're sent
+at the same time.
 
 ## Performers
 
@@ -403,18 +404,17 @@ become its own, and stop following its type.
 
 ## Flyers
 
-A session can have a flyer, an image, which follows the same rules as an artist's photo (see
-[Photos](artists.md#photos)): it's a JPEG, PNG or WebP image of up to 10 MB, whose type is checked from its contents,
-that can be read, and kept in the app's private files, with the same sizes. It's deleted, with its sizes, once no
-session has it anymore: removing or replacing a session's flyer, or deleting the session, never removes it from another
-session that has the same, e.g. the same flyer for every session of a month. It's sent along with the session's fields
-when it's added (see [`POST /api/admin/sessions`](#post-apiadminsessions)), or on its own, with
-[`PUT /api/admin/sessions/:id/flyer`](#put-apiadminsessionsidflyer), which gives the session a flyer or replaces
-its own, and it's removed with [`DELETE /api/admin/sessions/:id/flyer`](#delete-apiadminsessionsidflyer): changing
-the session's fields never changes it. The MCP server's tools can't send one, so a session added with a tool has none,
-but they can remove one. The sizes of an announced session's flyer are public, as its event's (see [Events](events.md)),
-and browsers and shared caches can keep them as long as those of photos (see [Photos](artists.md#photos)), even once
-it's un-announced, or its flyer replaced or removed.
+A session can have a flyer, which follows [the rules of every image](images.md). It's sent along with the session's
+fields when it's added (see [`POST /api/admin/sessions`](#post-apiadminsessions)), or on its own, with
+[`PUT /api/admin/sessions/:id/flyer`](#put-apiadminsessionsidflyer), which gives the session a flyer or replaces its
+own, and it's removed with [`DELETE /api/admin/sessions/:id/flyer`](#delete-apiadminsessionsidflyer): changing the
+session's fields never changes it. The MCP server's tools can't send one, so a session added with a tool has none, but
+they can remove one. It's deleted once no session has it anymore: removing or replacing a session's flyer, or deleting
+the session, never removes it from another session that has the same, e.g. the same flyer for every session of a month.
+
+The public gets the flyer of an announced session, as its event's (see [Events](events.md)), at most 1280 pixels wide,
+and without its metadata, never as it was sent. Once the session is un-announced, or once its flyer is replaced or
+removed, public responses stop giving it right away, but copies of it can last (see [Announced](#announced)).
 
 ## Links
 
@@ -542,40 +542,35 @@ Fails with 404 when there's no such session.
 
 ## `GET /api/admin/sessions/:id/flyer`
 
-Responds like [`GET /api/admin/artists/:id/photo`](artists.md#get-apiadminartistsidphoto), which takes the same
-`width`, with the session's flyer, one of its sizes, or a 304, and fails like it, with 404 when there's no such session,
-when it has no flyer, or when its flyer is missing.
+Responds with a session's flyer, as it was sent, or, with `width`, one of its sizes (see
+[Getting an image, in Images](images.md#getting-an-image), which also has its other errors). Fails with 404 when there's
+no such session.
 
 ## `PUT /api/admin/sessions/:id/flyer`
 
-Gives a session a flyer, or replaces its flyer, and changes nothing else. It's `multipart/form-data`, with one part,
-`flyer`, the flyer (see [Flyers](#flyers)). A few other fields or files are ignored, but a second flyer isn't: the
-request fails. The flyer it replaces is deleted unless another session has it (see [Flyers](#flyers)). It sets the
-session's `updatedBy` and `updatedAt`, since its flyer is part of it.
+Gives a session a flyer, or replaces its flyer, with the part `flyer` (see
+[Sending and removing an image, in Images](images.md#sending-and-removing-an-image), which also has its other errors).
 
 | Response field | Type | |
 |---|---|---|
 | `ok` | `true` | |
 | `session` | session | As it is then, with its sets |
 
-Fails with 400 when the request is malformed, has no flyer, or the flyer isn't a JPEG, PNG or WebP image that can be
-read (see [Flyers](#flyers)), 404 when there's no such session, and 413 when the flyer is larger than 10 MB.
+Fails with 404 when there's no such session.
 
 ## `DELETE /api/admin/sessions/:id/flyer`
 
-Removes a session's flyer, which is deleted unless another session has it, and changes nothing else. It sets the
-session's `updatedBy` and `updatedAt` (see [Changes, in Conventions](README.md#conventions)). Responds like
-[`PUT /api/admin/sessions/:id/flyer`](#put-apiadminsessionsidflyer), with the session as it is then. Fails with
-404 when there's no such session.
+Removes a session's flyer (see [Sending and removing an image, in Images](images.md#sending-and-removing-an-image)).
+Responds like [`PUT /api/admin/sessions/:id/flyer`](#put-apiadminsessionsidflyer), with the session as it is then. Fails
+with 404 when there's no such session.
 
 ## `POST /api/admin/sessions`
 
-Adds a session, as `"planned"`, with the sets it's sent, if any. It's `multipart/form-data`, like
-[`POST /api/admin/artists`](artists.md#post-apiadminartists), with two parts: `session`, the session's fields as
-JSON, in a field rather than a file, which are its `start`, `durationMinutes`, `type`, `takeover`, `application`,
-`name`, `raEvent`, `description` and `assignees`, as above, none of them left out, along with `sets`, which can be left
-out, and `flyer`, its flyer, which can be left out. A few other fields or files are ignored, but a second flyer isn't:
-the request fails. The `session` part can be up to 1 MB: with a larger one, the request is malformed.
+Adds a session, as `"planned"`, with the sets it's sent, if any. It's `multipart/form-data`, with two parts (see
+[Sending and removing an image, in Images](images.md#sending-and-removing-an-image)): `session`, the session's fields,
+which are its `start`, `durationMinutes`, `type`, `takeover`, `application`, `name`, `raEvent`, `description` and
+`assignees`, as above, none of them left out, along with `sets`, which can be left out, and `flyer`, its flyer, which
+can be left out. The `session` part can be up to 1 MB: with a larger one, the request is malformed.
 
 `sets` is a list of sets, each as [`POST /api/admin/sessions/:id/sets`](#post-apiadminsessionsidsets) takes it,
 refusing the fields it doesn't take, which are added in order, as that endpoint would add each one right after the
@@ -592,9 +587,9 @@ Fails with:
 
 | Status | When |
 |---|---|
-| 400 | The request is malformed, a field isn't valid, the session would end after the start of the year 3000 (see [Times](#times)), the session's `takeover` doesn't go with its `type`, a session of type `"other"` has no `name`, the takeover's collective doesn't exist, the application doesn't exist, doesn't go with the session, or is rejected (see [Applications](#applications)), `raEvent` isn't one of the links above, an assignee isn't a team member who has accepted their invite (see [Assignees](#assignees)), the flyer isn't a JPEG, PNG or WebP image that can be read (see [Flyers](#flyers)), or one of the sets would fail with 400 |
+| 400 | The request is malformed, a field isn't valid, the session would end after the start of the year 3000 (see [Times](#times)), the session's `takeover` doesn't go with its `type`, a session of type `"other"` has no `name`, the takeover's collective doesn't exist, the application doesn't exist, doesn't go with the session, or is rejected (see [Applications](#applications)), `raEvent` isn't one of the links above, an assignee isn't a team member who has accepted their invite (see [Assignees](#assignees)), the flyer isn't a JPEG, PNG or WebP image that can be read (see [Accepted images, in Images](images.md#accepted-images)), or one of the sets would fail with 400 |
 | 409 | The session would overlap another one, which is in `session` (see [Rules](#rules)), or one of the sets would fail with 409, with what's in the way, or, when that's another set of the list, its place in `sets`, `otherSetIndex` |
-| 413 | The flyer is larger than 10 MB |
+| 413 | The flyer is too large |
 | 503 | One of the sets' tracks has to be resolved, and SoundCloud can't be reached, or answers unexpectedly |
 
 Only an error about one of the sets has `setIndex`: that set's place in `sets`, from 0. When it fails, nothing is saved.

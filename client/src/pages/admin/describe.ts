@@ -140,8 +140,8 @@ export function flyerUrl({ id, updatedAt, createdAt }: { id: string; updatedAt: 
 }
 
 // The address of the size that pages show of a photo or a flyer whose address is `url`, as `photoUrl` or `flyerUrl` give
-// it: it's never shown as it was sent, which can be much larger, but pages link to it (see "Photos" in
-// docs/design/server/artists.md).
+// it: it's never shown as it was sent, which can be much larger, but pages link to it (see "Getting an image" in
+// docs/design/server/images.md).
 export function shownUrl(url: string): string {
   return `${url}&width=1280`
 }

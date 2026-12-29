@@ -32,7 +32,7 @@ function lineup(event: Schema<'Event'>): string[] {
 }
 
 // The public events, the announced sessions. Their flyers come from our server, at their smallest size, for thumbnails,
-// at the URL the event gives (see "Public profiles" in docs/design/server/artists.md).
+// at the URL the event gives (see "Public sizes" in docs/design/server/images.md).
 export function eventsListing(data: Schema<'Events'>): Listing {
   const row = (event: Schema<'Event'>): Row => ({
     id: event.id,

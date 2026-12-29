@@ -71,14 +71,18 @@ is, but changing its members then takes at least one member again. Its other fie
 
 ## Photos
 
-A collective's photo is optional, and follows the same rules as an artist's (see [Photos](artists.md#photos)): it's
-sent, replaced and removed the same way, with [`POST /api/admin/collectives`](#post-apiadmincollectives), and
-[`PUT /api/admin/collectives/:id/photo`](#put-apiadmincollectivesidphoto) and
-[`DELETE /api/admin/collectives/:id/photo`](#delete-apiadmincollectivesidphoto), served at the same sizes, and
-deleted the same way, with its sizes, once no collective has it anymore: removing or replacing a collective's photo, or
-deleting the collective, never removes it from another collective that has the same. The public gets its sizes while
-a public collective has it, and browsers and shared caches can keep them as long as an artist's, even once the
-collective is private again, or its photo is replaced or removed.
+A collective's photo is optional, and follows [the rules of every image](images.md). It's sent with the collective's
+profile when the collective is added (see [`POST /api/admin/collectives`](#post-apiadmincollectives)), or on its own,
+with [`PUT /api/admin/collectives/:id/photo`](#put-apiadmincollectivesidphoto), which replaces the collective's photo,
+if it has one, and it's removed with [`DELETE /api/admin/collectives/:id/photo`](#delete-apiadmincollectivesidphoto):
+changing the collective's profile never changes its photo. The MCP server's tools can't send a photo, but they can
+remove one. It's deleted once no collective has it anymore: removing or replacing a collective's photo, or deleting the
+collective, never removes it from another collective that has the same.
+
+The public gets the photo of a public collective (see [Public profiles](#public-profiles)) at most 1280 pixels wide, and
+without its metadata, e.g. where it was taken, never as it was sent. Once the collective is private again, or once its
+photo is replaced or removed, its public profile stops giving it right away, but copies of it can last: up to 4 hours in
+shared caches, e.g. Cloudflare's, and for good in the browsers that already have it.
 
 ## Public profiles
 
@@ -89,10 +93,9 @@ it has another takeover that's an event. Every other collective is private: ther
 the public endpoints fail with 404 for a private collective, as for one that doesn't exist.
 
 A collective's public profile has its `id`, `name`, `country`, `city`, `description` and `links`, as the team endpoints
-give them, `members`, its members, in order, each with their `id` and `name`, and `photo`, where the public gets the
-sizes of its photo, by width, like an artist's (see [Public profiles, in Artists](artists.md#public-profiles)), e.g.
-`/api/collectives/photos/<sha256>/w320.v2.webp`, or null when it has none. Never its contact's email or phone, or who
-added or changed it.
+give them, `members`, its members, in order, each with their `id` and `name`, and `photo`, the URLs of
+[the sizes of its photo](images.md#public-sizes), by width, or null when it has none. Never its contact's email or
+phone, or who added or changed it.
 
 ## `GET /api/admin/collectives`
 
@@ -113,36 +116,42 @@ Fails with 404 when there's no such collective.
 
 ## `GET /api/admin/collectives/:id/photo`
 
-Responds like [`GET /api/admin/artists/:id/photo`](artists.md#get-apiadminartistsidphoto), which takes the same
-`width`, with the collective's photo, one of its sizes, or a 304, and fails like it, with 404 when there's no such
-collective, when it has no photo, or when its photo is missing.
+Responds with a collective's photo, as it was sent, or, with `width`, one of its sizes (see
+[Getting an image, in Images](images.md#getting-an-image), which also has its other errors). Fails with 404 when there's
+no such collective.
 
 ## `PUT /api/admin/collectives/:id/photo`
 
-Gives a collective a photo, or replaces its photo, like
-[`PUT /api/admin/artists/:id/photo`](artists.md#put-apiadminartistsidphoto), and responds like it, with
-`collective`, as it is then, rather than `artist`. Fails like it, with 404 when there's no such collective.
+Gives a collective a photo, or replaces its photo, with the part `photo` (see
+[Sending and removing an image, in Images](images.md#sending-and-removing-an-image), which also has its other errors).
+
+| Response field | Type | |
+|---|---|---|
+| `ok` | `true` | |
+| `collective` | collective | As it is then |
+
+Fails with 404 when there's no such collective.
 
 ## `DELETE /api/admin/collectives/:id/photo`
 
-Removes a collective's photo, like
-[`DELETE /api/admin/artists/:id/photo`](artists.md#delete-apiadminartistsidphoto), and responds like
-[`PUT /api/admin/collectives/:id/photo`](#put-apiadmincollectivesidphoto). Fails with 404 when there's no such
-collective.
+Removes a collective's photo (see [Sending and removing an image, in Images](images.md#sending-and-removing-an-image)).
+Responds like [`PUT /api/admin/collectives/:id/photo`](#put-apiadmincollectivesidphoto), with the collective as it is
+then. Fails with 404 when there's no such collective.
 
 ## `POST /api/admin/collectives`
 
-Adds a collective, and creates the members it sends by name. It takes a request like
-[`POST /api/admin/artists`](artists.md#post-apiadminartists), with the profile in a `collective` part rather than
-`artist`.
+Adds a collective, and creates the members it sends by name. It's `multipart/form-data`, with two parts: `collective`,
+the profile, and `photo`, the collective's photo, which can be left out (see
+[Sending and removing an image, in Images](images.md#sending-and-removing-an-image)).
 
 | Response field | Type | |
 |---|---|---|
 | `ok` | `true` | |
 | `collective` | collective | As it was added |
 
-Fails with 400 (an invalid profile or photo, a member who isn't an artist, or a malformed request), 409 (another collective
-has that email) or 413 (a photo larger than 10 MB). When it fails, nothing is created.
+Fails with 400 (an invalid profile or photo, including one that can't be read, see
+[Accepted images, in Images](images.md#accepted-images), a member who isn't an artist, or a malformed request), 409
+(another collective has that email) or 413 (a photo that's too large). When it fails, nothing is created.
 
 ## `PATCH /api/admin/collectives/:id`
 
@@ -172,7 +181,6 @@ Fails with 404 when there's no such collective, or when it's private.
 
 ## `GET /api/collectives/photos/:image/:size`
 
-Responds with a size of a photo that a public collective has, at the URL that its public profile gives, like
-[`GET /api/artists/photos/:image/:size`](artists.md#get-apiartistsphotosimagesize), with the same caching, and fails like
-it, with 404 when no public collective has that photo, when `:size` isn't the name of one of its sizes, or when that size
-is missing. It's only served as a collective's photo: not because an artist or an event has the same image.
+Responds with a size of a photo that a public collective has, at the URL that its public profile gives (see
+[Public profiles](#public-profiles)), while any public collective has that photo. What it responds with, how long that
+can be kept, and its errors are in [Public sizes, in Images](images.md#public-sizes).

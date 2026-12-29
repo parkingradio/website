@@ -5,8 +5,8 @@ import { RA_FLYER_MAX_BYTES, UnreadablePhoto, makeSizes, raFlyer } from './image
 import type { PhotoWidth } from './sizes.js'
 import { TEST_COLOUR, UNREADABLE_JPEG, colourTestImages, expectColour, testImage, watchDecoding, wideGamutTestImages } from './test-photos.js'
 
-// What photos and flyers are served as, and flyers sent to RA as, made from real images (see "Photos" in
-// docs/design/server/artists.md, and "The flyer" in docs/design/server/ra-publication.md).
+// What photos and flyers are served as, and flyers sent to RA as, made from real images (see "Sizes" in
+// docs/design/server/images.md, and "The flyer" in docs/design/server/ra-publication.md).
 
 // For the tests that go through the largest images: in CI, alongside the other test files, they can take about as long
 // as vitest's default timeout of 5 s.

@@ -23,9 +23,9 @@ import { eventsStore } from './store.js'
 import type { EventsStore } from './store.js'
 
 // What's public, against a real database: the events, which are the announced sessions, and the artists and collectives
-// they make public, with their photos and flyers (see docs/design/server/events.md, and "Public profiles" in artists.md
-// and collectives.md). Sessions, artists and collectives are added and changed through the team endpoints, and the
-// public ones are asked without a session.
+// they make public, with their photos and flyers (see docs/design/server/events.md, "Public profiles" in artists.md and
+// collectives.md, and "Public sizes" in images.md). Sessions, artists and collectives are added and changed through the
+// team endpoints, and the public ones are asked without a session.
 
 // The photos and flyers, as the bucket would keep them, by key, named with 64 hex digits, which the database takes as
 // keys made from their content (see `contentKey` in db/schema.ts).

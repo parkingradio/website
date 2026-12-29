@@ -14,8 +14,8 @@ import { PHOTO_WIDTHS, sizeKey } from './sizes.js'
 import type { Photos } from './store.js'
 import { keptFiles, testImage, watchDecoding } from './test-photos.js'
 
-// Making the sizes that the photos and flyers the server keeps don't have, when it starts (see "Photos" in
-// docs/design/server/artists.md).
+// Making the sizes that the photos and flyers the server keeps don't have, when it starts (see "Sizes" in
+// docs/design/server/images.md).
 
 describe('sizesBackfill', () => {
   let directory: string
