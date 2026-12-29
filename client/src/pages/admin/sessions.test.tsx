@@ -8,7 +8,7 @@ import { setsWithSession } from '../../session-fields'
 import type { Session, StudioSet } from '../../session-fields'
 import { CONFIG, clearUnreadable, dayInput, expectBetween, expectBusy, expectUnavailable, expectUsable, held, jsonBody, lineUnder, loggedInAs, mockFetch, moveWithKeyboard, named, requestsTo, shownTime, spaced, timeField, timeParts, trackScrolling, typeTime, typeUnreadable, visibleText } from '../../test-utils'
 import type { Body } from '../../test-utils'
-import { ADMINS, APPLICATIONS, APPLICATIONS_LIST, ARTISTS, AURORE, BRUME, CYAN, CYAN_SET, LOGGED_IN, ONDES, PAGE, SESSION, SET, SET_PAGE, UNDATED, admin, application, applicationPicker, applicationValue, artist, duration, durationValues, foldedGenres, options, pasteLink, performance, pick, pinnedGenres, recordingField, recordingShown, studioSet, unavailableOptions, unfold, withStatus } from './sessions-test-data'
+import { ADMINS, APPLICATIONS, APPLICATIONS_LIST, ARTISTS, AURORE, BROADCAST, BRUME, CYAN, CYAN_SET, LOGGED_IN, ONDES, PAGE, SESSION, SET, SET_PAGE, UNDATED, admin, application, applicationPicker, applicationValue, artist, duration, durationValues, foldedGenres, greyedOutOptions, options, pasteLink, performance, pick, pinnedGenres, recordingField, recordingShown, studioSet, unavailableOptions, unfold, withStatus } from './sessions-test-data'
 
 // The admin pages load on demand (see AdminPage in shell.tsx): load them up front, so that no test waits for them.
 beforeAll(() => import('./admin-pages'))
@@ -17,6 +17,12 @@ const COLLECTIVES = { '/api/admin/collectives': { ok: true, collectives: [ONDES]
 
 function raEvent(id: string, title: string, start: string) {
   return { id, title, start, end: null, lineup: [], url: `https://ra.co/events/${id}`, flyer: null }
+}
+
+// SESSION, with a live planned on YouTube for set-2, Cyan's, which its video isn't yet.
+const WITH_LIVE: Session = {
+  ...SESSION,
+  sets: SESSION.sets.map((set) => (set.id === 'set-2' ? { ...set, youtubeBroadcast: BROADCAST } : set)),
 }
 
 // Every one of Parking Radio's events, from the year 2000 on.
@@ -480,6 +486,13 @@ describe("Changing a session's status from the list", () => {
     ])
   })
 
+  it("greys out « annulée », and only that, in the dropdown of a session with a set whose live is planned on YouTube", async () => {
+    mockFetch({ ...LIST, '/api/admin/sessions': { ok: true, total: 2, sessions: [UNDATED, WITH_LIVE] } })
+    renderAt('/admin/sessions')
+    expect(greyedOutOptions(await select('ONDES TAKEOVER, sam. 14 nov. 2026'))).toEqual(['annulée'])
+    expect(greyedOutOptions(await select('GUEST MIXES, date à déterminer'))).toEqual([])
+  })
+
   it('takes a session out of the planned ones once it is marked jouée, after asking, since it marks its planned sets, without loading the list again', async () => {
     mockFetch({ ...LIST, 'PUT /api/admin/sessions/session-1/status': { ok: true, session: PLAYED } })
     renderAt('/admin/sessions')
@@ -700,6 +713,27 @@ const value = (label: string) =>
   [...screen.getByLabelText('Session').querySelectorAll(':scope > dt')].find((term) => term.textContent === label)!.nextElementSibling as HTMLElement
 
 describe("A session's page", () => {
+  it("can't cancel or delete it while a set of its has a live planned on YouTube, nor cancel that set, saying which one it is", async () => {
+    mockFetch({ ...PAGE, '/api/admin/sessions/session-1': { ok: true, session: WITH_LIVE } })
+    renderAt('/admin/sessions/session-1')
+    const status = within(await screen.findByRole('group', { name: 'Statut' }))
+    const why = "Supprimez d'abord le direct prévu sur YouTube pour le set de Cyan."
+    expectUnavailable(status.getByRole('button', { name: 'annulée' }), why)
+    expectUnavailable(screen.getByRole('button', { name: 'supprimer la session' }), why)
+    expectUsable(status.getByRole('button', { name: 'jouée' }))
+    const cancelled = (set: string) => within(screen.getByRole('combobox', { name: `Statut : ${set}` })).getByRole('option', { name: 'annulé' })
+    expect(cancelled('Set de Cyan')).toBeDisabled()
+    expect(cancelled('Set de Aurore et Brume')).toBeEnabled()
+  })
+
+  it("names the set in the way when it can't be deleted, e.g. since its live was created meanwhile", async () => {
+    mockFetch({ ...PAGE, 'DELETE /api/admin/sessions/session-1': { ok: false, error: 'This set has a live', session: WITH_LIVE, set: WITH_LIVE.sets[1] } })
+    renderAt('/admin/sessions/session-1')
+    vi.spyOn(window, 'confirm').mockReturnValue(true)
+    fireEvent.click(await screen.findByRole('button', { name: 'supprimer la session' }))
+    expect(spaced((await screen.findByRole('alert')).textContent)).toBe("La session n'a pas pu être supprimée : This set has a live (Set de Cyan)")
+  })
+
   it('shows everything about the session and its sets', async () => {
     mockFetch({ ...PAGE, '/api/admin/sessions/session-1': { ok: true, session: { ...SESSION, updatedBy: 'other@example.com', updatedAt: '2026-10-02T16:00:00.000Z' } } })
     renderAt('/admin/sessions/session-1')

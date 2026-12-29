@@ -8,7 +8,7 @@ import { turns } from '../core/turns.js'
 import { line, sessionTitle } from '../sessions/fields.js'
 import { youtubeVideoUrl } from '../sessions/links.js'
 import { ConflictError, Link, NO_SUCH_SET, SessionResponse, conflictBody, sessionBody } from '../sessions/routes.js'
-import { mayChange } from '../sessions/store.js'
+import { broadcastOf, mayChange } from '../sessions/store.js'
 import type { SessionsStore, StoredSetWithSession } from '../sessions/store.js'
 import { NOT_THE_ASSIGNEE, sessionsLimitedTo } from '../team/roles.js'
 import { broadcastDescription, broadcastTitle } from './broadcast-text.js'
@@ -17,10 +17,9 @@ import type { GoogleLogin } from './google-login.js'
 import { GoogleRefused, GoogleUnavailable, YouTubeRefused } from './google.js'
 import type { YouTube } from './youtube.js'
 
-// Creating a set's live on YouTube, as a broadcast, from what the server knows of the set (see "Broadcasts" in
-// docs/design/server/video.md). The reads of the lives then find out when it has started (see reads.ts), and taking it off
-// the set, which YouTube isn't told, is one of the sets' endpoints (see sessions/routes.ts). None of them is a tool of the
-// MCP server, since creating one publishes on the channel.
+// Creating a set's live on YouTube, as a broadcast, from what the server knows of the set, and deleting it (see
+// "Broadcasts" in docs/design/server/video.md). The reads of the lives find out when it has started (see reads.ts). None of
+// these endpoints is a tool of the MCP server, since creating one publishes on the channel.
 
 const TITLE_MAX_LENGTH = 100
 const DESCRIPTION_MAX_LENGTH = 5000
@@ -54,11 +53,16 @@ const UncertainBroadcast = ApiError.extend({
   youtubeBroadcast: Link.optional().meta({ description: "The broadcast, only when it was created, but couldn't be saved on the set" }),
 }).meta({ id: 'UncertainBroadcast' })
 
+// Why a broadcast isn't deleted once its live has started.
+const STARTED = 'The live has started on YouTube, or is about to: it becomes the video of the set, and is not deleted'
+
 // How long after it's created a broadcast is scheduled at the soonest, since YouTube only takes a start in the future.
 const SOONEST_START_MS = 60 * 1000
 
 // Why a request can't go on, with the status to respond with.
 type Refusal = { status: 403 | 404 | 409; error: string }
+// Why YouTube didn't do what it was asked, with the status to respond with.
+type Failure = { status: 400 | 409 | 503; error: string }
 
 // Why `set` can't be given a broadcast, or null when it can.
 function whyNot({ set, session }: StoredSetWithSession): string | null {
@@ -70,9 +74,9 @@ function whyNot({ set, session }: StoredSetWithSession): string | null {
 }
 
 type Options = {
-  youtube: Pick<YouTube, 'createBroadcast'>
+  youtube: Pick<YouTube, 'createBroadcast' | 'deleteBroadcast'>
   login: Pick<GoogleLogin, 'accessToken' | 'saved'>
-  sessions: Pick<SessionsStore, 'getSetWithSession' | 'giveBroadcast'>
+  sessions: Pick<SessionsStore, 'getSetWithSession' | 'giveBroadcast' | 'removeBroadcast'>
   artists: Pick<ArtistsStore, 'get'>
   collectives: Pick<CollectivesStore, 'get'>
   // The server's environment: broadcasts are only public in production.
@@ -83,16 +87,37 @@ export async function broadcastRoutes(app: FastifyInstance, { youtube, login, se
   const api = zodRoutes(app)
   // The messages of these routes' schemas are whole sentences, which are sent as they are.
   app.setSchemaErrorFormatter(firstIssue)
-  // Creations are made one at a time, so that each one finds the broadcast that the one before gave the same set.
+  // Creations and deletions are made one at a time, so that each one finds the set as the one before left it.
   const inTurn = turns()
 
-  // The set of `request`, with its session, once it's checked that the team member can create its broadcast, or why not.
-  async function setToBroadcast(request: FastifyRequest<{ Params: { id: string } }>): Promise<StoredSetWithSession | Refusal> {
+  // The set of `request`, with its session, once it's checked that the team member can change it, or why not.
+  async function setToChange(request: FastifyRequest<{ Params: { id: string } }>): Promise<StoredSetWithSession | Refusal> {
     const found = await sessions.getSetWithSession(request.params.id)
     if (!found) return { status: 404, error: NO_SUCH_SET.error }
     if (!mayChange(found.session, sessionsLimitedTo(request.user!))) return { status: 403, error: NOT_THE_ASSIGNEE }
-    const refused = whyNot(found)
+    return found
+  }
+
+  // Like `setToChange`, once it's also checked that a broadcast can be created for the set.
+  async function setToBroadcast(request: FastifyRequest<{ Params: { id: string } }>): Promise<StoredSetWithSession | Refusal> {
+    const found = await setToChange(request)
+    const refused = 'error' in found ? null : whyNot(found)
     return refused ? { status: 409, error: refused } : found
+  }
+
+  // What `ask` gets from YouTube, which it asks with the channel's access token, or why it got nothing.
+  async function askYouTube<T>(ask: (token: string) => Promise<T>): Promise<{ answer: T } | Failure> {
+    try {
+      const access = await login.accessToken()
+      if (!access) return { status: 409, error: NOT_CONNECTED.error }
+      return { answer: await ask(access.token) }
+    } catch (error) {
+      // Only the login is refused with this one, before YouTube is asked anything.
+      if (error instanceof GoogleRefused) return { status: 409, error: error.message }
+      if (error instanceof YouTubeRefused) return { status: 400, error: error.message }
+      if (error instanceof GoogleUnavailable) return { status: 503, error: error.message }
+      throw error
+    }
   }
 
   api.get(
@@ -141,19 +166,12 @@ export async function broadcastRoutes(app: FastifyInstance, { youtube, login, se
         const found = await setToBroadcast(request)
         if ('error' in found) return reply.status(found.status).send(conflictBody(found))
         const { set, session } = found
-        let videoId: string
-        try {
-          const access = await login.accessToken()
-          if (!access) return reply.status(409).send(conflictBody(NOT_CONNECTED))
+        const created = await askYouTube((token) => {
           const start = new Date(Math.max(session.startAt!.getTime(), Date.now() + SOONEST_START_MS))
-          videoId = await youtube.createBroadcast(access.token, { ...request.body, start, privacy: environment === 'production' ? 'public' : 'unlisted' })
-        } catch (error) {
-          // Only the login is refused with this one, before YouTube is asked anything.
-          if (error instanceof GoogleRefused) return reply.status(409).send(conflictBody({ error: error.message }))
-          if (error instanceof YouTubeRefused) return reply.status(400).send({ ok: false, error: error.message })
-          if (error instanceof GoogleUnavailable) return reply.status(503).send({ ok: false, error: error.message })
-          throw error
-        }
+          return youtube.createBroadcast(token, { ...request.body, start, privacy: environment === 'production' ? 'public' : 'unlisted' })
+        })
+        if ('error' in created) return reply.status(created.status).send(conflictBody(created))
+        const videoId = created.answer
         const change = { youtubeBroadcastId: videoId, updatedBy: request.user!.email, updatedAt: new Date() }
         let failure: unknown
         const saved = await sessions.giveBroadcast(set.id, change).catch((error: unknown) => {
@@ -168,6 +186,35 @@ export async function broadcastRoutes(app: FastifyInstance, { youtube, login, se
           return reply.status(503).send({ ok: false, error: "The broadcast was created on YouTube, but couldn't be saved on the set", youtubeBroadcast })
         }
         request.log.info({ setId: set.id, videoId, by: request.user!.id }, "Created a set's broadcast on YouTube")
+        return { ok: true as const, session: sessionBody(saved) }
+      }),
+  )
+
+  api.delete(
+    '/api/admin/sets/:id/youtube-broadcast',
+    {
+      config: { access: 'assignee', tool: null },
+      schema: {
+        summary: "Deletes a set's broadcast, on YouTube too, unless its live has started, and returns the set's session",
+        tags: ['Video'],
+        params: ById,
+        response: { 200: SessionResponse, 400: ApiError, 403: ApiError, 404: ApiError, 409: ConflictError, 503: ApiError },
+      },
+    },
+    (request, reply) =>
+      inTurn(async () => {
+        const found = await setToChange(request)
+        if ('error' in found) return reply.status(found.status).send(conflictBody(found))
+        const { set, session } = found
+        const videoId = broadcastOf(set)
+        if (videoId === null) return { ok: true as const, session: sessionBody(session) }
+        const deleted = await askYouTube((token) => youtube.deleteBroadcast(token, videoId))
+        if ('error' in deleted) return reply.status(deleted.status).send(conflictBody(deleted))
+        if (!deleted.answer) return reply.status(409).send(conflictBody({ error: STARTED }))
+        request.log.info({ setId: set.id, videoId, by: request.user!.id }, "Deleted a set's broadcast on YouTube")
+        // When this fails, the set keeps a broadcast that YouTube doesn't have anymore, which trying again takes off.
+        const saved = await sessions.removeBroadcast(set.id, videoId, { updatedBy: request.user!.email, updatedAt: new Date() })
+        if (!saved) return reply.status(404).send(NO_SUCH_SET)
         return { ok: true as const, session: sessionBody(saved) }
       }),
   )

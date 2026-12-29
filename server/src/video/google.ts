@@ -44,6 +44,7 @@ const REASONS: Record<string, string> = {
   liveStreamingNotEnabled: "The YouTube channel isn't allowed to stream live: see https://www.youtube.com/features",
   livePermissionBlocked: "The YouTube channel can't stream live at this time: see https://www.youtube.com/features",
   userBroadcastsExceedLimit: 'The YouTube channel has too many live or scheduled broadcasts: delete some in YouTube Studio',
+  liveBroadcastDeletionNotAllowed: "YouTube doesn't let this broadcast be deleted in its current state",
 }
 
 // A channel's handle, e.g. "@parkingdotradio", which can be in any script, as its `customUrl` gives it. One that doesn't
@@ -174,14 +175,15 @@ async function send<T>(url: string, { accessToken, signal, timeoutMs = REQUEST_T
   return parsed.data
 }
 
-// Gets a resource of the YouTube Data API (https://developers.google.com/youtube/v3/docs), or, with `insert`, adds it, and
-// gives YouTube's answer, as `schema` reads it. Throws a YouTubeRefused or a GoogleUnavailable.
+// Gets a resource of the YouTube Data API (https://developers.google.com/youtube/v3/docs), or, with `insert`, adds it, or
+// deletes it, and gives YouTube's answer, as `schema` reads it, undefined when it's empty, as a deletion's is. Throws a
+// YouTubeRefused or a GoogleUnavailable.
 export function sendToYouTube<T>(
   accessToken: string,
   resource: string,
   query: Record<string, string>,
   schema: z.ZodType<T>,
-  { insert, ...options }: { insert?: object; signal?: AbortSignal; timeoutMs?: number } = {},
+  { insert, ...options }: { insert?: object; method?: 'DELETE'; signal?: AbortSignal; timeoutMs?: number } = {},
 ): Promise<T> {
   const body = insert && { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(insert) }
   return send(`${YOUTUBE_API}/${resource}?${new URLSearchParams(query)}`, { accessToken, ...body, ...options }, schema)

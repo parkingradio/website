@@ -28,7 +28,8 @@ The section lists the sets, each with:
   resident can't use the dropdowns of the sets of the sessions that aren't theirs, and nobody can un-cancel the set of a
   cancelled session (see [Status, in Sessions](../../server/sessions.md#status)): its dropdown can't be used, and says
   « La session est annulée : on ne peut pas rétablir le set. » (see
-  [Controls that can't be used](layout.md#controls-that-cant-be-used)).
+  [Controls that can't be used](layout.md#controls-that-cant-be-used)). Nor can a set with a live planned on YouTube be
+  cancelled (see [Rules, in Sessions](../../server/sessions.md#rules)): "annulé" is greyed out in its dropdown.
 
 Buttons above the list show only the sets with a status, or all of them ("tous"), with how many there are of each. It
 opens on "planifiés", its default view (see [Searching lists](layout.md#searching-lists)). A set whose status no longer
@@ -57,7 +58,9 @@ then shows:
 
 - "Statut": its status, as buttons that change it, without confirming, and which team member last changed it, and when.
   While its session is cancelled, "planifié" and "joué" can't be used, and say « La session est annulée : on ne peut pas
-  rétablir le set. » (see [Controls that can't be used](layout.md#controls-that-cant-be-used)). Changing a set's status
+  rétablir le set. » (see [Controls that can't be used](layout.md#controls-that-cant-be-used)).
+  While the set has a live planned on YouTube (see [Creating its live on YouTube](#creating-its-live-on-youtube)),
+  "annulé" can't be used, and says « Supprimez d'abord le direct prévu sur YouTube. » Changing a set's status
   can change its session's (see [Status, in Sessions](../../server/sessions.md#status)). Under it, likewise, whether the
   set is a ℗pick, as a toggle button, "℗pick" (see [Toggle buttons](layout.md#toggle-buttons)), and which team member
   last changed it, and when. While the set isn't one, and doesn't have both a track on SoundCloud and a video on
@@ -93,9 +96,8 @@ then shows:
 - "Supprimer": deletes the set for good, after confirming, then shows the list as "← sets" does when the page goes
   through it (see [Going through the list](#going-through-the-list)), or else its session's page, e.g. when it was
   opened from there. Its artists, and the applications it comes from, stay, which the page says of those it has, e.g.
-  « Le set sera supprimé pour de bon. Ses artistes et ses candidatures restent. ». For a set with a live created on
-  YouTube that isn't its video yet, it adds « Son direct restera sur YouTube : s'il ne servira pas, supprimez-le dans
-  YouTube Studio. »
+  « Le set sera supprimé pour de bon. Ses artistes et ses candidatures restent. ». While the set has a live planned on
+  YouTube, « supprimer le set » can't be used, saying the same as "annulé".
 
 Once a change is saved that leaves the set's session with sets that add up to more than it, e.g. a longer set, the page
 warns of it at the top of "Session", above its session (see [Warnings](layout.md#warnings)), naming the session and
@@ -105,8 +107,8 @@ saved.
 
 A resident only changes the sets of the sessions they're assigned to (see
 [Assignees](../../server/sessions.md#assignees)). On the page of another session's set, they can't use its status's
-buttons, "unlisté", "déplacer", "modifier", « créer le direct », « retirer » or « supprimer le set », which say « Les
-résidents ne peuvent modifier que les sessions qui leur sont attribuées. » (see [Controls that can't be
+buttons, "unlisté", "déplacer", "modifier", « créer le direct », « supprimer le direct » or « supprimer le set », which
+say « Les résidents ne peuvent modifier que les sessions qui leur sont attribuées. » (see [Controls that can't be
 used](layout.md#controls-that-cant-be-used)).
 
 Only one form is open at a time on a set's page, the set's, the panel that moves it, or the one that creates its live on
@@ -146,12 +148,12 @@ While a set has no video, its live can be created on YouTube (see
   isn't "planifié", saying « Seul un set planifié peut avoir un direct. », nor while its session has no date, saying « La
   session n'a pas de date. » (see [Controls that can't be used](layout.md#controls-that-cant-be-used)).
 - **With one that hasn't started, as far as the server knows**, it links to it, showing its address, followed by
-  « retirer ». Under it, « Pas encore commencé. Dans OBS, choisissez-le sous « Select Existing Broadcast ». Il deviendra
-  la vidéo du set une fois commencé. » For a set that's "annulé" or "joué", a warning is there instead (see
-  [Warnings](layout.md#warnings)). "annulé": « ⚠ Ce direct n'a pas commencé. S'il ne servira pas, supprimez-le dans
-  YouTube Studio, puis retirez-le du set. » "joué": « ⚠ Le site n'a pas vu ce direct commencer. Vérifiez dans YouTube
-  Studio s'il a eu lieu : si oui, choisissez sa vidéo avec « modifier ». », since the server may only have been unable
-  to read YouTube meanwhile.
+  « supprimer le direct ». Under it, « Pas encore commencé. Dans OBS, choisissez-le sous « Select Existing Broadcast ».
+  Il deviendra la vidéo du set une fois commencé. » For a set that's "joué" or "annulé", a warning is there instead (see
+  [Warnings](layout.md#warnings)). "joué": « ⚠ Le site n'a pas vu ce direct commencer. Vérifiez dans YouTube Studio s'il
+  a eu lieu : si oui, choisissez sa vidéo avec « modifier », sinon, supprimez-le. », since the server may only have been
+  unable to read YouTube meanwhile. "annulé", which only a set that was cancelled while its live was being created can
+  be: « ⚠ Le set est annulé, mais son direct est encore prévu sur YouTube : supprimez-le. »
 - **Once it has started**, it's the set's video, and shows as one. A page that was open before shows it once it's loaded
   again.
 
@@ -187,9 +189,9 @@ qu'il est dans YouTube Studio, supprimez-le là-bas avant de réessayer. » When
 but not saved, it's instead, linking to it, « Le direct a été créé sur YouTube, mais n'a pas pu être enregistré dans le
 set : … S'il n'est pas dans le set une fois la page rechargée, supprimez-le dans YouTube Studio. »
 
-« retirer » takes the live off the set, after confirming: « Retirer ce direct du set ? Il restera sur YouTube : s'il ne
-servira pas, supprimez-le dans YouTube Studio. » The focus then goes to « créer le direct ». When it can't be taken off,
-the page says why under it, « Le direct n'a pas pu être retiré : … ».
+« supprimer le direct » deletes the live, on YouTube too, after confirming, « Supprimer définitivement ce direct de
+YouTube ? » The focus then goes to « créer le direct ». When it can't be deleted, e.g. because it has started, the page
+says why under it, « Le direct n'a pas pu être supprimé : … ».
 
 ## Going through the list
 
@@ -207,7 +209,7 @@ place of « précédente » and « suivante ».
   `PUT /api/admin/sets/:id/session`, to move it.
 - `GET /api/admin/sets/:id/youtube-broadcast/draft`, each time the panel that creates its live opens,
   `POST /api/admin/sets/:id/youtube-broadcast`, to create it, then `GET /api/admin/sets/:id` when that fails, and
-  `DELETE /api/admin/sets/:id/youtube-broadcast`, for « retirer ».
+  `DELETE /api/admin/sets/:id/youtube-broadcast`, for « supprimer le direct ».
 - `GET /api/admin/artists`, `GET /api/admin/applications`, `GET /api/admin/radio/soundcloud-tracks` and
   `GET /api/admin/video/youtube-videos`, in the set's form, and `GET /api/admin/collectives/:id`, for a takeover's set,
   each time the form opens, as on a session's page (see [Endpoints, in Sessions](sessions.md#endpoints)).

@@ -41,6 +41,7 @@ import {
   entryPath,
   flyerUrl,
   formatDuration,
+  liveInTheWay,
   performersGenres,
   raEventKept,
   receivedOn,
@@ -52,6 +53,7 @@ import {
   setDuration,
   setInSentence,
   setName,
+  setsLiveInTheWay,
   shownUrl,
 } from './describe'
 import type { Announced } from './describe'
@@ -218,6 +220,7 @@ function SessionsTable({
                 labels={SESSION_STATUS_LABELS}
                 status={session.status}
                 unavailable={notTheirs(session)}
+                greyedOut={setsLiveInTheWay(session) ? 'cancelled' : null}
                 onChange={(status) => changeStatus(session, status)}
               />
             </td>
@@ -662,7 +665,7 @@ function LoadedSession({ loaded }: { loaded: Session }) {
       navigate(address.listPath)
     } else {
       setBusy(false)
-      setDeleteError(`La session n'a pas pu être supprimée : ${result.error}`)
+      setDeleteError(failure("La session n'a pas pu être supprimée", result, session.id))
     }
   }
 
@@ -679,7 +682,7 @@ function LoadedSession({ loaded }: { loaded: Session }) {
         labels={SESSION_STATUS_LABELS}
         status={session.status}
         busy={busy}
-        unavailable={() => notTheirs}
+        unavailable={(status) => notTheirs ?? (status === 'cancelled' ? setsLiveInTheWay(session) : null)}
         onChange={changeStatus}
       />
       {session.statusUpdatedBy && <p className="admin-meta">{byWhom('Statut changé', session.statusUpdatedBy, session.statusUpdatedAt)}</p>}
@@ -857,7 +860,7 @@ function LoadedSession({ loaded }: { loaded: Session }) {
       <h2>Supprimer</h2>
       <p>{deleteText(session)}</p>
       <ErrorMessage error={deleteError} />
-      <Button unavailable={cantDelete} onClick={remove} busy={busy}>
+      <Button unavailable={cantDelete ?? setsLiveInTheWay(session)} onClick={remove} busy={busy}>
         supprimer la session
       </Button>
     </>
@@ -962,6 +965,7 @@ function SetRow({
             status={set.status}
             disabled={busy}
             unavailable={notTheirs}
+            greyedOut={liveInTheWay(set) ? 'cancelled' : null}
             onChange={onStatus}
           />
         )}

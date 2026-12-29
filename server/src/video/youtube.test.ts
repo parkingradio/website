@@ -348,6 +348,52 @@ describe('youtube', () => {
     })
   })
 
+  describe('deleteBroadcast', () => {
+    const ID = 'broadcast01'
+    // Answers the request for the broadcast's status with `lifeCycleStatus`, or without a broadcast, and its deletion with
+    // `deletion`.
+    function answers(lifeCycleStatus: string | null, deletion = () => new Response(null, { status: 204 })) {
+      fetchMock.mockImplementation(async (_, { method }) => (method === 'DELETE' ? deletion() : Response.json(lifeCycleStatus ? { items: [{ status: { lifeCycleStatus } }] } : {})))
+    }
+    const requests = () => fetchMock.mock.calls.map(([url, { method = 'GET' }]) => `${method} ${decodeURIComponent(url.replace('https://www.googleapis.com/youtube/v3', ''))}`)
+    const ASKS = `GET /liveBroadcasts?part=status&id=${ID}&fields=items/status/lifeCycleStatus`
+
+    it.each(['created', 'ready', 'testStarting', 'testing'])("deletes one that's %s, once YouTube has said so", async (status) => {
+      answers(status)
+      expect(await youtube.deleteBroadcast(TOKEN, ID)).toBe(true)
+      expect(requests()).toEqual([ASKS, `DELETE /liveBroadcasts?id=${ID}`])
+      expect(new Headers(fetchMock.mock.calls[1][1].headers).get('authorization')).toBe(`Bearer ${TOKEN}`)
+    })
+
+    it.each(['liveStarting', 'live', 'complete'])("never deletes one whose live is starting, has started, or is over: %s", async (status) => {
+      answers(status)
+      expect(await youtube.deleteBroadcast(TOKEN, ID)).toBe(false)
+      expect(requests()).toEqual([ASKS])
+    })
+
+    it("doesn't delete one whose status it doesn't know", async () => {
+      answers('paused')
+      await expect(youtube.deleteBroadcast(TOKEN, ID)).rejects.toBeInstanceOf(GoogleUnavailable)
+      expect(requests()).toEqual([ASKS])
+    })
+
+    it("takes one that YouTube doesn't have for gone, at either request", async () => {
+      answers(null)
+      expect(await youtube.deleteBroadcast(TOKEN, ID)).toBe(true)
+      expect(requests()).toEqual([ASKS])
+
+      answers('ready', notFound('liveBroadcastNotFound'))
+      expect(await youtube.deleteBroadcast(TOKEN, ID)).toBe(true)
+    })
+
+    it("fails when YouTube doesn't delete it, e.g. since it started in the meantime", async () => {
+      answers('ready', () => Response.json({ error: { code: 403, errors: [{ reason: 'liveBroadcastDeletionNotAllowed' }] } }, { status: 403 }))
+      const failure = youtube.deleteBroadcast(TOKEN, ID)
+      await expect(failure).rejects.toBeInstanceOf(YouTubeRefused)
+      await expect(failure).rejects.toThrow("YouTube doesn't let this broadcast be deleted in its current state")
+    })
+  })
+
   describe('hasThumbnail', () => {
     const VIDEO = 'ktTsEHfsQdA'
 

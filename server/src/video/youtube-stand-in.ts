@@ -84,6 +84,14 @@ export function youTubeStandIn(now = () => new Date()): YouTubeStandIn {
       return video.id
     },
 
+    async deleteBroadcast(_token, id) {
+      const index = videos.findIndex((video) => video.id === id)
+      if (index === -1) return true
+      if (!isScheduled(videos[index])) return false
+      videos.splice(index, 1)
+      return true
+    },
+
     scheduleLive() {
       const last = Math.max(now().getTime(), ...videos.filter(isScheduled).map((video) => video.scheduledStart.getTime()))
       const video = newLive()

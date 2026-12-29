@@ -73,6 +73,19 @@ describe('the stand-in for YouTube', () => {
     expect((await restarted.uploads(TOKEN, 'UU', { pending: [id] })).started).toEqual([id])
   })
 
+  it("deletes a broadcast, which isn't scheduled anymore, or one it has forgotten, but not once it has started", async () => {
+    const standIn = youTubeStandIn(() => NOW)
+    const create = () => standIn.createBroadcast(TOKEN, { title: 'AURORE', description: '', start: NOW, privacy: 'unlisted' })
+    const [deleted, started] = [await create(), await create()]
+    standIn.startLive(started)
+
+    expect(await standIn.deleteBroadcast(TOKEN, deleted)).toBe(true)
+    expect(await standIn.deleteBroadcast(TOKEN, deleted)).toBe(true)
+    expect(await standIn.deleteBroadcast(TOKEN, started)).toBe(false)
+
+    expect(await standIn.uploads(TOKEN, 'UU')).toMatchObject({ lives: [{ id: started }], scheduled: [] })
+  })
+
   it('puts a scheduled live at the top of the uploads once it starts, as YouTube does', async () => {
     const standIn = youTubeStandIn(() => NOW)
     const first = standIn.scheduleLive().id

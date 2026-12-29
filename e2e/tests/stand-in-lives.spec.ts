@@ -89,7 +89,7 @@ test('a live the server detects is on the radio, on every page, until it ends', 
   await expect(page.getByRole('region', { name: 'lecteur' }).locator('.player-label')).toHaveText(/^(rediffusion|hors ondes)$/)
 })
 
-test("a set's live, created from its page, becomes its video once it starts, which only then is public", async ({ page }, testInfo) => {
+test("a set's live, created from its page, can be deleted, or becomes its video once it starts, which only then is public", async ({ page }, testInfo) => {
   const { unique, day } = own(testInfo)
   await logIn(page, { at: '/admin/sets' })
   await expect(page.getByRole('heading', { level: 1, name: 'Sets' })).toBeVisible()
@@ -98,9 +98,9 @@ test("a set's live, created from its page, becomes its video once it starts, whi
   const set = { performers: [{ id: artist.id }], durationMinutes: 60, performanceTypes: [], otherPerformanceType: '', genres: [], soundcloudTrack: null, youtubeVideo: null, applications: [] }
   const fields = { start: `${day}T20:00-04:00`, durationMinutes: 60, type: 'guest-mixes', takeover: null, application: null, name: '', raEvent: null, description: '', assignees: [], sets: [set] }
   const { session } = await (await page.request.post('/api/admin/sessions', { multipart: { session: JSON.stringify(fields) } })).json()
+  const setId: string = session.sets[0].id
   try {
     expect((await page.request.put(`/api/admin/sessions/${session.id}/announced`, { data: { announced: true } })).ok()).toBe(true)
-    const setId: string = session.sets[0].id
     const publicVideo = async () => ((await (await page.request.get(`/api/sets/${setId}`)).json()).set as Schemas['PublicSet']).youtubeVideo
 
     await page.goto(`/admin/sets/${setId}`)
@@ -114,15 +114,33 @@ test("a set's live, created from its page, becomes its video once it starts, whi
     await expect(page.getByText(/^Pas encore commencé\./)).toBeVisible()
     expect(await publicVideo()).toBeNull()
 
+    // The set can't be cancelled until it's deleted, on YouTube too, where another one is then the only one.
+    const cancel = page.getByRole('group', { name: 'Statut' }).getByRole('button', { name: 'annulé' })
+    await expect(cancel).toHaveAttribute('aria-disabled', 'true')
+    page.once('dialog', (dialog) => dialog.accept())
+    await page.getByRole('button', { name: 'supprimer le direct' }).click()
+    await expect(page.getByRole('button', { name: 'créer le direct' })).toBeFocused()
+    await expect(cancel).not.toHaveAttribute('aria-disabled')
+    await page.getByRole('button', { name: 'créer le direct' }).click()
+    await page.getByLabel('Description').waitFor()
+    await page.getByRole('button', { name: 'créer le direct' }).click()
+    await expect(link).toBeFocused()
+
     const address = (await link.getAttribute('href'))!
     const videoId = new URL(address).searchParams.get('v')!
     await standIn(page, 'post', 'live', videoId)
     await page.reload()
     await expect(link).toHaveAttribute('href', address)
-    await expect(page.getByRole('button', { name: 'retirer' })).toHaveCount(0)
+    await expect(page.getByRole('button', { name: 'supprimer le direct' })).toHaveCount(0)
     expect(await publicVideo()).toEqual({ id: videoId, url: address })
+    // The one that was deleted isn't among those that « En direct » lists.
+    await page.goto('/admin/direct')
+    await expect(page.getByText(/^La chaîne est en direct depuis le /)).toBeVisible()
+    await expect(page.getByRole('link', { name: new RegExp(performer, 'i') })).toHaveCount(1)
   } finally {
     await standIn(page, 'delete', 'live')
+    // In case the test failed before its live started, which would keep the session from being deleted.
+    await page.request.delete(`/api/admin/sets/${setId}/youtube-broadcast`)
     expect((await page.request.delete(`/api/admin/sessions/${session.id}`)).ok()).toBe(true)
     expect((await page.request.delete(`/api/admin/artists/${artist.id}`)).ok()).toBe(true)
   }

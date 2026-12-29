@@ -87,8 +87,14 @@ not, and whatever its privacy, it becomes the set's `youtubeVideo`, whatever the
 anymore. That doesn't count as changing the set. When another set was given that video in the meantime, the set only
 loses its broadcast, which is logged.
 
-A set has a video or a broadcast, never both: giving it a video by hand takes its broadcast off, and one can only be
-created for a set that has neither, is planned, and whose session has a start.
+A set has a video or a broadcast, never both: a broadcast can only be created for a set that has neither, is planned,
+and whose session has a start.
+
+Nothing done on the site leaves a set's broadcast behind on YouTube, where the public would see it, and where whoever
+runs the session could pick it in OBS by mistake. That's why a set that has one can't be cancelled, for instance, until
+it's deleted (see [Rules, in Sessions](sessions.md#rules)), on YouTube too, from the set's page. It's only deleted while
+it hasn't started, so that a recording never is. When the server couldn't see it start, the set can be given its video
+by hand.
 
 The server finds out that broadcasts have started with its reads of the lives, i.e. about 30 seconds later, or at the
 first read that succeeds once YouTube, or the server, is back. It asks YouTube about the sets' broadcasts by their ids,
@@ -97,9 +103,8 @@ at most 50 videos: the broadcasts come first, at most 25 of them, so that those 
 from being detected, then the newest uploads. A broadcast that isn't among these uploads is never taken for the
 channel's live, nor for a scheduled one.
 
-The server never changes a broadcast on YouTube once it's created, nor deletes it: when it's taken off its set, or when
-the set is cancelled or deleted, it stays on the channel, to be deleted in YouTube Studio. One that never starts, or
-that was deleted on YouTube, stays its set's until it's taken off.
+The server never changes a broadcast on YouTube once it's created, other than to delete it. One that never starts, or
+that was deleted in YouTube Studio, stays its set's until it's deleted from the set's page.
 
 ### The title and the description
 
@@ -232,8 +237,8 @@ the set (`updatedBy` and `updatedAt`).
 | `description` | string | Its line breaks become `\n`, and it's trimmed, then up to 5000 characters, without `<` or `>`, or `""` for none |
 
 Responds like [`POST /api/admin/sessions/:id/sets`](sessions.md#post-apiadminsessionsidsets), with the set's session as
-it is then. Broadcasts are created one at a time, each once the set is checked, so that two requests about the same set
-don't both create one. YouTube is given 30 seconds to answer.
+it is then. Broadcasts are created and deleted one at a time, each once the set is checked, so that two requests about
+the same set don't both create one. YouTube is given 30 seconds to answer.
 
 Fails with:
 
@@ -250,10 +255,23 @@ no answer included, there can be a broadcast on YouTube.
 
 ## `DELETE /api/admin/sets/:id/youtube-broadcast`
 
-Takes a set's broadcast off the set, which counts as changing the set, even when it has none. YouTube isn't told, and
-keeps it. A broadcast that has become the set's video in the meantime stays its video. Responds like
-[`POST /api/admin/sessions/:id/sets`](sessions.md#post-apiadminsessionsidsets), with the session as it is then. Fails
-with 403 when the set's session isn't assigned to the resident, and 404 when there's no such set.
+Deletes a set's broadcast on YouTube, then takes it off the set (see [Broadcasts](#broadcasts)), which counts as
+changing the set. The server first asks YouTube for its status, and one that YouTube no longer has is only taken off the
+set. A set without a broadcast, e.g. since it has become its video in the meantime, stays as it is. Responds like [`POST
+/api/admin/sessions/:id/sets`](sessions.md#post-apiadminsessionsidsets), with the session as it is then.
+
+Fails with:
+
+| Status | When |
+|---|---|
+| 400 | YouTube refuses to give the broadcast's status, or to delete it, e.g. because it refuses the access token |
+| 403 | The set's session isn't assigned to the resident |
+| 404 | There's no such set |
+| 409 | The broadcast's live is starting, has started, or is over, as YouTube says: it's about to become the set's video. Or the channel isn't connected, or its login doesn't work anymore. `session` and `set` are null |
+| 503 | Google or YouTube can't be reached, refuses requests for now, or answers something unexpected |
+
+When it fails, whatever the reason, the set keeps its broadcast, even if YouTube has deleted it, e.g. when its answer
+was lost, or when the set couldn't be saved then: the request can be sent again.
 
 ## The login and its client
 

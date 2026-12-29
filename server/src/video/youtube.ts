@@ -4,8 +4,9 @@ import { YOUTUBE_VIDEO_ID, thumbnailUrl } from '../sessions/links.js'
 import { GoogleUnavailable, YouTubeRefused, sendToYouTube } from './google.js'
 
 // A minimal client for the YouTube Data API (https://developers.google.com/youtube/v3/docs), which reads a channel with an
-// access token of its Google login, and creates broadcasts on it (see docs/design/server/video.md). Each request costs a
-// unit of the daily quota. And whether YouTube has a video's thumbnail, which it's asked without the API (see `hasThumbnail`).
+// access token of its Google login, and creates broadcasts on it, or deletes them (see docs/design/server/video.md). Each
+// request costs a unit of the daily quota. And whether YouTube has a video's thumbnail, which it's asked without the API
+// (see `hasThumbnail`).
 //
 // YouTube's answers are checked against these schemas rather than trusted.
 const REQUEST_TIMEOUT_MS = 10_000
@@ -73,6 +74,13 @@ const CREATE_TIMEOUT_MS = 30_000
 
 const CreatedBroadcast = z.object({ id: VideoId })
 
+// Whether a broadcast's live has started, or is about to, after which there's a recording, by each status that YouTube gives
+// it (https://developers.google.com/youtube/v3/live/docs/liveBroadcasts#status.lifeCycleStatus). Another status fails the
+// request, rather than being taken for either. There's no broadcast when YouTube doesn't have it.
+const HAS_STARTED = { created: false, ready: false, testStarting: false, testing: false, liveStarting: true, live: true, complete: true, revoked: false }
+const LifeCycleStatus = z.enum(Object.keys(HAS_STARTED) as (keyof typeof HAS_STARTED)[])
+const BroadcastStatus = z.object({ items: z.array(z.object({ status: z.object({ lifeCycleStatus: LifeCycleStatus }) })).max(1).default([]) })
+
 // A video that's live: it has started, and hasn't ended, as YouTube says.
 export type Live = { id: string; title: string; startedAt: Date }
 
@@ -102,6 +110,10 @@ export type YouTube = {
   // Creates a broadcast, and gives its id, which is its video's. Throws like `uploads`: a YouTubeRefused means that there's
   // no broadcast, while there can be one after any other error.
   createBroadcast(token: string, broadcast: NewBroadcast): Promise<string>
+  // Deletes the broadcast `id`, unless YouTube says that its live is starting, has started, or is over. Returns whether
+  // it's gone, which one that YouTube doesn't have already is. Throws like `uploads`: it can be gone all the same after a
+  // GoogleUnavailable.
+  deleteBroadcast(token: string, id: string): Promise<boolean>
   // Whether YouTube has the 1280 × 720 size of the video's thumbnail, at the address of a set's cover (see "Covers" in
   // docs/design/server/sessions.md). Throws when YouTube can't tell, e.g. when it can't be reached, or answers otherwise.
   // `signal` cuts the request short, besides its timeout.
@@ -197,6 +209,20 @@ export const youtube: YouTube = {
     } catch (error) {
       // The one refusal after which there can be a broadcast, e.g. an earlier request's.
       if (error instanceof YouTubeRefused && error.code === 'ALREADY_EXISTS') throw new GoogleUnavailable('YouTube says that this broadcast already exists')
+      throw error
+    }
+  },
+
+  async deleteBroadcast(token, id) {
+    try {
+      const query = { part: 'status', id, fields: 'items/status/lifeCycleStatus' }
+      const [broadcast] = (await sendToYouTube(token, 'liveBroadcasts', query, BroadcastStatus)).items
+      if (!broadcast) return true
+      if (HAS_STARTED[broadcast.status.lifeCycleStatus]) return false
+      await sendToYouTube(token, 'liveBroadcasts', { id }, z.unknown(), { method: 'DELETE' })
+      return true
+    } catch (error) {
+      if (error instanceof YouTubeRefused && error.code === 'liveBroadcastNotFound') return true
       throw error
     }
   },

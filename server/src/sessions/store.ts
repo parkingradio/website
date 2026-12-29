@@ -163,6 +163,7 @@ export const SESSION_CANCELLED = 'This session is cancelled'
 export const ANNOUNCED_HAS_START = 'An announced session has a start'
 export const HAS_RA_EVENT = 'This session already has an event on RA'
 export const STAFF_PICK_NEEDS_LINKS = 'A set needs a SoundCloud track and a YouTube video to be made a staff pick'
+export const HAS_BROADCAST = "This set has a live planned on YouTube, which has to be deleted first, from the set's page"
 
 // The rules of sessions that the database enforces, by the constraint that enforces each one, with how to find what's
 // in the way of the session or the set that broke it, as it would have been saved.
@@ -236,7 +237,7 @@ export type SessionsStore = {
   // database keeps it, without its sets.
   setRaEvent(id: string, change: { raEventId: string; updatedBy: string; updatedAt: Date }): Promise<SessionRow | null>
   // Returns the session as it was, so that its flyer can be deleted too, or null if it didn't exist. Its sets are deleted
-  // with it, but not their performers.
+  // with it, but not their performers. Throws a Conflict when one of them has a broadcast.
   delete(id: string): Promise<SessionRow | null>
   // The set as the database keeps it, without its performers, and its session's assignees.
   getSet(id: string): Promise<(SetRow & Pick<StoredSession, 'assignees'>) | null>
@@ -275,14 +276,17 @@ export type SessionsStore = {
     onlyAssignedTo: string | null,
   ): Promise<{ session: StoredSession; previousSession: StoredSession } | null>
   // Returns the set's session as it is then, or null if the set didn't exist. Its performers stay, and the session's
-  // other sets keep their order. Makes the session follow its sets, as `by` says (see `followSets`).
+  // other sets keep their order. Makes the session follow its sets, as `by` says (see `followSets`). Throws a Conflict
+  // when the set has a broadcast.
   deleteSet(id: string, by: StatusChangedBy, onlyAssignedTo: string | null): Promise<StoredSession | null>
   // Gives the set the broadcast that was just created for it on YouTube, as a change to the set. Returns null too when the
   // set has a video or a broadcast by then. Nothing else is checked again: a set that was e.g. cancelled while its broadcast
   // was being created still gets it, so that the team doesn't lose track of it.
   giveBroadcast(id: string, change: { youtubeBroadcastId: string; updatedBy: string; updatedAt: Date }): Promise<StoredSession | null>
-  // Takes the set's broadcast off it, if it has one, as a change to the set.
-  removeBroadcast(id: string, by: { updatedBy: string; updatedAt: Date }, onlyAssignedTo: string | null): Promise<StoredSession | null>
+  // Takes the broadcast `videoId` off the set, now that it's deleted on YouTube, as a change to the set, unless the set
+  // doesn't have it anymore, and returns the set's session either way. Whoever deleted it could change the set then, which
+  // isn't checked again, since the broadcast is gone.
+  removeBroadcast(id: string, videoId: string, by: { updatedBy: string; updatedAt: Date }): Promise<StoredSession | null>
   // The sets' broadcasts, by their videos' ids: only the first `limit`, those of the latest sessions first.
   pendingBroadcasts(limit: number): Promise<string[]>
   // Makes those of `videoIds` that are sets' broadcasts their videos, now that they have started, which doesn't count as
@@ -786,6 +790,19 @@ async function sessionRow(tx: Queryable, id: string): Promise<AssignedSessionRow
   return found ? { ...found.session, assignees: found.assignees } : null
 }
 
+// The broadcast of `set`, by its video's id, or null when it has none. Not along with a video, which only an older image
+// can have given a set that has one.
+export const broadcastOf = (set: Pick<SetRow, 'youtubeVideoId' | 'youtubeBroadcastId'>): string | null => (set.youtubeVideoId === null ? set.youtubeBroadcastId : null)
+
+// Throws a Conflict with the first of the sets that match `where`, a session's, or a single one, that has a broadcast
+// (see `broadcastOf`), which would be left behind on YouTube if the set was cancelled or deleted (see "Broadcasts" in
+// docs/design/server/video.md). In a transaction that holds the sessions' lock, so that none can be given one in the
+// meantime.
+async function checkNoBroadcast(tx: Queryable, where: SQL) {
+  const [found] = await setsWhere(tx, {}, and(where, isNotNull(sets.youtubeBroadcastId), isNull(sets.youtubeVideoId)))
+  if (found) throw new Conflict(HAS_BROADCAST, found.session, found.set)
+}
+
 // The set `id`, without its performers, and its session, with its assignees, or null when there's no such set.
 async function setAndSession(tx: Queryable, id: string): Promise<{ set: SetRow; session: AssignedSessionRow } | null> {
   const [found] = await tx.select({ set: sets, session: sessions, assignees }).from(sets).innerJoin(sessions, eq(sessions.id, sets.sessionId)).where(eq(sets.id, id))
@@ -903,6 +920,7 @@ export function sessionsStore(db: Queryable): SessionsStore {
         const before = await sessionRow(tx, id)
         if (!before) return null
         checkAssigned(before, onlyAssignedTo)
+        if (change.status === 'cancelled') await checkNoBroadcast(tx, eq(sets.sessionId, id))
         await checkUncancelled(tx, async () => (before.applicationId === null ? [] : [before.applicationId]), before.status, change.status)
         await checkingSessionRules(tx, id, before, (savepoint) => savepoint.update(sessions).set(change).where(eq(sessions.id, id)))
         // Cancelling it cancels its sets that aren't, and marking it done marks those that are planned.
@@ -959,6 +977,7 @@ export function sessionsStore(db: Queryable): SessionsStore {
       if (!isUuid(id)) return null
       return db.transaction(async (tx) => {
         await lockSessions(tx)
+        await checkNoBroadcast(tx, eq(sets.sessionId, id))
         const [deleted] = await tx.delete(sessions).where(eq(sessions.id, id)).returning()
         return deleted ?? null
       })
@@ -1017,7 +1036,8 @@ export function sessionsStore(db: Queryable): SessionsStore {
             set.status,
           )
         }
-        // A video given by hand takes the place of the set's broadcast.
+        // Only its broadcast's own video can take its broadcast's place.
+        if (changes.youtubeVideoId && changes.youtubeVideoId !== before.youtubeBroadcastId) await checkNoBroadcast(tx, eq(sets.id, id))
         const saved = changes.youtubeVideoId ? { ...changes, youtubeBroadcastId: null } : changes
         await checkingSetRules(tx, id, set, (savepoint) => savepoint.update(sets).set(saved).where(eq(sets.id, id)))
         if (performers) {
@@ -1043,6 +1063,7 @@ export function sessionsStore(db: Queryable): SessionsStore {
         if (session.status === 'cancelled' && change.status !== 'cancelled') {
           throw new Conflict(SESSION_CANCELLED, await sessionWithId(tx, session.id))
         }
+        if (change.status === 'cancelled') await checkNoBroadcast(tx, eq(sets.id, id))
         await checkUncancelled(tx, () => savedApplicationIds(tx, id), set.status, change.status)
         await tx.update(sets).set(change).where(eq(sets.id, id))
         await followSets(tx, session.id, change)
@@ -1144,6 +1165,7 @@ export function sessionsStore(db: Queryable): SessionsStore {
         if (!found) return null
         const { set, session } = found
         checkAssigned(session, onlyAssignedTo)
+        await checkNoBroadcast(tx, eq(sets.id, id))
         await tx.delete(sets).where(eq(sets.id, id))
         await closeGap(tx, session.id, set.position)
         await followSets(tx, session.id, by)
@@ -1164,15 +1186,15 @@ export function sessionsStore(db: Queryable): SessionsStore {
       })
     },
 
-    async removeBroadcast(id, by, onlyAssignedTo) {
+    async removeBroadcast(id, videoId, by) {
       if (!isUuid(id)) return null
       return db.transaction(async (tx) => {
         await lockSessions(tx)
-        const found = await setAndSession(tx, id)
-        if (!found) return null
-        checkAssigned(found.session, onlyAssignedTo)
-        await tx.update(sets).set({ ...by, youtubeBroadcastId: null }).where(eq(sets.id, id))
-        return sessionWithId(tx, found.session.id)
+        await tx
+          .update(sets)
+          .set({ ...by, youtubeBroadcastId: null })
+          .where(and(eq(sets.id, id), eq(sets.youtubeBroadcastId, videoId)))
+        return (await setWithId(tx, id))?.session ?? null
       })
     },
 

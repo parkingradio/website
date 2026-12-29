@@ -104,7 +104,8 @@ export function StatusButtons<S extends string>({
 // from being used is greyed out, saying why (`unavailable`, see "Controls that can't be used" in
 // docs/design/client/admin/layout.md). A select can't be: disabled, it loses the keyboard's focus, and only
 // aria-disabled, it still opens. It's then a button that looks like one instead, and that screen readers read as one,
-// by its label and its value, which keeps the focus and has a tooltip (see button.tsx).
+// by its label and its value, which keeps the focus and has a tooltip (see button.tsx). The one that a rule keeps from
+// being picked, `greyedOut`, if any, is greyed out in its list.
 export function StatusSelect<S extends string>({ unavailable, ...props }: SelectProps<S> & { unavailable?: string | null }) {
   if (!unavailable) return <Select {...props} />
   return (
@@ -120,10 +121,11 @@ type SelectProps<S extends string> = {
   labels: Record<S, string>
   status: S
   disabled?: boolean
+  greyedOut?: S | null
   onChange: (status: S) => Promise<void>
 }
 
-function Select<S extends string>({ label, statuses, labels, status, disabled = false, onChange }: SelectProps<S>) {
+function Select<S extends string>({ label, statuses, labels, status, disabled = false, greyedOut, onChange }: SelectProps<S>) {
   const [saving, setSaving] = useState<S | null>(null)
   const locked = disabled || saving !== null
   const select = useRef<HTMLSelectElement>(null)
@@ -152,7 +154,7 @@ function Select<S extends string>({ label, statuses, labels, status, disabled = 
       }}
     >
       {statuses.map((each) => (
-        <option key={each} value={each}>
+        <option key={each} value={each} disabled={each === greyedOut}>
           {labels[each]}
         </option>
       ))}

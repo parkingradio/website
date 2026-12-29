@@ -29,7 +29,7 @@ import {
 } from './fields.js'
 import type { SessionFields } from './fields.js'
 import { raEventUrl, setCover, youtubeVideoUrl } from './links.js'
-import { BrokenFields, Conflict, Forbidden, NoSuchReference, SESSION_CANCELLED, mayChange } from './store.js'
+import { BrokenFields, Conflict, Forbidden, NoSuchReference, SESSION_CANCELLED, broadcastOf, mayChange } from './store.js'
 import type { NewSet, SessionChanges, SessionsStore, SetChanges, SetRow, StatusChangedBy, StoredApplicationLink, StoredSession, StoredSet, StoredSetWithSession } from './store.js'
 
 // The team endpoints of sessions and their sets: add, view, change, mark as planned, done or cancelled, and delete them
@@ -284,8 +284,7 @@ function setBody(row: StoredSet): SetBody {
     soundcloudTrack: soundcloudTrackLink(row),
     youtubeVideo: link(row.youtubeVideoId, youtubeVideoUrl),
     youtubeVideoOffsetMs: row.youtubeVideoOffsetMs,
-    // Not along with a video, which only an older image can have given a set that has one.
-    youtubeBroadcast: link(row.youtubeVideoId === null ? row.youtubeBroadcastId : null, youtubeVideoUrl),
+    youtubeBroadcast: link(broadcastOf(row), youtubeVideoUrl),
     cover: setCover(row),
     applications: row.applications.map((application) => ({ ...applicationLink(application), artistId: application.artistId })),
     tracklist: row.tracklist,
@@ -736,15 +735,17 @@ export async function sessionsRoutes(app: FastifyInstance, { store, photos, reso
         summary: "Deletes a session, its flyer and its sets, which leave the radio's rotation, but not their performers",
         tags: ['Sessions'],
         params: ById,
-        response: { 200: Ok, 404: ApiError },
+        response: { 200: Ok, 404: ApiError, 409: ConflictError },
       },
     },
     async (request, reply) => {
-      const row = await store.delete(request.params.id)
-      if (!row) return reply.status(404).send(NO_SUCH_SESSION_ERROR)
-      // The session is gone either way.
-      await forgetPhoto(photos, request.log, row.flyerKey)
-      return { ok: true as const }
+      const deleteSession = async () => {
+        const row = await store.delete(request.params.id)
+        // The session is gone either way.
+        if (row) await forgetPhoto(photos, request.log, row.flyerKey)
+        return row
+      }
+      return savingAs(reply, NO_SUCH_SESSION_ERROR, deleteSession, () => ({ ok: true as const }))
     },
   )
 
@@ -959,24 +960,6 @@ export async function sessionsRoutes(app: FastifyInstance, { store, photos, reso
     },
   )
 
-  // The other endpoints of sets' broadcasts, which use YouTube, are in video/broadcast-routes.ts. Not a tool, like them.
-  api.delete(
-    '/api/admin/sets/:id/youtube-broadcast',
-    {
-      config: { access: 'assignee', tool: null },
-      schema: {
-        summary: "Takes a set's broadcast off the set, but not off YouTube, and returns its session",
-        tags: ['Video'],
-        params: ById,
-        response: { 200: SessionResponse, 404: ApiError },
-      },
-    },
-    async (request, reply) => {
-      const by = { updatedBy: request.user!.email, updatedAt: new Date() }
-      return saving(reply, NO_SUCH_SET, () => store.removeBroadcast(request.params.id, by, sessionsLimitedTo(request.user!)))
-    },
-  )
-
   api.delete(
     '/api/admin/sets/:id',
     {
@@ -986,7 +969,7 @@ export async function sessionsRoutes(app: FastifyInstance, { store, photos, reso
         summary: "Deletes a set, which leaves the radio's rotation, but not its performers, and returns its session, which this can make done",
         tags: ['Sessions'],
         params: ById,
-        response: { 200: SessionResponse, 404: ApiError },
+        response: { 200: SessionResponse, 404: ApiError, 409: ConflictError },
       },
     },
     async (request, reply) => {

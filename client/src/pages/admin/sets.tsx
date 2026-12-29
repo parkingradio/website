@@ -17,6 +17,7 @@ import {
   capitalized,
   describePerformanceTypes,
   genreNames,
+  liveInTheWay,
   receivedOn,
   applicationPath,
   sessionDay,
@@ -83,8 +84,8 @@ const NEEDS_LINKS = 'Il faut une piste SoundCloud et une vidéo YouTube pour fai
 // Why `set` can't be made a staff pick, if it can't, or null when it is one, since it can always be un-picked.
 const cantPickSet = (set: SetWithSession): string | null => (set.staffPick || (set.soundcloudTrack && set.youtubeVideo) ? null : NEEDS_LINKS)
 
-// What taking the live created for a set off it asks to confirm (see "Broadcasts" in docs/design/server/video.md).
-const CONFIRM_REMOVING_BROADCAST = "Retirer ce direct du set\u00a0? Il restera sur YouTube\u00a0: s'il ne servira pas, supprimez-le dans YouTube Studio."
+// What deleting the live created for a set asks to confirm (see "Broadcasts" in docs/design/server/video.md).
+const CONFIRM_DELETING_BROADCAST = 'Supprimer définitivement ce direct de YouTube\u00a0?'
 
 // What unlisting a set asks to confirm (see "Unlisted sets" in docs/design/server/sessions.md).
 const CONFIRM_UNLISTING = "Unlister ce set\u00a0? Il n'apparaîtra plus publiquement sur le site, mais restera sur SoundCloud et YouTube."
@@ -204,6 +205,7 @@ function SetsAcrossSessions({
                   labels={SET_STATUS_LABELS}
                   status={set.status}
                   unavailable={notTheirs(set.session) ?? cantRestore(set)}
+                  greyedOut={liveInTheWay(set) ? 'cancelled' : null}
                   onChange={(status) => changes.changeStatus(set, status)}
                 />
               ) : (
@@ -381,7 +383,7 @@ function LoadedSet({ loaded }: { loaded: SetWithSession }) {
   const [open, setOpen] = useState<OpenForm>(null)
   const [busy, setBusy] = useState(false)
   // Why its status couldn't be changed, why whether it's a staff pick, or unlisted, couldn't be, why its live couldn't be
-  // created, or taken off it, and why it couldn't be deleted.
+  // created, or deleted, and why it couldn't be deleted itself.
   const [statusError, setStatusError] = useState<ReactNode>(null)
   const [staffPickError, setStaffPickError] = useState<ReactNode>(null)
   const [unlistedError, setUnlistedError] = useState<ReactNode>(null)
@@ -464,9 +466,9 @@ function LoadedSet({ loaded }: { loaded: SetWithSession }) {
     return error
   }
 
-  const removeBroadcast = () => {
-    if (!window.confirm(CONFIRM_REMOVING_BROADCAST)) return
-    change(() => api.DELETE('/api/admin/sets/{id}/youtube-broadcast', { params }), setYoutubeError, "Le direct n'a pas pu être retiré")
+  const deleteBroadcast = () => {
+    if (!window.confirm(CONFIRM_DELETING_BROADCAST)) return
+    change(() => api.DELETE('/api/admin/sets/{id}/youtube-broadcast', { params }), setYoutubeError, "Le direct n'a pas pu être supprimé")
   }
 
   const remove = async () => {
@@ -496,7 +498,7 @@ function LoadedSet({ loaded }: { loaded: SetWithSession }) {
         labels={SET_STATUS_LABELS}
         status={set.status}
         busy={busy}
-        unavailable={(status) => notTheirs ?? (status === 'cancelled' ? null : cantRestore(set))}
+        unavailable={(status) => notTheirs ?? (status === 'cancelled' ? liveInTheWay(set) : cantRestore(set))}
         onChange={changeStatus}
       />
       {set.statusUpdatedBy && <p className="admin-meta">{byWhom('Statut changé', set.statusUpdatedBy, set.statusUpdatedAt)}</p>}
@@ -570,7 +572,7 @@ function LoadedSet({ loaded }: { loaded: SetWithSession }) {
                 onOpen={() => openForm('broadcast')}
                 onClose={() => setOpen(null)}
                 onCreate={createBroadcast}
-                onRemove={removeBroadcast}
+                onDelete={deleteBroadcast}
                 error={youtubeError}
                 busy={busy}
                 notTheirs={notTheirs}
@@ -583,7 +585,7 @@ function LoadedSet({ loaded }: { loaded: SetWithSession }) {
       <h2>Supprimer</h2>
       <p>{deleteText(set)}</p>
       <ErrorMessage error={deleteError} />
-      <Button unavailable={notTheirs} busy={busy} onClick={remove}>
+      <Button unavailable={notTheirs ?? liveInTheWay(set)} busy={busy} onClick={remove}>
         supprimer le set
       </Button>
     </>
@@ -679,14 +681,12 @@ const Tracks = ({ tracks }: { tracks: string[] }) => (
   </ul>
 )
 
-// What deleting a set deletes, and what stays of what it has: its artists and its applications, and the live created for it
-// on YouTube, which its video isn't yet.
+// What deleting a set deletes, and what stays of what it has: its artists and its applications.
 function deleteText(set: SetWithSession): string {
   // What stays of `count` things, as `one` or `many` of them.
   const of = (count: number, one: string, many: string) => (count === 0 ? [] : [count === 1 ? one : many])
   const stay = [...of(set.performers.length, 'son artiste', 'ses artistes'), ...of(set.applications.length, 'sa candidature', 'ses candidatures')]
   const sentences = ['Le set sera supprimé pour de bon.']
   if (stay.length > 0) sentences.push(`${capitalized(stay.join(' et '))} ${set.performers.length + set.applications.length > 1 ? 'restent' : 'reste'}.`)
-  if (set.youtubeBroadcast) sentences.push("Son direct restera sur YouTube\u00a0: s'il ne servira pas, supprimez-le dans YouTube Studio.")
   return sentences.join(' ')
 }

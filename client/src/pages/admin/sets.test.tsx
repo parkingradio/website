@@ -6,7 +6,7 @@ import type { Artist } from '../../artist-profile'
 import { setsWithSession } from '../../session-fields'
 import type { Session, SetWithSession } from '../../session-fields'
 import { withStatus as answeredWith, expectBetween, expectBusy, expectUnavailable, expectUsable, held, jsonBody, lineUnder, loggedInAs, mockFetch, named, requestsTo, spaced, trackScrolling, visibleText } from '../../test-utils'
-import { APPLICATIONS, APPLICATIONS_LIST, ARTISTS, AURORE, BRUME, CYAN, CYAN_SET, SESSION, SET, SET_PAGE, TRACKED, applicationPicker, applicationValue, duration, durationValues, foldedGenres, options, pasteLink, performance, pick, recordingField, recordingShown, studioSet, unavailableOptions, withStatus } from './sessions-test-data'
+import { APPLICATIONS, APPLICATIONS_LIST, ARTISTS, AURORE, BROADCAST, BRUME, CYAN, CYAN_SET, SESSION, SET, SET_PAGE, TRACKED, applicationPicker, applicationValue, duration, durationValues, foldedGenres, greyedOutOptions, options, pasteLink, performance, pick, recordingField, recordingShown, studioSet, unavailableOptions, withStatus } from './sessions-test-data'
 
 // The admin pages load on demand (see AdminPage in shell.tsx): load them up front, so that no test waits for them.
 beforeAll(() => import('./admin-pages'))
@@ -475,6 +475,14 @@ describe("Changing a set's status from the list", () => {
     expectBetween(screen.getByRole('alert'), screen.getByRole('group', { name: 'Statut' }), screen.getByRole('table'))
   })
 
+  it("greys out « annulé », and only that, in the dropdown of a set with a live planned on YouTube", async () => {
+    const sets = setsWithSession({ ...UNDATED, sets: UNDATED.sets.map((set, i) => (i === 0 ? { ...set, youtubeBroadcast: BROADCAST } : set)) })
+    mockFetch({ ...LIST, '/api/admin/sets': { ok: true, total: sets.length, sets } })
+    renderAt('/admin/sets')
+    expect(greyedOutOptions(await select('Set de Brume, GUEST MIXES, date à déterminer'))).toEqual(['annulé'])
+    expect(greyedOutOptions(await select('Set de Cyan, GUEST MIXES, date à déterminer'))).toEqual([])
+  })
+
   it("greys out the dropdowns of a cancelled session's sets, and for a resident, those of the sessions that aren't theirs", async () => {
     const mine = { ...SOIREE, assignees: [{ id: 'resident-id', email: 'resident@example.com' }] }
     const sets = [UNDATED, ONDES, mine, { ...CANCELLED, assignees: mine.assignees }].flatMap(setsWithSession)
@@ -844,7 +852,6 @@ describe("A set's page", () => {
 })
 
 describe("Creating a set's live on YouTube, from its page", () => {
-  const BROADCAST = { id: 'broadcast01', url: 'https://www.youtube.com/watch?v=broadcast01' }
   const DRAFT = { ok: true, title: 'BRUME | parking.radio | 2026.11.21', description: 'BRUME\n\nPARKING', withoutLinks: [] }
   const DRAFT_URL = '/api/admin/sets/set-8/youtube-broadcast/draft'
   const CREATE = 'POST /api/admin/sets/set-8/youtube-broadcast'
@@ -877,7 +884,6 @@ describe("Creating a set's live on YouTube, from its page", () => {
     expect(panel()).not.toBeInTheDocument()
     expect(jsonBody(requestsTo('POST', '/api/admin/sets/set-8/youtube-broadcast')[0])).toEqual({ title: 'BRUME LIVE', description: DRAFT.description })
     expect(screen.getByText(/^Pas encore commencé\. Dans OBS/)).toBeInTheDocument()
-    expect(screen.getByText(/^Le set sera supprimé/)).toHaveTextContent("Son direct restera sur YouTube : s'il ne servira pas, supprimez-le dans YouTube Studio.")
   })
 
   it("says what's wrong with its text, sending nothing, and gives the focus back once it's cancelled", async () => {
@@ -921,10 +927,10 @@ describe("Creating a set's live on YouTube, from its page", () => {
     expect(panel()).not.toBeInTheDocument()
     expect(screen.queryByRole('alert')).not.toBeInTheDocument()
 
-    // The panel is closed for good: it doesn't come back once the live is taken off.
+    // The panel is closed for good: it doesn't come back once the live is deleted.
     mockFetch({ ...page(), 'DELETE /api/admin/sets/set-8/youtube-broadcast': { ok: true, session: next() } })
     vi.spyOn(window, 'confirm').mockReturnValue(true)
-    fireEvent.click(screen.getByRole('button', { name: 'retirer' }))
+    fireEvent.click(screen.getByRole('button', { name: 'supprimer le direct' }))
     await waitFor(() => expect(createButton()).toHaveFocus())
     expect(panel()).not.toBeInTheDocument()
   })
@@ -954,7 +960,8 @@ describe("Creating a set's live on YouTube, from its page", () => {
 
     await created.answer({ ok: true, session: next({ youtubeBroadcast: BROADCAST }) })
     expect(await liveLink()).toBeInTheDocument()
-    buttons().forEach(expectUsable)
+    // The others can't be used until the live is deleted.
+    buttons().slice(0, 2).forEach(expectUsable)
   })
 
   it.each([
@@ -999,41 +1006,57 @@ describe("Creating a set's live on YouTube, from its page", () => {
   })
 
   it.each([
-    ['cancelled', "Ce direct n'a pas commencé. S'il ne servira pas, supprimez-le dans YouTube Studio, puis retirez-le du set."],
+    // In the seconds its live was being created.
+    ['cancelled', 'Le set est annulé, mais son direct est encore prévu sur YouTube : supprimez-le.'],
     // The site may only have been unable to read YouTube.
-    ['done', "Le site n'a pas vu ce direct commencer. Vérifiez dans YouTube Studio s'il a eu lieu : si oui, choisissez sa vidéo avec"],
-  ] as const)("warns of the live of a set that's %s", async (status, warning) => {
+    ['done', "Le site n'a pas vu ce direct commencer. Vérifiez dans YouTube Studio s'il a eu lieu : si oui, choisissez sa vidéo avec « modifier », sinon, supprimez-le."],
+  ] as const)("warns of the live of a set that's %s, which can be deleted", async (status, warning) => {
     mockFetch(page(next({ youtubeBroadcast: BROADCAST, status })))
     renderAt('/admin/sets/set-8')
     await liveLink()
-    expect(screen.getByText(new RegExp(warning))).toHaveClass('admin-warning')
+    expect(spaced(screen.getByText(/YouTube.*supprimez-le\.$/).textContent)).toContain(warning)
+    expect(screen.getByText(/YouTube.*supprimez-le\.$/)).toHaveClass('admin-warning')
+    expectUsable(screen.getByRole('button', { name: 'supprimer le direct' }))
     expect(screen.queryByText(/Pas encore commencé/)).not.toBeInTheDocument()
   })
 
-  it("takes it off the set, once confirmed, or says why it can't be", async () => {
+  it("deletes it, once confirmed, or says why it can't be", async () => {
     mockFetch({ ...page(next({ youtubeBroadcast: BROADCAST })), 'DELETE /api/admin/sets/set-8/youtube-broadcast': { ok: false, error: 'Boom' } })
     renderAt('/admin/sets/set-8')
     await liveLink()
-    const remove = () => fireEvent.click(screen.getByRole('button', { name: 'retirer' }))
+    const remove = () => fireEvent.click(screen.getByRole('button', { name: 'supprimer le direct' }))
     const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false)
     remove()
-    expect(spaced(confirm.mock.lastCall![0]!)).toBe("Retirer ce direct du set ? Il restera sur YouTube : s'il ne servira pas, supprimez-le dans YouTube Studio.")
+    expect(spaced(confirm.mock.lastCall![0]!)).toBe('Supprimer définitivement ce direct de YouTube ?')
     expect(requestsTo('DELETE', '/api/admin/sets/set-8/youtube-broadcast')).toEqual([])
 
     confirm.mockReturnValue(true)
     remove()
-    expect(spaced((await screen.findByRole('alert')).textContent)).toBe("Le direct n'a pas pu être retiré : Boom")
+    expect(spaced((await screen.findByRole('alert')).textContent)).toBe("Le direct n'a pas pu être supprimé : Boom")
     mockFetch({ ...page(), 'DELETE /api/admin/sets/set-8/youtube-broadcast': { ok: true, session: next() } })
     remove()
     await waitFor(() => expect(createButton()).toHaveFocus())
   })
 
-  it("says in the set's form what choosing a video does to its live", async () => {
+  it("keeps the set from being cancelled or deleted, saying why, until it's deleted", async () => {
+    mockFetch({ ...page(next({ youtubeBroadcast: BROADCAST })), 'DELETE /api/admin/sets/set-8/youtube-broadcast': { ok: true, session: next() } })
+    renderAt('/admin/sets/set-8')
+    await liveLink()
+    const blocked = () => ['annulé', 'supprimer le set'].map((name) => screen.getByRole('button', { name }))
+    blocked().forEach((button) => expectUnavailable(button, "Supprimez d'abord le direct prévu sur YouTube."))
+    for (const name of ['planifié', 'joué', 'déplacer', 'modifier']) expectUsable(screen.getByRole('button', { name }))
+
+    vi.spyOn(window, 'confirm').mockReturnValue(true)
+    fireEvent.click(screen.getByRole('button', { name: 'supprimer le direct' }))
+    await waitFor(() => blocked().forEach(expectUsable))
+  })
+
+  it("says in the set's form that another video can't be chosen", async () => {
     mockFetch(page(next({ youtubeBroadcast: BROADCAST })))
     renderAt('/admin/sets/set-8')
     await liveLink()
     fireEvent.click(screen.getByRole('button', { name: 'modifier' }))
-    expect(await screen.findByText('Choisir une vidéo retirera du set le direct créé, qui restera sur YouTube.')).toBeInTheDocument()
+    expect(spaced((await screen.findByText(/^Un direct est prévu/)).textContent)).toBe("Un direct est prévu sur YouTube : pour choisir une autre vidéo que la sienne, supprimez-le d'abord.")
   })
 })
 

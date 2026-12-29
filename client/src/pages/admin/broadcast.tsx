@@ -40,7 +40,7 @@ export function SetYouTube({
   onOpen,
   onClose,
   onCreate,
-  onRemove,
+  onDelete,
   error,
   busy,
   notTheirs,
@@ -51,9 +51,9 @@ export function SetYouTube({
   onOpen: () => void
   onClose: () => void
   onCreate: PanelProps['onCreate']
-  // Takes the live off the set.
-  onRemove: () => void
-  // Why its live couldn't be created, once the panel is closed, or taken off it.
+  // Deletes the live, on YouTube too.
+  onDelete: () => void
+  // Why its live couldn't be created, once the panel is closed, or deleted.
   error: ReactNode
   // Whether the set is being changed, and why the team member can't change it, if they can't.
   busy: boolean
@@ -61,7 +61,7 @@ export function SetYouTube({
 }) {
   const { button, close } = useFocusBack(open, onClose)
   const shown = set.youtubeVideo ?? set.youtubeBroadcast
-  // The link gets the focus once the live is created, and « créer le direct » once it's taken off, since what had it is
+  // The link gets the focus once the live is created, and « créer le direct » once it's deleted, since what had it is
   // gone. In a layout effect, like `useFocusBack`.
   const link = useRef<HTMLAnchorElement>(null)
   const before = useRef(shown?.id)
@@ -80,8 +80,8 @@ export function SetYouTube({
         {set.youtubeBroadcast && (
           <>
             {' '}
-            <Button unavailable={notTheirs} busy={busy} onClick={onRemove}>
-              retirer
+            <Button unavailable={notTheirs} busy={busy} onClick={onDelete}>
+              supprimer le direct
             </Button>
             <BroadcastState status={set.status} />
           </>
@@ -105,7 +105,8 @@ export function SetYouTube({
 }
 
 // What to do with a live that the site hasn't seen start, for a set with `status`: once it's played, the site may only
-// have been unable to read YouTube meanwhile.
+// have been unable to read YouTube meanwhile. One that's cancelled was while its live was
+// being created, since it can't be once it has one.
 function BroadcastState({ status }: { status: StudioSet['status'] }) {
   if (status === 'planned') {
     return (
@@ -117,8 +118,8 @@ function BroadcastState({ status }: { status: StudioSet['status'] }) {
   return (
     <Warning>
       {status === 'done'
-        ? "Le site n'a pas vu ce direct commencer. Vérifiez dans YouTube Studio s'il a eu lieu\u00a0: si oui, choisissez sa vidéo avec «\u00a0modifier\u00a0»."
-        : "Ce direct n'a pas commencé. S'il ne servira pas, supprimez-le dans YouTube Studio, puis retirez-le du set."}
+        ? "Le site n'a pas vu ce direct commencer. Vérifiez dans YouTube Studio s'il a eu lieu\u00a0: si oui, choisissez sa vidéo avec «\u00a0modifier\u00a0», sinon, supprimez-le."
+        : 'Le set est annulé, mais son direct est encore prévu sur YouTube\u00a0: supprimez-le.'}
     </Warning>
   )
 }
