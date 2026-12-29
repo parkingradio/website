@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { GoogleRefused, GoogleUnavailable, google } from './google.js'
+import { GoogleRefused, GoogleUnavailable, YouTubeRefused, YouTubeTokenRefused, google } from './google.js'
 
 const NOW = Date.parse('2026-12-27T12:00:00Z')
 const CLIENT = { clientId: '123-abc.apps.googleusercontent.com', clientSecret: 'the-client-secret' }
@@ -153,6 +153,7 @@ describe('google', () => {
       ["answers something that isn't JSON", () => new Response('the-access-token'), 'Google answered something unexpected: the answer'],
       ["gives a token that can't be sent", () => Response.json({ ...TOKENS, access_token: 'the-access-token\n' }), 'Google answered something unexpected: access_token'],
       ["can't be reached", () => Promise.reject(new TypeError('fetch failed', { cause: new Error('getaddrinfo ENOTFOUND') })), 'Google cannot be reached: getaddrinfo ENOTFOUND'],
+      ['breaks off its answer', () => new Response(new ReadableStream({ start: (body) => body.error(new TypeError('terminated', { cause: new Error('other side closed') })) })), 'Google cannot be reached: other side closed'],
     ])("says nothing of the login when Google %s, without quoting it", async (_, answer, message) => {
       fetchMock.mockImplementation(async () => answer())
 
@@ -221,14 +222,30 @@ describe('google', () => {
     })
 
     it.each([
-      ['accessNotConfigured', GoogleRefused, "The YouTube Data API isn't enabled for the client's Google Cloud project"],
+      ['accessNotConfigured', YouTubeRefused, "The YouTube Data API isn't enabled for the client's Google Cloud project"],
       ['quotaExceeded', GoogleUnavailable, 'Google refuses requests for now: quotaExceeded'],
+      ['dailyLimitExceeded', GoogleUnavailable, 'Google refuses requests for now: dailyLimitExceeded'],
+      ['rateLimitExceeded', GoogleUnavailable, 'Google refuses requests for now: rateLimitExceeded'],
+      ['userRateLimitExceeded', GoogleUnavailable, 'Google refuses requests for now: userRateLimitExceeded'],
     ])('says why YouTube refuses to give it with %s', async (reason, type, message) => {
       answers({ error: { code: 403, message: 'About the-access-token.', errors: [{ reason, domain: 'youtube' }] } }, 403)
 
       const error = await failure(google.channel('the-access-token'))
       expect(error).toBeInstanceOf(type)
       expect(error.message).toBe(message)
+      expect(error).not.toBeInstanceOf(YouTubeTokenRefused)
+    })
+
+    it.each([
+      ['with an error', () => Response.json({ error: { code: 401, message: 'About the-access-token.', errors: [{ reason: 'authError' }] } }, { status: 401 })],
+      ["with an answer that can't be read", () => new Response(new ReadableStream({ start: (body) => body.error(new Error('terminated')) }), { status: 401 })],
+    ])("takes any 401 for YouTube refusing the token, which isn't Google refusing the login: %s", async (_, answer) => {
+      fetchMock.mockImplementation(async () => answer())
+
+      const error = await failure(google.channel('the-access-token'))
+      expect(error).toBeInstanceOf(YouTubeTokenRefused)
+      expect(error).not.toBeInstanceOf(GoogleRefused)
+      expect(error.message).toBe('YouTube refused the access token')
     })
   })
 })

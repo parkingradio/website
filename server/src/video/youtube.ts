@@ -1,20 +1,16 @@
 import { z } from 'zod'
-import { errorMessage, whyUnreachable } from '../api/errors.js'
+import { whyUnreachable } from '../api/errors.js'
 import { YOUTUBE_VIDEO_ID, thumbnailUrl } from '../sessions/links.js'
+import { YouTubeRefused, sendToYouTube } from './google.js'
 
 // A minimal client for the YouTube Data API (https://developers.google.com/youtube/v3/docs), which reads a channel with an
 // access token of its Google login (see docs/design/server/video.md). Each request costs a unit of the daily quota. And
 // whether YouTube has a video's thumbnail, which it's asked without the API (see `hasThumbnail`).
 //
-// The token is never in a URL, which errors and logs could include. YouTube's messages don't include it either, but it's
-// taken out of every message anyway.
-//
-// YouTube's answers are checked against these schemas rather than trusted, and anything unexpected fails the request with
-// an error that says what was wrong.
-export const API = 'https://www.googleapis.com/youtube/v3'
+// YouTube's answers are checked against these schemas rather than trusted.
 const REQUEST_TIMEOUT_MS = 10_000
 
-const VideoId = z.string().regex(YOUTUBE_VIDEO_ID, 'not a video id')
+const VideoId = z.string().regex(YOUTUBE_VIDEO_ID)
 
 // A page of a playlist's videos, with the token of the next page, if there's one.
 const PlaylistPage = z.object({
@@ -51,27 +47,6 @@ const PublicVideos = z.object({
 export const PAGE_SIZE = 50
 const MAX_PAGES = 100
 
-// What Google's APIs answer when they fail: https://cloud.google.com/apis/design/errors.
-const ErrorAnswer = z.object({
-  error: z.object({ message: z.string().optional(), errors: z.array(z.object({ reason: z.string().optional() })).optional() }),
-})
-
-// The reasons YouTube gives for refusing requests for now, rather than refusing the token.
-export const QUOTA_REASONS = new Set(['quotaExceeded', 'dailyLimitExceeded', 'rateLimitExceeded', 'userRateLimitExceeded'])
-
-// YouTube refused the access token, e.g. because the login it's of ended.
-export class YouTubeTokenRefused extends Error {}
-
-// YouTube answered with an error status, giving `reason` for it, if any, e.g. "playlistNotFound".
-class YouTubeStatusError extends Error {
-  constructor(
-    message: string,
-    readonly reason: string | undefined,
-  ) {
-    super(message)
-  }
-}
-
 // A video that's live: it has started, and hasn't ended, as YouTube says.
 export type Live = { id: string; title: string; startedAt: Date }
 
@@ -86,9 +61,9 @@ export type Uploads = { lives: Live[]; scheduled: ScheduledLive[] }
 export type ChannelVideo = { id: string; title: string; publishedAt: Date; liveStartedAt: Date | null }
 
 export type YouTube = {
-  // The public lives among the PAGE_SIZE newest videos of an uploads playlist. Throws a YouTubeTokenRefused when YouTube
-  // refuses the token, or another error, e.g. when YouTube can't be reached, refuses requests for now, or gives a video's
-  // id that isn't one. `signal` cuts the requests short, besides their timeout.
+  // The public lives among the PAGE_SIZE newest videos of an uploads playlist. Throws a YouTubeRefused, e.g. a
+  // YouTubeTokenRefused, or a GoogleUnavailable, e.g. when YouTube can't be reached, refuses requests for now, or
+  // gives a video's id that isn't one. `signal` cuts the requests short, besides their timeout.
   uploads(token: string, uploadsPlaylistId: string, signal?: AbortSignal): Promise<Uploads>
   // Every public video of an uploads playlist, but the lives that are only scheduled, page after page. Throws like
   // `uploads`, and when there are more pages than there should be.
@@ -112,52 +87,17 @@ async function uploadsPage(
   const fields = 'nextPageToken,items/contentDetails/videoId'
   const query = { part: 'contentDetails', playlistId, maxResults: String(PAGE_SIZE), fields, ...(pageToken && { pageToken }) }
   try {
-    const { items, nextPageToken } = await get(token, 'playlistItems', query, PlaylistPage, signal)
+    const { items, nextPageToken } = await sendToYouTube(token, 'playlistItems', query, PlaylistPage, signal)
     return { ids: (items ?? []).map((item) => item.contentDetails.videoId), nextPageToken }
   } catch (error) {
-    if (error instanceof YouTubeStatusError && error.reason === 'playlistNotFound') return null
+    if (error instanceof YouTubeRefused && error.code === 'playlistNotFound') return null
     throw error
   }
 }
 
-async function get<T>(token: string, resource: string, query: Record<string, string>, schema: z.ZodType<T>, signal?: AbortSignal): Promise<T> {
-  const redact = (message: string) => message.replaceAll(token, '[token]')
-  // Fetch's error isn't kept as the cause of this one, since the logs would include it, unredacted.
-  const unreachable = (error: unknown) => new Error(`YouTube cannot be reached: ${redact(whyUnreachable(error))}`)
-  let response: Response
-  try {
-    response = await fetch(`${API}/${resource}?${new URLSearchParams(query)}`, {
-      headers: { Authorization: `Bearer ${token}`, Accept: 'application/json' },
-      signal: signal ? AbortSignal.any([signal, AbortSignal.timeout(REQUEST_TIMEOUT_MS)]) : AbortSignal.timeout(REQUEST_TIMEOUT_MS),
-    })
-  } catch (error) {
-    if (signal?.aborted) throw signal.reason
-    throw unreachable(error)
-  }
-  if (!response.ok) {
-    const answer = ErrorAnswer.safeParse(await response.json().catch(() => null))
-    const reason = answer.data?.error.errors?.[0]?.reason
-    const message = redact(answer.data?.error.message ?? '').slice(0, 500) || `${response.status}`
-    if (reason && QUOTA_REASONS.has(reason)) throw new YouTubeStatusError(`YouTube refuses requests for now: ${message}`, reason)
-    if (response.status === 401) throw new YouTubeTokenRefused(`YouTube refused the access token: ${message}`)
-    throw new YouTubeStatusError(`YouTube responded to /${resource} with ${response.status}: ${message}`, reason)
-  }
-  const unexpected = (problem: string) => new Error(`Unexpected answer from YouTube to /${resource}: ${redact(problem)}`)
-  let answer: unknown
-  try {
-    answer = await response.json()
-  } catch (error) {
-    // E.g. it isn't JSON, or the time to answer ran out while it was being read.
-    throw unexpected(errorMessage(error))
-  }
-  const parsed = schema.safeParse(answer)
-  if (!parsed.success) throw unexpected(z.prettifyError(parsed.error))
-  return parsed.data
-}
-
 // The public ones of up to PAGE_SIZE videos.
 async function publicVideos(token: string, ids: string[], signal?: AbortSignal) {
-  return (await get(token, 'videos', { part: VIDEO_PARTS, id: ids.join(','), fields: VIDEO_FIELDS }, PublicVideos, signal)).items
+  return (await sendToYouTube(token, 'videos', { part: VIDEO_PARTS, id: ids.join(','), fields: VIDEO_FIELDS }, PublicVideos, signal)).items
 }
 
 export const youtube: YouTube = {

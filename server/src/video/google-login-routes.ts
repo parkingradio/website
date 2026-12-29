@@ -4,7 +4,7 @@ import { ApiError, Credential, Ok, Timestamp, zodRoutes } from '../api/schemas.j
 import { logWithRequest } from '../core/logger.js'
 import { CannotConnect } from './google-login.js'
 import type { GoogleLogin } from './google-login.js'
-import { GoogleRefused, GoogleUnavailable } from './google.js'
+import { GoogleRefused, GoogleUnavailable, YouTubeRefused } from './google.js'
 import type { VideoReads } from './reads.js'
 
 // The Google login with which the server reads the YouTube channel, and the OAuth client it's made with (see "The login
@@ -41,9 +41,9 @@ const GoogleLoginResponse = z
   .meta({ id: 'GoogleLogin' })
 type GoogleLoginResponse = z.infer<typeof GoogleLoginResponse>
 
-// Waits for `work`, and gives what to respond with when Google or the login refuses it, or null when it's done. Throws the
-// other errors, e.g. the database's, for the app's error handler, which keeps their values, e.g. a refresh token, out of the
-// logs and responses (see `useApiErrors`).
+// Waits for `work`, and gives what to respond with when Google, YouTube or the login refuses it, or null when it's done.
+// Throws the other errors, e.g. the database's, for the app's error handler, which keeps their values, e.g. a refresh token,
+// out of the logs and responses (see `useApiErrors`).
 async function failureOf(request: FastifyRequest, work: Promise<void>): Promise<{ status: 400 | 503; body: ApiError } | null> {
   try {
     await work
@@ -51,7 +51,7 @@ async function failureOf(request: FastifyRequest, work: Promise<void>): Promise<
   } catch (error) {
     if (error instanceof GoogleUnavailable) return { status: 503, body: { ok: false, error: error.message } }
     if (error instanceof CannotConnect) logWithRequest(request, { error: error.logged })
-    if (error instanceof GoogleRefused || error instanceof CannotConnect) return { status: 400, body: { ok: false, error: error.message } }
+    if (error instanceof GoogleRefused || error instanceof YouTubeRefused || error instanceof CannotConnect) return { status: 400, body: { ok: false, error: error.message } }
     throw error
   }
 }

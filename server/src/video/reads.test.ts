@@ -3,9 +3,8 @@ import { DrizzleQueryError } from 'drizzle-orm'
 import pino from 'pino'
 import type { FastifyBaseLogger } from 'fastify'
 import type { GoogleLogin } from './google-login.js'
-import { GoogleRefused, GoogleUnavailable } from './google.js'
+import { GoogleRefused, GoogleUnavailable, YouTubeRefused, YouTubeTokenRefused } from './google.js'
 import { LIVE_KEPT_FOR_MS, READ_INTERVAL_MS, videoReads } from './reads.js'
-import { YouTubeTokenRefused } from './youtube.js'
 import type { Uploads, YouTube } from './youtube.js'
 
 // Reading YouTube on its own, for the lives (see "Reading YouTube" and "Lives" in docs/design/server/video.md), with a
@@ -114,12 +113,12 @@ describe('reading YouTube', () => {
     reads.start()
     await vi.advanceTimersByTimeAsync(0)
 
-    uploads.mockRejectedValue(new Error('YouTube refuses requests for now: Quota exceeded.'))
+    uploads.mockRejectedValue(new Error('Google refuses requests for now: quotaExceeded'))
     await vi.advanceTimersByTimeAsync(2 * READ_INTERVAL_MS)
     expect(await reads.current()).toMatchObject({
       live: LIVE,
       scheduled: [{ id: 'scheduled01' }],
-      error: 'YouTube refuses requests for now: Quota exceeded.',
+      error: 'Google refuses requests for now: quotaExceeded',
     })
     expect(logged().filter(({ msg }) => msg === 'Failed to read YouTube')).toHaveLength(2)
     expect(errors()).toEqual([])
@@ -133,7 +132,7 @@ describe('reading YouTube', () => {
   })
 
   it.each([
-    ["YouTube can't be read", ({ uploads }: ReturnType<typeof setUp>) => uploads.mockRejectedValue(new Error('YouTube cannot be reached: ETIMEDOUT'))],
+    ["YouTube can't be read", ({ uploads }: ReturnType<typeof setUp>) => uploads.mockRejectedValue(new Error('Google cannot be reached: ETIMEDOUT'))],
     ["the login doesn't work anymore", ({ accessToken }: ReturnType<typeof setUp>) => accessToken.mockRejectedValue(ENDED)],
   ])('drops the live once a read fails 5 minutes or more after the last that succeeded, logging it, until a read finds it again: %s', async (_, fail) => {
     const set = setUp()
@@ -169,7 +168,7 @@ describe('reading YouTube', () => {
     uploads.mockImplementationOnce(() => new Promise((resolve) => setTimeout(() => resolve(live()), 2 * READ_INTERVAL_MS)))
     reads.start()
     await vi.advanceTimersByTimeAsync(2 * READ_INTERVAL_MS)
-    uploads.mockRejectedValue(new Error('YouTube cannot be reached: ETIMEDOUT'))
+    uploads.mockRejectedValue(new Error('Google cannot be reached: ETIMEDOUT'))
 
     await vi.advanceTimersByTimeAsync(LIVE_KEPT_FOR_MS - 3 * READ_INTERVAL_MS)
     expect(reads.live()).toEqual(LIVE)
@@ -181,14 +180,18 @@ describe('reading YouTube', () => {
     await reads.stopped()
   })
 
-  it('has the login replace an access token that YouTube refused, for the next read', async () => {
-    const { reads, uploads, accessToken } = setUp()
-    uploads.mockRejectedValueOnce(new YouTubeTokenRefused('YouTube refused the access token: Invalid Credentials'))
+  it.each([
+    { what: 'the access token, and has the login replace it', refusal: new YouTubeTokenRefused('YouTube refused the access token'), replaced: TOKEN },
+    { what: 'a request for another reason, and keeps the token', refusal: new YouTubeRefused('Google refused: forbidden', 'forbidden'), replaced: undefined },
+  ])('only logs a warning when YouTube refuses $what', async ({ refusal, replaced }) => {
+    const { reads, uploads, accessToken, logged } = setUp()
+    uploads.mockRejectedValueOnce(refusal)
     await reads.refresh()
-    expect((await reads.current())?.error).toBe('YouTube refused the access token: Invalid Credentials')
+    expect((await reads.current())?.error).toBe(refusal.message)
+    expect(logged()).toEqual([expect.objectContaining({ level: 40, msg: 'Failed to read YouTube' })])
 
     await reads.refresh()
-    expect(accessToken.mock.calls.map(([refused]) => refused)).toEqual([undefined, TOKEN])
+    expect(accessToken.mock.calls.map(([refused]) => refused)).toEqual([undefined, replaced])
     expect((await reads.current())?.error).toBeNull()
   })
 
@@ -287,7 +290,7 @@ describe('reading YouTube', () => {
   it('cuts the read under way short when it stops, without taking it for a failure', async () => {
     const { reads, uploads, lines } = setUp()
     uploads.mockImplementation(
-      (_token, _uploads, signal) => new Promise((_resolve, reject) => signal!.addEventListener('abort', () => reject(signal!.reason))),
+      (_token, _uploads, signal) => new Promise((_resolve, reject) => signal!.addEventListener('abort', () => reject(new GoogleUnavailable('Google cannot be reached: This operation was aborted')))),
     )
     reads.start()
     await vi.advanceTimersByTimeAsync(0)

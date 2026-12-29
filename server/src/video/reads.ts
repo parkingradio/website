@@ -4,8 +4,7 @@ import { errorMessage, withoutValues } from '../api/errors.js'
 import { pause } from '../core/pause.js'
 import { turns } from '../core/turns.js'
 import type { GoogleLogin } from './google-login.js'
-import { GoogleRefused } from './google.js'
-import { YouTubeTokenRefused } from './youtube.js'
+import { GoogleRefused, YouTubeTokenRefused } from './google.js'
 import type { Live, ScheduledLive, YouTube } from './youtube.js'
 
 // What the server reads from YouTube on its own: the channel's live and scheduled lives, about every 30 seconds, through
