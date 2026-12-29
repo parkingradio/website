@@ -6,8 +6,8 @@
 // RA has no public API, so this calls the GraphQL endpoint RA's own site calls, like the server does to read events
 // (see server/src/ra-events/routes.ts). The event comes from the site, with the token that the session's page put in the
 // address, which it then saves the event with, as the session's (see docs/design/server/ra-publication.md): the calls
-// to RA are this script's, and only its. It can stop working whenever RA changes its site: it then says so, and the team
-// creates the event on RA by hand, from the session's page.
+// to RA are this script's, and only its. It can stop working whenever RA changes its site: it then shows what went
+// wrong, often only RA's own errors, and the team creates the event on RA by hand, from the session's page.
 //
 // What it shows comes from the site and from RA: it's only ever shown as text, and the flyer as the image the site sent.
 ;(() => {
@@ -28,17 +28,9 @@
   const CREATE_EVENT = 'mutation createEvent($eventInput: EventInput) { createEvent(eventInput: $eventInput) { id } }'
   // Where RA's own form uploads images, which answers with the image's address on RA, `filename`.
   const IMAGE_UPLOADER = 'https://image-uploader.ra.co/upload'
-  const INPUT_FIELDS = 'inputFields { name defaultValue type { kind } }'
-  // What it checks before showing what it would create, in one request that changes nothing: that someone is logged
-  // in to RA, that Parking Radio's venue is there, and that RA still takes what it sends, the flyer's fields included
-  // when it sends one.
-  const checksQuery = (withFlyer) => `query ($venue: ID!) {
-    user { username }
-    venue(id: $venue) { name }
-    input: __type(name: "EventInput") { ${INPUT_FIELDS} }
-    ${withFlyer ? `image: __type(name: "ImageInput") { ${INPUT_FIELDS} }` : ''}
-    schema: __schema { mutationType { fields { name } } }
-  }`
+  // What it checks before showing what it would create, in one request that changes nothing: that someone is logged in to
+  // RA, and that Parking Radio's venue is there.
+  const CHECKS = 'query ($venue: ID!) { user { username } venue(id: $venue) { name } }'
 
   // An element, with its text, or its children, and its style.
   function element(tag, content, style = '') {
@@ -86,6 +78,7 @@
   // A message, e.g. an error's, as the reason that follows a colon, before a period of its own.
   const reason = (message) => message.replace(/\.$/, '')
   const SOMETHING_WRONG = 'Quelque chose n’a pas fonctionné'
+  const NOT_AS_EXPECTED = 'RA n’a pas répondu comme prévu'
   const PUBLISH_AGAIN = 'cliquez de nouveau sur « Publier sur RA » et « Ouvrir RA » sur la page de la session'
   // Outside production, that the event is created on RA all the same, naming the environment as the site's pages do.
   const warning = (environment) => {
@@ -112,46 +105,30 @@
   }
 
   // Sends a request to RA's GraphQL endpoint, as whoever is logged in to RA, whose token RA's site keeps in a cookie, and
-  // returns its answer, whatever its status, since RA's errors come with it, or throws when there's none.
+  // returns its answer, RA's errors included, even with a 4xx status. Throws when there's none, when it can't be read, or
+  // with a 5xx status, which doesn't tell whether RA did what it was asked.
   async function graphql(token, query, variables) {
     const response = await fetch('/graphql', {
       method: 'POST',
       credentials: 'include',
       headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
       body: JSON.stringify({ query, variables }),
+    }).catch(() => {
+      throw new Error('RA n’a pas répondu')
     })
     const answer = await response.json().catch(() => null)
-    if (!answer) throw new Error(`RA a répondu ${response.status}`)
+    const status = `RA a répondu ${response.status}`
+    const messages = errors(answer)
+    if (response.status >= 500) throw new Error(messages ? `${status} (${reason(messages)})` : status)
+    if (!answer) throw new Error(response.ok ? NOT_AS_EXPECTED : status)
     return answer
   }
 
-  // RA's error messages, as they come.
-  const errors = (answer) => (answer.errors ?? []).map((error) => error.message).join(' ')
-
-  // What's wrong with what RA says an input type takes, `type`, for `sent`, if anything: fields it doesn't have, and
-  // required ones that `sent` doesn't have, named after `prefix`.
-  function fieldChanges(type, sent, prefix = '') {
-    const problems = []
-    const fields = new Map((type?.inputFields ?? []).map((field) => [field.name, field]))
-    for (const name of Object.keys(sent)) if (!fields.has(name)) problems.push(`le champ ${prefix}${name} n’existe plus`)
-    for (const [name, field] of fields) {
-      if (field.type?.kind === 'NON_NULL' && field.defaultValue == null && !(name in sent)) problems.push(`le champ ${prefix}${name} est requis`)
-    }
-    return problems
-  }
+  // RA's error messages, as they come, or '' when its answer, if any, has none.
+  const errors = (answer) => (Array.isArray(answer?.errors) ? answer.errors.map((error) => error?.message).filter(Boolean).join(' ') : '')
 
   // An image of the event, as it sends its flyer.
   const flyerImage = (filename) => ({ filename, type: 'FLYERFRONT' })
-
-  // What's wrong with what RA says it takes, if anything, for `input`, and for its flyer when it sends one.
-  function changes(checks, input, withFlyer) {
-    const problems = []
-    if (!checks.schema?.mutationType?.fields?.some((field) => field.name === 'createEvent')) problems.push('createEvent n’existe plus')
-    problems.push(...fieldChanges(checks.input, withFlyer ? { ...input, images: [] } : input))
-    if (withFlyer) problems.push(...fieldChanges(checks.image, flyerImage(''), 'images.'))
-    if (!checks.venue) problems.push('la salle de Parking Radio est introuvable')
-    return problems
-  }
 
   // Gets `path` from the site this was loaded from, and never another, or sends it what `init` says, with the token,
   // `publishing`, in a header rather than in the address, which the servers in front of the site's log. Gives its
@@ -203,7 +180,7 @@
     })
     if (!response.ok) throw new Error(`RA a répondu ${response.status}`)
     const filename = (await response.json().catch(() => null))?.filename
-    if (typeof filename !== 'string' || !filename) throw new Error('RA n’a pas répondu comme prévu')
+    if (typeof filename !== 'string' || !filename) throw new Error(NOT_AS_EXPECTED)
     return filename
   }
 
@@ -238,15 +215,13 @@
         notLoaded = error.message
       }
     }
-    const withFlyer = flyer !== null
 
     show(paragraph('Vérification auprès de RA…'))
-    const answer = await graphql(login, checksQuery(withFlyer), { venue: input.venueId })
+    const answer = await graphql(login, CHECKS, { venue: input.venueId })
     const checks = answer.data
-    if (!checks) throw new Error(errors(answer) || 'RA n’a pas répondu comme prévu')
+    if (!checks) throw new Error(errors(answer) || NOT_AS_EXPECTED)
     if (!checks.user) return fail(`RA ne reconnaît pas votre connexion. ${LOG_IN}`)
-    const problems = changes(checks, input, withFlyer)
-    if (problems.length > 0) return fail(`RA a changé : ${problems.join(', ')}.`)
+    if (!checks.venue) return fail('RA a changé : la salle de Parking Radio est introuvable.')
 
     const create = element('button', 'Créer sur RA', 'margin:16px 8px 0 0;padding:8px 12px;cursor:pointer')
     const cancel = element('button', 'Annuler', 'margin:16px 0 0;padding:8px 12px;cursor:pointer')
@@ -311,25 +286,44 @@
 
   // Creates the event, once, with `flyer`, if it's given and RA takes it, and says how it went, never trying again on its
   // own, then saves it as `session`'s event on RA, with the token, `publishing`. When the flyer can't be uploaded, the
-  // event is created without it. Says what it's doing on `button`.
+  // event is created without it. Says what it's doing on `button`. Unless RA clearly refused, an event without its id may
+  // exist all the same.
   async function createEvent(token, publishing, input, session, flyer, button) {
     let eventInput = input
-    let notSent = null
+    // Said once the event is created, or may be.
+    let flyerNotSent = []
     if (flyer) {
       button.textContent = 'Envoi du flyer…'
       try {
         eventInput = { ...input, images: [flyerImage(await upload(token, flyer))] }
       } catch (error) {
-        notSent = error.message
+        flyerNotSent = [inRed(`Le flyer n’a pas pu être envoyé à RA : ${reason(error.message)}. Ajoutez-le à la main, sur la page de l’événement sur RA.`)]
       }
     }
     button.textContent = 'Création…'
-    const answer = await graphql(token, CREATE_EVENT, { eventInput })
+    const sessionPage = (text) => link(text, `${SITE}/admin/sessions/${encodeURIComponent(session)}`)
+    let answer = null
+    let unclear = NOT_AS_EXPECTED
+    try {
+      answer = await graphql(token, CREATE_EVENT, { eventInput })
+    } catch (error) {
+      unclear = error.message
+    }
+    const event = answer?.data?.createEvent
+    const id = event?.id
     // Checked, since it's shown as a link, and saved in the session.
-    const id = answer.data?.createEvent?.id
     if (!/^\d{1,20}$/.test(id)) {
-      const refused = errors(answer)
-      return fail(refused ? `RA a refusé de créer l’événement : ${refused}` : `${SOMETHING_WRONG}.`)
+      const refused = event ? '' : errors(answer)
+      if (refused) return fail(`RA a refusé de créer l’événement : ${refused}`)
+      return show(
+        inRed(`Impossible de savoir si RA a créé l’événement : ${reason(unclear)}.`),
+        paragraph([
+          'Il existe peut-être : vérifiez sur RA avant de réessayer. S’il y est, choisissez-le dans « Événement RA » avec « modifier », sur la ',
+          sessionPage('page de la session'),
+          '.',
+        ]),
+        ...flyerNotSent,
+      )
     }
     const eventUrl = `https://ra.co/events/${id}`
     // The event's link, as soon as it's created, then whether it's saved in the session.
@@ -337,15 +331,9 @@
     show(
       paragraph(['Événement créé sur RA : ', link(eventUrl, eventUrl)]),
       saving,
-      // Unless the flyer was sent with it.
-      ...(notSent
-        ? [inRed(`Le flyer n’a pas pu être envoyé à RA : ${reason(notSent)}. Ajoutez-le à la main, sur la page de l’événement sur RA.`)]
-        : eventInput.images
-          ? []
-          : [paragraph('Ajoutez le flyer à la main, sur la page de l’événement sur RA.')]),
+      ...(flyer ? flyerNotSent : [paragraph('Ajoutez le flyer à la main, sur la page de l’événement sur RA.')]),
     )
     const notSaved = await save(publishing, id)
-    const sessionPage = (text) => link(text, `${SITE}/admin/sessions/${encodeURIComponent(session)}`)
     if (!notSaved) return saving.replaceWith(paragraph(['Il est enregistré comme « Événement RA » de la ', sessionPage('session'), '.']))
     const { why, where } = notSaved
     saving.replaceWith(

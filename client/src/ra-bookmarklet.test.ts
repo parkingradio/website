@@ -34,23 +34,8 @@ const jpeg = () => new Response(FLYER, { headers: { 'Content-Type': 'image/jpeg'
 const UPLOADER = 'https://image-uploader.ra.co/upload'
 const FILENAME = 'https://images.ra.co/0123456789abcdef.jpg'
 
-const field = (name: string, kind = 'SCALAR', defaultValue: string | null = null) => ({ name, defaultValue, type: { kind } })
-// What RA says of itself when nothing changed: it takes every field sent, and others, some required but with a default.
-const FIELDS = [...Object.keys(EVENT_INPUT).map((name) => field(name)), field('images', 'LIST'), field('ticketed', 'NON_NULL', 'false')]
-// And of an event's images, which it only asks about when it sends the flyer.
-const IMAGE_FIELDS = [field('id'), field('filename', 'NON_NULL'), field('alt'), field('crop', 'INPUT_OBJECT'), field('type', 'ENUM')]
-function checks(changes: object = {}) {
-  return {
-    data: {
-      user: { username: 'parkingradio' },
-      venue: { name: 'Parking Radio' },
-      input: { inputFields: FIELDS },
-      image: { inputFields: IMAGE_FIELDS },
-      schema: { mutationType: { fields: [{ name: 'createEvent' }, { name: 'updateEvent' }] } },
-      ...changes,
-    },
-  }
-}
+// What RA answers to the checks: who's logged in, and Parking Radio's venue.
+const checks = (changes: object = {}) => ({ data: { user: { username: 'parkingradio' }, venue: { name: 'Parking Radio' }, ...changes } })
 
 // The site's answers, to the event and the flyer, then RA's: to the checks, to uploading the flyer, then to creating the
 // event, then the site's, to saving it in the session.
@@ -73,14 +58,13 @@ const fetch = vi.fn(async (url: string, init: RequestInit) => {
 const toRa = () => fetch.mock.calls.filter(([url]) => url === '/graphql')
 const uploads = () => fetch.mock.calls.filter(([url]) => url === UPLOADER)
 const saves = () => fetch.mock.calls.filter(([url]) => url.endsWith('/api/ra-publication/ra-event'))
+const creations = () => toRa().filter(([, init]) => JSON.parse(init.body as string).query.startsWith('mutation'))
 // The event that was created, as it was sent to RA.
-const created = () => JSON.parse(toRa().find(([, init]) => JSON.parse(init.body as string).query.startsWith('mutation'))![1].body as string).variables.eventInput
+const created = () => JSON.parse(creations()[0][1].body as string).variables.eventInput
 // An answer that never comes, since the request fails.
 const throws = (error: Error) => () => {
   throw error
 }
-const sentQueries = () => toRa().map(([, init]) => JSON.parse(init.body as string).query as string)
-const creations = () => sentQueries().filter((query) => query.startsWith('mutation'))
 
 // Runs the script, as the bookmarklet adds it to RA's page, from `from`, or from nowhere the browser can tell when null.
 function run({ token = TOKEN as string | null, from = SITE as string | null } = {}) {
@@ -161,8 +145,11 @@ describe('The bookmarklet', () => {
     const [url, init] = toRa()[0]
     expect(url).toBe('/graphql')
     expect(init).toMatchObject({ method: 'POST', credentials: 'include', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer the-token' } })
-    expect(JSON.parse(init.body as string).variables).toEqual({ venue: '288529' })
-    expect(sentQueries()[0]).not.toContain('ImageInput')
+    // Without introspection, which RA refuses.
+    expect(JSON.parse(init.body as string)).toEqual({
+      query: 'query ($venue: ID!) { user { username } venue(id: $venue) { name } }',
+      variables: { venue: '288529' },
+    })
     expect(creations()).toEqual([])
 
     expect(saves()).toEqual([])
@@ -229,11 +216,10 @@ describe('The bookmarklet', () => {
     expect(panel().querySelector('img, a')).toBeNull()
   })
 
-  it('says that RA changed when RA no longer takes the fields the site gives', async () => {
-    const inputFields = [...FIELDS.filter(({ name }) => name !== 'lineup'), field('category', 'NON_NULL')]
-    answers.checks = () => Response.json(checks({ input: { inputFields }, schema: { mutationType: { fields: [] } } }))
+  it("says that RA changed when Parking Radio's venue isn't there", async () => {
+    answers.checks = () => Response.json(checks({ venue: null }))
     run()
-    expect(await screen.findByText('RA a changé : createEvent n’existe plus, le champ lineup n’existe plus, le champ category est requis.')).toBeInTheDocument()
+    expect(await screen.findByText('RA a changé : la salle de Parking Radio est introuvable.')).toBeInTheDocument()
     expect(creations()).toEqual([])
   })
 
@@ -252,16 +238,45 @@ describe('The bookmarklet', () => {
     expect(await screen.findByText('RA a refusé de créer l’événement : Variable "$eventInput" got invalid value.')).toBeInTheDocument()
 
     document.body.replaceChildren()
-    answers.checks = () => Response.json({ data: null, errors: [{ message: 'Unknown type "EventInput".' }] }, { status: 400 })
+    answers.checks = () => Response.json({ data: null, errors: [{ message: 'Too many requests.' }] }, { status: 429 })
     run()
-    expect(await screen.findByText('Quelque chose n’a pas fonctionné : Unknown type "EventInput".')).toBeInTheDocument()
+    expect(await screen.findByText('Quelque chose n’a pas fonctionné : Too many requests.')).toBeInTheDocument()
   })
 
-  it('says something went wrong otherwise', async () => {
-    answers.create = () => new Response('Bad gateway', { status: 502 })
+  it.each<[string, () => Response]>([
+    ['RA n’a pas répondu', throws(new TypeError('Failed to fetch'))],
+    ['RA a répondu 502', () => new Response('Bad gateway', { status: 502 })],
+    ['RA a répondu 504 (Upstream timed out)', () => Response.json({ errors: [{ message: 'Upstream timed out.' }] }, { status: 504 })],
+  ])('says something went wrong when RA does not answer the checks, creating nothing: %s', async (why, answer) => {
+    answers.checks = answer
+    run()
+    expect(await screen.findByText(`Quelque chose n’a pas fonctionné : ${why}.`)).toBeInTheDocument()
+    expect(creations()).toEqual([])
+  })
+
+  const UNCLEAR = 'Impossible de savoir si RA a créé l’événement'
+  const MAY_EXIST =
+    'Il existe peut-être : vérifiez sur RA avant de réessayer. S’il y est, choisissez-le dans « Événement RA » avec « modifier », sur la page de la session.'
+  it.each<[string, string, () => Response]>([
+    ['no answer', 'RA n’a pas répondu', throws(new TypeError('Failed to fetch'))],
+    ['a server error', 'RA a répondu 502', () => new Response('Bad gateway', { status: 502 })],
+    ['a server error with messages', 'RA a répondu 504 (Upstream timed out)', () => Response.json({ errors: [{ message: 'Upstream timed out.' }] }, { status: 504 })],
+    ['an answer that is not JSON', 'RA n’a pas répondu comme prévu', () => new Response('<html>')],
+    ['neither an event nor an error', 'RA n’a pas répondu comme prévu', () => Response.json({ data: { createEvent: null } })],
+    ['an event without its id, with an error', 'RA n’a pas répondu comme prévu', () => Response.json({ data: { createEvent: { id: null } }, errors: [{ message: 'No id.' }] })],
+    ['errors that are not a list', 'RA n’a pas répondu comme prévu', () => Response.json({ errors: { message: 'Not a list.' } })],
+  ])('says to check on RA before trying again when it can’t tell whether RA created the event: %s', async (_, why, create) => {
+    answers.create = create
     run()
     fireEvent.click(await screen.findByRole('button', { name: 'Créer sur RA' }))
-    expect(await screen.findByText('Quelque chose n’a pas fonctionné : RA a répondu 502.')).toBeInTheDocument()
+    expect(await screen.findByText(`${UNCLEAR} : ${why}.`)).toBeInTheDocument()
+    expect(panel()).toHaveTextContent(MAY_EXIST)
+    expect(panel()).not.toHaveTextContent('flyer')
+    expect(screen.getByRole('link', { name: 'page de la session' })).toHaveAttribute('href', `${SITE}/admin/sessions/session-1`)
+    expect(creations()).toHaveLength(1)
+    expect(saves()).toEqual([])
+    // The panel can be closed again.
+    await vi.waitFor(() => expect(screen.getByRole('button', { name: 'fermer' })).toBeEnabled())
   })
 
   it('says to log in to RA, then to publish again', async () => {
@@ -364,8 +379,6 @@ describe('The bookmarklet', () => {
     expect(image).toHaveAttribute('src', 'blob:https://ra.co/flyer')
     fireEvent.load(image)
     expect(URL.revokeObjectURL).toHaveBeenCalledWith('blob:https://ra.co/flyer')
-    // RA is asked whether it still takes the flyer's fields too.
-    expect(sentQueries()[0]).toContain('__type(name: "ImageInput")')
     expect(uploads()).toEqual([])
 
     await createOnRa()
@@ -404,7 +417,6 @@ describe('The bookmarklet', () => {
     run()
     expect(await screen.findByText(`Le flyer n’a pas pu être chargé : ${why}. L’événement sera créé sans flyer : ajoutez-le à la main sur RA.`)).toBeInTheDocument()
     expect(screen.queryByRole('img')).not.toBeInTheDocument()
-    expect(sentQueries()[0]).not.toContain('ImageInput')
     await createOnRa()
     expect(uploads()).toEqual([])
     expect(created()).toEqual(EVENT_INPUT)
@@ -422,27 +434,14 @@ describe('The bookmarklet', () => {
     expect(created().images).toEqual([{ filename: FILENAME, type: 'FLYERFRONT' }])
   })
 
-  it('says that RA changed when RA no longer takes the flyer, only when it sends one', async () => {
-    const inputFields = FIELDS.filter(({ name }) => name !== 'images')
-    answers.checks = () => Response.json(checks({ input: { inputFields }, image: { inputFields: [...IMAGE_FIELDS, field('width', 'NON_NULL')] } }))
+  it('still says that the flyer could not be sent when it can’t tell whether RA created the event', async () => {
     withFlyer()
+    answers.upload = () => new Response('Too large', { status: 413 })
+    answers.create = throws(new TypeError('Failed to fetch'))
     run()
-    expect(await screen.findByText('RA a changé : le champ images n’existe plus, le champ images.width est requis.')).toBeInTheDocument()
-
-    document.body.replaceChildren()
-    answers.checks = () => Response.json(checks({ image: { inputFields: IMAGE_FIELDS.filter(({ name }) => name !== 'type') } }))
-    run()
-    expect(await screen.findByText('RA a changé : le champ images.type n’existe plus.')).toBeInTheDocument()
-    expect(creations()).toEqual([])
-    expect(uploads()).toEqual([])
-
-    // Without a flyer, RA doesn't need to take one.
-    document.body.replaceChildren()
-    answers.publication = () => Response.json(PUBLICATION)
-    answers.checks = () => Response.json(checks({ input: { inputFields }, image: null }))
-    run()
-    await createOnRa()
-    expect(created()).toEqual(EVENT_INPUT)
+    fireEvent.click(await screen.findByRole('button', { name: 'Créer sur RA' }))
+    expect(await screen.findByText(`${UNCLEAR} : RA n’a pas répondu.`)).toBeInTheDocument()
+    expect(panel()).toHaveTextContent('Le flyer n’a pas pu être envoyé à RA : RA a répondu 413. Ajoutez-le à la main, sur la page de l’événement sur RA.')
   })
 
   it('leaves the panel as it is when clicked again while it creates the event, so that it creates it only once', async () => {

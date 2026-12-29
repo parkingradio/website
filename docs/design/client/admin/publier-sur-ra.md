@@ -75,12 +75,10 @@ What the script does:
   it's a JPEG. When it can't have it, it says so, and why, in place of the flyer, and that the event will be created
   without it, to add by hand on RA: creating the event still works. When RA's page doesn't let it show the flyer, it
   says that it can't be shown there, but will be sent all the same.
-- It then checks, in one request that changes nothing, that RA knows who's logged in (`user { username }`), that
-  Parking Radio's venue is there (`venue`), and that RA still takes what it sends: that the `createEvent` mutation
-  exists, that every field of the event the site gives is one of `EventInput`'s, `images` included when it has the
-  flyer, and that `EventInput` has no required field (non-null, without a default) that the event doesn't have. When it
-  has the flyer, it checks the same of `ImageInput`, for the flyer's fields, `filename` and `type`. When RA doesn't know
-  who's logged in, it says to log in again. When the rest doesn't hold, it says that RA changed, and what changed.
+- It then checks, in one request that changes nothing, that RA knows who's logged in (`user { username }`), and that
+  Parking Radio's venue is there (`venue`). When RA doesn't know who's logged in, it says to log in again. When the
+  venue isn't there, it says that RA changed, and that the venue can't be found. Whether RA still takes what it sends is
+  only known once it creates the event.
 - It sends the event as the site gives it, as `EventInput` (see
   [The event](../../server/ra-publication.md#the-event)). It only creates the event, once, when « Créer sur RA » is
   clicked, with the `createEvent` mutation, which gives the new event's `id`. It never tries again on its own.
@@ -90,8 +88,12 @@ What the script does:
   `images: [{"filename": <it>, "type": "FLYERFRONT"}]`. When the upload fails, or RA doesn't answer within a minute, it
   creates the event without the flyer, and says that the flyer couldn't be sent to RA, and why, and to add it by hand
   on RA.
-- When RA refuses, it shows RA's messages as they come. When anything else goes wrong, it says that something didn't
-  work, and why, e.g. the site's error.
+- When RA answers with errors and no event, other than with a server error (a 5xx status), it refused: the bookmarklet
+  shows RA's messages as they come. When creating the event gets any other answer without the new event's `id`, a server
+  error, or no answer, the event may exist all the same: it says that it can't tell whether RA created it, and why, and
+  to check on RA before trying again. It then links to the session's page, to pick the event in its « Événement RA »
+  with « modifier » if it's there, and still says when the flyer couldn't be sent. When anything else goes wrong, it
+  says that something didn't work, and why, e.g. the site's error.
 
 ## Saving it in the session
 
