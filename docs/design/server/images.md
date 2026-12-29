@@ -2,15 +2,15 @@
 
 Three kinds of items have an image, at most one each: [artists](artists.md#photos) and
 [collectives](collectives.md#photos) a photo, and [sessions](sessions.md#flyers) a flyer. These are the rules that all
-of these images follow. Their endpoints, and what makes them public, are in the document of each kind, and in
-[Events](events.md) for flyers.
+of these images follow. Their endpoints, and what makes them public, are in the document of each kind, and, for the
+flyers that the public gets, in [Events](events.md).
 
 Connected apps don't get this document (see [`read_documentation`](mcp.md#read_documentation)): what they need of it is
 also in the part of the areas' documents that they get.
 
 ## Accepted images
 
-An image is a JPEG, PNG or WebP one of up to 10 MB, whose type is checked from its contents, and which the server can
+Images are JPEG, PNG or WebP files of up to 10 MB, whose type is checked from their contents, and which the server can
 read in full, of at most 100 million pixels: one it can't, e.g. because it's cut short, or too damaged to be decoded, is
 refused. An empty file counts as no image.
 
@@ -18,21 +18,21 @@ refused. An empty file counts as no image.
 
 An item's image is optional. It's sent along with the item's fields when the item is added, or on its own, and it's
 removed on its own, with `DELETE` on the item's `…/photo` or `…/flyer`: changing the item's fields never changes it.
-Requests that send one are `multipart/form-data`, with the image in the part `photo`, or `flyer` for a session's:
+Requests that can send one are `multipart/form-data`, with the image in the part `photo`, or `flyer` for a session's:
 
 - The `POST` that adds an item has two parts: the item's fields as JSON, in a field rather than a file, and its image,
   which can be left out.
 - `PUT` on the item's `…/photo` or `…/flyer` has one part, the image, which replaces the item's image, if it has one.
 
-A few other fields or files are ignored (see [Unknown fields, in Conventions](README.md#conventions)), but a second
-image isn't: the request fails.
+A few other fields or files are ignored (see [Unknown fields, in Conventions](README.md#conventions)), but a second part
+for the image isn't, even an empty one: the request fails.
 
 `PUT` and `DELETE` change nothing else about the item, but set its `updatedBy` and `updatedAt` (see
 [Changes, in Conventions](README.md#conventions)), since its image is part of it.
 
-Besides their other errors, requests that send an image fail with 400 when they're malformed, when the image isn't a
-JPEG, PNG or WebP one that can be read (see [Accepted images](#accepted-images)), or, for `PUT`, when there's none, and
-with 413 when the image is larger than 10 MB.
+Besides their other errors, `POST` and `PUT` fail with 400 when the request is malformed, when the image isn't a JPEG,
+PNG or WebP file that can be read (see [Accepted images](#accepted-images)), or, for `PUT`, when there's none, and with
+413 when the image is larger than 10 MB.
 
 An artist or a collective who applies sends photos with another request, which has its own parts (see
 [`POST /api/applications`](applications.md#post-apiapplications)).

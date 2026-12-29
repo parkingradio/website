@@ -71,13 +71,13 @@ is, but changing its members then takes at least one member again. Its other fie
 
 ## Photos
 
-A collective's photo is optional, and follows [the rules of every image](images.md). It's sent with the collective's
-profile when the collective is added (see [`POST /api/admin/collectives`](#post-apiadmincollectives)), or on its own,
-with [`PUT /api/admin/collectives/:id/photo`](#put-apiadmincollectivesidphoto), which replaces the collective's photo,
-if it has one, and it's removed with [`DELETE /api/admin/collectives/:id/photo`](#delete-apiadmincollectivesidphoto):
-changing the collective's profile never changes its photo. The MCP server's tools can't send a photo, but they can
-remove one. It's deleted once no collective has it anymore: removing or replacing a collective's photo, or deleting the
-collective, never removes it from another collective that has the same.
+A collective can have a [photo](images.md). It's sent with the collective's profile when the collective is added (see
+[`POST /api/admin/collectives`](#post-apiadmincollectives)), or on its own, with
+[`PUT /api/admin/collectives/:id/photo`](#put-apiadmincollectivesidphoto), which replaces the collective's photo, if it
+has one, and it's removed with [`DELETE /api/admin/collectives/:id/photo`](#delete-apiadmincollectivesidphoto): changing
+the collective's profile never changes its photo. The MCP server's tools can't send a photo, but they can remove one.
+It's deleted once no collective has it anymore: removing or replacing a collective's photo, or deleting the collective,
+never removes it from another collective that has the same.
 
 The public gets the photo of a public collective (see [Public profiles](#public-profiles)) at most 1280 pixels wide, and
 without its metadata, e.g. where it was taken, never as it was sent. Once the collective is private again, or once its
@@ -94,8 +94,8 @@ the public endpoints fail with 404 for a private collective, as for one that doe
 
 A collective's public profile has its `id`, `name`, `country`, `city`, `description` and `links`, as the team endpoints
 give them, `members`, its members, in order, each with their `id` and `name`, and `photo`, the URLs of
-[the sizes of its photo](images.md#public-sizes), by width, or null when it has none. Never its contact's email or
-phone, or who added or changed it.
+[the sizes of its photo](images.md#public-sizes), by width, `320` and `1280`, or null when it has none. Never its
+contact's email or phone, or who added or changed it.
 
 ## `GET /api/admin/collectives`
 
@@ -117,20 +117,21 @@ Fails with 404 when there's no such collective.
 ## `GET /api/admin/collectives/:id/photo`
 
 Responds with a collective's photo, as it was sent, or, with `width`, one of its sizes (see
-[Getting an image, in Images](images.md#getting-an-image), which also has its other errors). Fails with 404 when there's
-no such collective.
+[Getting an image, in Images](images.md#getting-an-image)). Fails with 404 when there's no such collective, and with the
+errors given there.
 
 ## `PUT /api/admin/collectives/:id/photo`
 
 Gives a collective a photo, or replaces its photo, with the part `photo` (see
-[Sending and removing an image, in Images](images.md#sending-and-removing-an-image), which also has its other errors).
+[Sending and removing an image, in Images](images.md#sending-and-removing-an-image)).
 
 | Response field | Type | |
 |---|---|---|
 | `ok` | `true` | |
 | `collective` | collective | As it is then |
 
-Fails with 404 when there's no such collective.
+Fails with 404 when there's no such collective, and with the errors of
+[Sending and removing an image, in Images](images.md#sending-and-removing-an-image).
 
 ## `DELETE /api/admin/collectives/:id/photo`
 

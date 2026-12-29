@@ -56,8 +56,8 @@ An artist, as the endpoints below return them, is their profile with:
 
 ## Photos
 
-An artist's photo is optional, and follows [the rules of every image](images.md). It's sent with the artist's profile
-when they're added (see [`POST /api/admin/artists`](#post-apiadminartists)), or on its own, with
+An artist can have a [photo](images.md). It's sent with the artist's profile when they're added (see
+[`POST /api/admin/artists`](#post-apiadminartists)), or on its own, with
 [`PUT /api/admin/artists/:id/photo`](#put-apiadminartistsidphoto), which replaces theirs, and it's removed with
 [`DELETE /api/admin/artists/:id/photo`](#delete-apiadminartistsidphoto): changing their profile never changes it. The
 MCP server's tools can't send a photo, but they can remove one. It's deleted once no artist has it anymore: removing or
@@ -77,9 +77,9 @@ public. Everyone else is private, e.g. the artists who only applied: there's no 
 endpoints fail with 404 for a private artist, as for one that doesn't exist.
 
 An artist's public profile has their `id`, `name`, `country`, `city`, `genres`, `bio` and `links`, as the team endpoints
-give them, and `photo`, the URLs of [the sizes of their photo](images.md#public-sizes), by width, or null when they have
-none. Never their email or phone, who added or changed them, or their collectives, which could name collectives that
-aren't public.
+give them, and `photo`, the URLs of [the sizes of their photo](images.md#public-sizes), by width, `320` and `1280`, or
+null when they have none. Never their email or phone, who added or changed them, or their collectives, which could name
+collectives that aren't public.
 
 ## `GET /api/admin/artists[?collective=<id>]`
 
@@ -103,20 +103,21 @@ Fails with 404 when there's no such artist.
 ## `GET /api/admin/artists/:id/photo`
 
 Responds with an artist's photo, as it was sent, or, with `width`, one of its sizes (see
-[Getting an image, in Images](images.md#getting-an-image), which also has its other errors). Fails with 404 when there's
-no such artist.
+[Getting an image, in Images](images.md#getting-an-image)). Fails with 404 when there's no such artist, and with the
+errors given there.
 
 ## `PUT /api/admin/artists/:id/photo`
 
 Gives an artist a photo, or replaces their photo, with the part `photo` (see
-[Sending and removing an image, in Images](images.md#sending-and-removing-an-image), which also has its other errors).
+[Sending and removing an image, in Images](images.md#sending-and-removing-an-image)).
 
 | Response field | Type | |
 |---|---|---|
 | `ok` | `true` | |
 | `artist` | artist | As they are then |
 
-Fails with 404 when there's no such artist.
+Fails with 404 when there's no such artist, and with the errors of
+[Sending and removing an image, in Images](images.md#sending-and-removing-an-image).
 
 ## `DELETE /api/admin/artists/:id/photo`
 

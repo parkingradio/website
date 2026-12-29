@@ -404,8 +404,8 @@ become its own, and stop following its type.
 
 ## Flyers
 
-A session can have a flyer, which follows [the rules of every image](images.md). It's sent along with the session's
-fields when it's added (see [`POST /api/admin/sessions`](#post-apiadminsessions)), or on its own, with
+A session can have a [flyer](images.md). It's sent along with the session's fields when it's added (see
+[`POST /api/admin/sessions`](#post-apiadminsessions)), or on its own, with
 [`PUT /api/admin/sessions/:id/flyer`](#put-apiadminsessionsidflyer), which gives the session a flyer or replaces its
 own, and it's removed with [`DELETE /api/admin/sessions/:id/flyer`](#delete-apiadminsessionsidflyer): changing the
 session's fields never changes it. The MCP server's tools can't send one, so a session added with a tool has none, but
@@ -543,20 +543,21 @@ Fails with 404 when there's no such session.
 ## `GET /api/admin/sessions/:id/flyer`
 
 Responds with a session's flyer, as it was sent, or, with `width`, one of its sizes (see
-[Getting an image, in Images](images.md#getting-an-image), which also has its other errors). Fails with 404 when there's
-no such session.
+[Getting an image, in Images](images.md#getting-an-image)). Fails with 404 when there's no such session, and with the
+errors given there.
 
 ## `PUT /api/admin/sessions/:id/flyer`
 
 Gives a session a flyer, or replaces its flyer, with the part `flyer` (see
-[Sending and removing an image, in Images](images.md#sending-and-removing-an-image), which also has its other errors).
+[Sending and removing an image, in Images](images.md#sending-and-removing-an-image)).
 
 | Response field | Type | |
 |---|---|---|
 | `ok` | `true` | |
 | `session` | session | As it is then, with its sets |
 
-Fails with 404 when there's no such session.
+Fails with 404 when there's no such session, and with the errors of
+[Sending and removing an image, in Images](images.md#sending-and-removing-an-image).
 
 ## `DELETE /api/admin/sessions/:id/flyer`
 
