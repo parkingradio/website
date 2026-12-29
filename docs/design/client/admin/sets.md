@@ -159,8 +159,8 @@ While a set has no video, its live can be created on YouTube (see
 - **With both a video and a live** (see [Broadcasts, in Video](../../server/video.md#broadcasts)), both links show, the
   live's followed by « supprimer le direct », and nothing under it.
 
-The panel loads the title and the description that the server suggests, and says when it can't, « Le direct n'a pas pu
-être préparé : … ». It has:
+The panel loads the title, the description and the settings that the server suggests, and says when it can't, « Le
+direct n'a pas pu être préparé : … ». It has:
 
 - « Le direct sera visible sur YouTube dès sa création. Sa pochette se choisit ensuite dans YouTube Studio. »
 - When some of the performers, or the takeover's collective, have no links in their profile, a warning that names them,
@@ -170,6 +170,11 @@ The panel loads the title and the description that the server suggests, and says
 - « Titre », on one line, which gets the focus once it's there, and « Description », both filled in, which can be changed.
   They're checked as the admin forms are (see [Forms](layout.md#forms)): « Indiquez un titre. », « Le titre dépasse 100
   caractères. », « La description dépasse 5000 caractères. » and « YouTube n'accepte ni « < » ni « > ». »
+- « Réglages » (see [Settings, in Video](../../server/video.md#settings)), e.g. « Latence normale, DVR activé », folded
+  behind "modifier" like a set's genres (see [A set's form, in Sessions](sessions.md#a-sets-form)), which gives the
+  focus to the latency that's picked. Unfolded, it has « Latence », « normale », « faible » or « ultra-faible », as
+  YouTube names them, with « Une latence plus faible réduit le délai, mais le direct risque plus de s'interrompre chez
+  ceux qui le regardent. », and a checkbox, « Retour en arrière pendant le direct (DVR) ».
 - « créer le direct », which creates it, without confirming, then closes the panel, shows the live, and gives the focus to
   its link, and "annuler", which closes the panel, and gives the focus back to « créer le direct ».
 

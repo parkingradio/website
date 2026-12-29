@@ -112,13 +112,13 @@ async function addSession({ sets = 1, set = {}, ...fields }: { sets?: number; se
   return added
 }
 
-const TEXT = { title: 'ANA & BRUME', description: 'Une description' }
+const FIELDS = { title: 'ANA & BRUME', description: 'Une description', latency: 'low', dvr: false }
 const broadcastUrl = (id: string) => `/api/admin/sets/${id}/youtube-broadcast`
 // Deletes the broadcast of the set `id`, the one it has unless it's another one, `broadcast`.
 async function remove(id: string, broadcast?: string, options?: Parameters<typeof send>[3]) {
   return send('DELETE', `${broadcastUrl(id)}/${broadcast ?? (await setWithId(id)).youtubeBroadcast!.id}`, undefined, options)
 }
-const create = (id: string, options?: Parameters<typeof send>[3]) => send('POST', broadcastUrl(id), TEXT, options)
+const create = (id: string, options?: Parameters<typeof send>[3]) => send('POST', broadcastUrl(id), FIELDS, options)
 const setWithId = async (id: string): Promise<Set> => (await send('GET', `/api/admin/sets/${id}`)).body.set
 const watch = (id: string) => ({ id, url: `https://www.youtube.com/watch?v=${id}` })
 
@@ -136,6 +136,7 @@ describe("the draft of a set's broadcast", () => {
     expect(body.title).toBe('ANA & BRUME | HAUTE RIVE TAKEOVER @ parking.radio | 2990.01.10')
     expect(body.description).toMatch(/^ANA\n• https:\/\/soundcloud\.com\/ana\n\nBRUME\n\nHAUTE RIVE\n\nPARKING\n/)
     expect(body.withoutLinks).toEqual(['Brume', 'Haute Rive'])
+    expect(body).toMatchObject({ latency: 'normal', dvr: true })
     expect(accessToken).not.toHaveBeenCalled()
   })
 
@@ -158,7 +159,7 @@ describe("creating a set's broadcast", () => {
     expect(status).toBe(200)
     const { id } = body.session.sets[0].youtubeBroadcast
     expect(body.session.sets[0]).toMatchObject({ youtubeBroadcast: watch(id), youtubeVideo: null, updatedBy: TEST_ADMIN.email })
-    expect(createBroadcast).toHaveBeenCalledExactlyOnceWith('the-access-token', { ...TEXT, start: new Date(START), privacy: 'public' })
+    expect(createBroadcast).toHaveBeenCalledExactlyOnceWith('the-access-token', { ...FIELDS, start: new Date(START), privacy: 'public' })
   })
 
   it("is only public in production", async () => {
@@ -190,10 +191,10 @@ describe("creating a set's broadcast", () => {
     expect(createBroadcast).not.toHaveBeenCalled()
   })
 
-  it('refuses a title or a description that YouTube would', async () => {
+  it('refuses a title, a description or a latency that YouTube would, and needs its settings', async () => {
     const { sets } = await addSession()
-    for (const fields of [{ title: ' ' }, { title: 'a'.repeat(101) }, { title: 'A < B' }, { description: 'a'.repeat(5001) }, { description: '<3' }]) {
-      expect((await send('POST', broadcastUrl(sets[0].id), { ...TEXT, ...fields })).status).toBe(400)
+    for (const fields of [{ title: ' ' }, { title: 'a'.repeat(101) }, { title: 'A < B' }, { description: 'a'.repeat(5001) }, { description: '<3' }, { latency: 'none' }, { latency: undefined }, { dvr: undefined }]) {
+      expect((await send('POST', broadcastUrl(sets[0].id), { ...FIELDS, ...fields })).status).toBe(400)
     }
     expect(createBroadcast).not.toHaveBeenCalled()
   })

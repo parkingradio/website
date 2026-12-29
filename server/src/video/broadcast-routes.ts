@@ -15,6 +15,7 @@ import { broadcastDescription, broadcastTitle } from './broadcast-text.js'
 import { NOT_CONNECTED } from './channel-videos.js'
 import type { GoogleLogin } from './google-login.js'
 import { GoogleRefused, GoogleUnavailable, YouTubeRefused } from './google.js'
+import { BROADCAST_DEFAULTS, LATENCIES } from './youtube.js'
 import type { YouTube } from './youtube.js'
 
 // Creating a set's live on YouTube, as a broadcast, from what the server knows of the set, and deleting it (see
@@ -27,6 +28,12 @@ const TITLE = `The title must be text, from 1 to ${TITLE_MAX_LENGTH} characters`
 const DESCRIPTION = `The description must be text, up to ${DESCRIPTION_MAX_LENGTH} characters`
 const refusesAngles = [/^[^<>]*$/, "YouTube doesn't take < or >"] as const
 
+// What's chosen for a broadcast besides its text, which its draft suggests.
+const BroadcastChoices = {
+  latency: z.enum(LATENCIES, { error: `The latency must be one of ${LATENCIES.join(', ')}` }).meta({ description: "How far viewers are behind the studio, as YouTube's API names it" }),
+  dvr: z.boolean({ error: 'dvr must be true or false' }).meta({ description: "Whether viewers can go back in it while it's live" }),
+}
+
 const BroadcastFields = z
   .strictObject(
     {
@@ -35,8 +42,9 @@ const BroadcastFields = z
         .regex(...refusesAngles)
         .meta({ description: 'On a single line, trimmed' }),
       description: multilineText(DESCRIPTION_MAX_LENGTH, DESCRIPTION).regex(...refusesAngles),
+      ...BroadcastChoices,
     },
-    { error: objectError('A broadcast must be an object with its title and its description') },
+    { error: objectError('A broadcast must be an object with its title, its description, its latency and its dvr') },
   )
   .meta({ id: 'BroadcastFields' })
 
@@ -45,6 +53,7 @@ const BroadcastDraft = z
     ok: z.literal(true),
     title: z.string().meta({ description: `The title the server suggests, which can be longer than the ${TITLE_MAX_LENGTH} characters that YouTube takes` }),
     description: z.string().meta({ description: 'The description it suggests' }),
+    ...BroadcastChoices,
     withoutLinks: z.array(z.string()).meta({ description: "The names of the set's performers, then of its takeover's collective, that have no links in their profile" }),
   })
   .meta({ id: 'BroadcastDraft' })
@@ -126,7 +135,7 @@ export async function broadcastRoutes(app: FastifyInstance, { youtube, login, se
     {
       config: { access: 'assignee', tool: null },
       schema: {
-        summary: "The title and the description that a set's broadcast on YouTube would have, and which of its performers, or its takeover's collective, have no links",
+        summary: "The title, the description and the settings that the server suggests for a set's broadcast on YouTube, and which of its performers, or its takeover's collective, have no links",
         tags: ['Video'],
         params: ById,
         response: { 200: BroadcastDraft, 403: ApiError, 404: ApiError, 409: ConflictError },
@@ -145,6 +154,7 @@ export async function broadcastRoutes(app: FastifyInstance, { youtube, login, se
         ok: true as const,
         title: broadcastTitle(set.performers, session.takeover && sessionTitle(session), session.startAt!),
         description: broadcastDescription(credited),
+        ...BROADCAST_DEFAULTS,
         withoutLinks: credited.filter(({ links }) => Object.keys(links).length === 0).map(({ name }) => name),
       }
     },

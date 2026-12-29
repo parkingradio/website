@@ -852,7 +852,7 @@ describe("A set's page", () => {
 })
 
 describe("Creating a set's live on YouTube, from its page", () => {
-  const DRAFT = { ok: true, title: 'BRUME | parking.radio | 2026.11.21', description: 'BRUME\n\nPARKING', withoutLinks: [] }
+  const DRAFT = { ok: true, title: 'BRUME | parking.radio | 2026.11.21', description: 'BRUME\n\nPARKING', latency: 'normal', dvr: true, withoutLinks: [] }
   const DRAFT_URL = '/api/admin/sets/set-8/youtube-broadcast/draft'
   const CREATE = 'POST /api/admin/sets/set-8/youtube-broadcast'
   const DELETE_URL = `/api/admin/sets/set-8/youtube-broadcast/${BROADCAST.id}`
@@ -886,8 +886,27 @@ describe("Creating a set's live on YouTube, from its page", () => {
 
     expect(await liveLink()).toHaveFocus()
     expect(panel()).not.toBeInTheDocument()
-    expect(jsonBody(requestsTo('POST', '/api/admin/sets/set-8/youtube-broadcast')[0])).toEqual({ title: 'BRUME LIVE', description: DRAFT.description })
+    expect(jsonBody(requestsTo('POST', '/api/admin/sets/set-8/youtube-broadcast')[0])).toEqual({ title: 'BRUME LIVE', description: DRAFT.description, latency: 'normal', dvr: true })
     expect(screen.getByText(/^Pas encore commencé\. Dans OBS/)).toBeInTheDocument()
+  })
+
+  it("shows its settings folded, then lets them be chosen once they're unfolded, with the focus, and creates it with them", async () => {
+    await openPanel({ [CREATE]: { ok: true, session: next({ youtubeBroadcast: BROADCAST }) } })
+    const settings = screen.getByRole('group', { name: 'Réglages' })
+    expect(settings).toHaveTextContent('Latence normale, DVR activé')
+    expect(within(settings).queryByRole('radio')).not.toBeInTheDocument()
+
+    fireEvent.click(within(settings).getByRole('button', { name: 'modifier les réglages' }))
+    const latencies = within(within(settings).getByRole('radiogroup', { name: 'Latence' })).getAllByRole('radio')
+    expect(latencies.map((radio) => radio.closest('label')!.textContent)).toEqual(['normale', 'faible', 'ultra-faible'])
+    expect(latencies[0]).toBeChecked()
+    expect(latencies[0]).toHaveFocus()
+    fireEvent.click(latencies[2])
+    fireEvent.click(within(settings).getByRole('checkbox', { name: 'Retour en arrière pendant le direct (DVR)', checked: true }))
+    fireEvent.click(createButton())
+
+    expect(await liveLink()).toBeInTheDocument()
+    expect(jsonBody(requestsTo('POST', '/api/admin/sets/set-8/youtube-broadcast')[0])).toMatchObject({ latency: 'ultraLow', dvr: false })
   })
 
   it("says what's wrong with its text, sending nothing, and gives the focus back once it's cancelled", async () => {

@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, useState } from 'react'
+import { useId, useLayoutEffect, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import type { Body, Schema } from '../../api/client'
 import { useApi } from '../../api/use-api'
@@ -22,7 +22,7 @@ const TITLE_MAX_LENGTH = 100
 const DESCRIPTION_MAX_LENGTH = 5000
 
 type BroadcastDraft = Schema<'BroadcastDraft'>
-export type BroadcastText = Body<'post', '/api/admin/sets/{id}/youtube-broadcast'>
+export type BroadcastFields = Body<'post', '/api/admin/sets/{id}/youtube-broadcast'>
 // Why a live couldn't be created, as the server answers it, or without a `status` when it didn't, and with the live that it
 // says it created, but couldn't save on the set, if any.
 export type CreationFailure = Parameters<typeof failure>[1] & { status?: number; youtubeBroadcast?: { id: string; url: string } }
@@ -136,10 +136,10 @@ type PanelProps = {
   set: SetWithSession
   onCancel: () => void
   // Creates the live, and returns why it couldn't be, if it couldn't.
-  onCreate: (text: BroadcastText) => Promise<ReactNode | null>
+  onCreate: (fields: BroadcastFields) => Promise<ReactNode | null>
 }
 
-// The panel that creates the live of `set`, once the text that the server suggests is loaded.
+// The panel that creates the live of `set`, once what the server suggests is loaded.
 function BroadcastPanel({ set, onCancel, onCreate }: PanelProps) {
   const draft = useApi('/api/admin/sets/{id}/youtube-broadcast/draft', { params: { path: { id: set.id } } })
   if (draft.kind === 'loading') return null
@@ -162,6 +162,7 @@ function forYouTube(checked: Checked<string>): Checked<string> {
 function BroadcastForm({ draft, onCancel, onCreate }: Omit<PanelProps, 'set'> & { draft: BroadcastDraft }) {
   const [title, setTitle] = useState(draft.title)
   const [description, setDescription] = useState(draft.description)
+  const [settings, setSettings] = useState<BroadcastSettings>({ latency: draft.latency, dvr: draft.dvr })
   const checkedTitle = forYouTube(checkLine(title, 'Le titre', TITLE_MAX_LENGTH, 'Indiquez un titre.'))
   const checkedDescription = forYouTube(checkText(description, 'La description', DESCRIPTION_MAX_LENGTH, null))
   const errors = {
@@ -172,7 +173,7 @@ function BroadcastForm({ draft, onCancel, onCreate }: Omit<PanelProps, 'set'> & 
 
   const { form, submit, busy, error, shown, leave } = useCheckedForm<'title' | 'description'>(errors, empty, () =>
     // There are values, since there are no errors by then.
-    onCreate({ title: checkedTitle.value!, description: checkedDescription.value! }),
+    onCreate({ title: checkedTitle.value!, description: checkedDescription.value!, ...settings }),
   )
 
   return (
@@ -198,8 +199,64 @@ function BroadcastForm({ draft, onCancel, onCreate }: Omit<PanelProps, 'set'> & 
           onBlur={leave('description')}
         />
       </Labeled>
+      <SettingsField settings={settings} onChange={setSettings} />
       <FormActions error={error} busy={busy} submitLabel="créer le direct" onCancel={onCancel} />
     </form>
+  )
+}
+
+// What's chosen of a live's settings, and what they're called, as YouTube calls them.
+type BroadcastSettings = Pick<BroadcastFields, 'latency' | 'dvr'>
+const LATENCY_LABELS: Record<BroadcastSettings['latency'], string> = { normal: 'normale', low: 'faible', ultraLow: 'ultra-faible' }
+const LATENCIES = Object.keys(LATENCY_LABELS) as BroadcastSettings['latency'][]
+
+// The live's settings, folded like a set's genres (see `GenresField` in profile-fields.tsx), since they're rarely changed.
+// Unfolding them gives the focus to the latency that's picked.
+function SettingsField({ settings, onChange }: { settings: BroadcastSettings; onChange: (settings: BroadcastSettings) => void }) {
+  const [folded, setFolded] = useState(true)
+  const latencyId = useId()
+  const hintId = useId()
+  return (
+    <fieldset className="admin-fields">
+      <legend>Réglages</legend>
+      {folded ? (
+        <p className="admin-folded">
+          Latence {LATENCY_LABELS[settings.latency]}, DVR {settings.dvr ? 'activé' : 'désactivé'}{' '}
+          <button type="button" aria-label="modifier les réglages" onClick={() => setFolded(false)}>
+            modifier
+          </button>
+        </p>
+      ) : (
+        <>
+          <div className="admin-field">
+            <span id={latencyId}>Latence</span>
+            <div className="admin-choices" role="radiogroup" aria-labelledby={latencyId} aria-describedby={hintId}>
+              {LATENCIES.map((latency) => (
+                <label key={latency}>
+                  <input
+                    type="radio"
+                    name={latencyId}
+                    checked={latency === settings.latency}
+                    autoFocus={latency === settings.latency}
+                    onChange={() => onChange({ ...settings, latency })}
+                  />
+                  {LATENCY_LABELS[latency]}
+                </label>
+              ))}
+            </div>
+          </div>
+          <p id={hintId} className="admin-hint">
+            Une latence plus faible réduit le délai, mais le direct risque plus de s'interrompre chez ceux qui le regardent.
+          </p>
+          <div className="admin-choices">
+            <label>
+              <input type="checkbox" checked={settings.dvr} onChange={(event) => onChange({ ...settings, dvr: event.target.checked })} />
+              Retour en arrière pendant le direct (DVR)
+            </label>
+          </div>
+        </>
+      )}
+    </fieldset>
   )
 }
 

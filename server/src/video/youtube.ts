@@ -55,14 +55,17 @@ const MAX_PAGES = 100
 // videos, so that broadcasts that never start don't leave the uploads out.
 export const MAX_PENDING = 25
 
-// How a broadcast is created, so that nothing changes in the studio, where OBS created them before (see "Settings" in
-// docs/design/server/video.md). The latency and the DVR are guesses, which can be changed here.
+// What's chosen for each broadcast besides its text, and what the server suggests, which is a guess of what OBS created
+// them with before (see "Settings" in docs/design/server/video.md).
+export const LATENCIES = ['normal', 'low', 'ultraLow'] as const
+type BroadcastChoices = { latency: (typeof LATENCIES)[number]; dvr: boolean }
+export const BROADCAST_DEFAULTS: BroadcastChoices = { latency: 'normal', dvr: true }
+
+// How every broadcast is created, so that nothing changes in the studio.
 const BROADCAST_SETTINGS = {
   snippet: { categoryId: '10' }, // Music
   status: { selfDeclaredMadeForKids: false },
   contentDetails: {
-    latencyPreference: 'normal',
-    enableDvr: true,
     // As OBS has them when it creates a broadcast and goes live right away.
     enableAutoStart: true,
     enableAutoStop: true,
@@ -94,7 +97,7 @@ export type ScheduledLive = { id: string; title: string; scheduledStart: Date }
 export type Uploads = { lives: Live[]; scheduled: ScheduledLive[]; started: string[] }
 
 // A broadcast to create, scheduled at `start`.
-export type NewBroadcast = { title: string; description: string; start: Date; privacy: 'public' | 'unlisted' }
+export type NewBroadcast = { title: string; description: string; start: Date; privacy: 'public' | 'unlisted' } & BroadcastChoices
 
 // A public video of a channel's, as `videos` reads it: when it was published, and when its live started, for a video that
 // was a live, or is one.
@@ -199,11 +202,12 @@ export const youtube: YouTube = {
       }))
   },
 
-  async createBroadcast(token, { title, description, start, privacy }) {
+  async createBroadcast(token, { title, description, start, privacy, latency, dvr }) {
     const broadcast = {
       ...BROADCAST_SETTINGS,
       snippet: { ...BROADCAST_SETTINGS.snippet, title, description, scheduledStartTime: start.toISOString() },
       status: { ...BROADCAST_SETTINGS.status, privacyStatus: privacy },
+      contentDetails: { ...BROADCAST_SETTINGS.contentDetails, latencyPreference: latency, enableDvr: dvr },
     }
     const query = { part: 'snippet,status,contentDetails', fields: 'id' }
     try {

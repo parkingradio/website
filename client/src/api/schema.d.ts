@@ -1510,7 +1510,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** The title and the description that a set's broadcast on YouTube would have, and which of its performers, or its takeover's collective, have no links */
+        /** The title, the description and the settings that the server suggests for a set's broadcast on YouTube, and which of its performers, or its takeover's collective, have no links */
         get: {
             parameters: {
                 query?: never;
@@ -4930,6 +4930,13 @@ export interface components {
             title: string;
             /** @description The description it suggests */
             description: string;
+            /**
+             * @description How far viewers are behind the studio, as YouTube's API names it
+             * @enum {string}
+             */
+            latency: "normal" | "low" | "ultraLow";
+            /** @description Whether viewers can go back in it while it's live */
+            dvr: boolean;
             /** @description The names of the set's performers, then of its takeover's collective, that have no links in their profile */
             withoutLinks: string[];
         };
@@ -4937,6 +4944,13 @@ export interface components {
             /** @description On a single line, trimmed */
             title: string;
             description: string;
+            /**
+             * @description How far viewers are behind the studio, as YouTube's API names it
+             * @enum {string}
+             */
+            latency: "normal" | "low" | "ultraLow";
+            /** @description Whether viewers can go back in it while it's live */
+            dvr: boolean;
         };
         CalendarAvailableStretch: {
             /** Format: date-time */

@@ -310,9 +310,9 @@ describe('youtube', () => {
   })
 
   describe('createBroadcast', () => {
-    const BROADCAST = { title: 'AURORE | parking.radio | 2026.10.01', description: 'AURORE', start: new Date('2026-10-02T01:00:00Z'), privacy: 'unlisted' as const }
+    const BROADCAST = { title: 'AURORE | parking.radio | 2026.10.01', description: 'AURORE', start: new Date('2026-10-02T01:00:00Z'), privacy: 'unlisted' as const, latency: 'ultraLow' as const, dvr: false }
 
-    it("creates it with its settings, as the studio's software did, in a single request, and gives its id", async () => {
+    it("creates it with what's chosen, and the settings that never are, in a single request, and gives its id", async () => {
       youtubeAnswers(() => Response.json({ id: 'broadcast01' }))
 
       expect(await youtube.createBroadcast(TOKEN, BROADCAST)).toBe('broadcast01')
@@ -326,7 +326,7 @@ describe('youtube', () => {
       expect(JSON.parse(init.body as string)).toEqual({
         snippet: { title: BROADCAST.title, description: 'AURORE', scheduledStartTime: '2026-10-02T01:00:00.000Z', categoryId: '10' },
         status: { privacyStatus: 'unlisted', selfDeclaredMadeForKids: false },
-        contentDetails: { latencyPreference: 'normal', enableDvr: true, enableAutoStart: true, enableAutoStop: true, monitorStream: { enableMonitorStream: false } },
+        contentDetails: { latencyPreference: 'ultraLow', enableDvr: false, enableAutoStart: true, enableAutoStop: true, monitorStream: { enableMonitorStream: false } },
       })
     })
 

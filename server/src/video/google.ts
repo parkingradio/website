@@ -44,6 +44,7 @@ const REASONS: Record<string, string> = {
   liveStreamingNotEnabled: "The YouTube channel isn't allowed to stream live: see https://www.youtube.com/features",
   livePermissionBlocked: "The YouTube channel can't stream live at this time: see https://www.youtube.com/features",
   userBroadcastsExceedLimit: 'The YouTube channel has too many live or scheduled broadcasts: delete some in YouTube Studio',
+  invalidLatencyPreferenceOptions: "YouTube doesn't allow the broadcast's other settings with this latency",
   liveBroadcastDeletionNotAllowed: "YouTube doesn't let this broadcast be deleted in its current state",
 }
 

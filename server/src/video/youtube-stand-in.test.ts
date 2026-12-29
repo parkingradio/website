@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { STAND_IN_VIDEOS } from './stand-in-videos.js'
-import { PAGE_SIZE } from './youtube.js'
+import { BROADCAST_DEFAULTS, PAGE_SIZE } from './youtube.js'
 import { youTubeStandIn } from './youtube-stand-in.js'
 
 // The stand-in for YouTube (see "YouTube" in the README), which tests and developers drive.
@@ -61,7 +61,7 @@ describe('the stand-in for YouTube', () => {
     const standIn = youTubeStandIn(() => NOW)
     const soonest = standIn.scheduleLive().id
     const start = new Date(NOW.getTime() + 2 * DAY_MS)
-    const id = await standIn.createBroadcast(TOKEN, { title: 'AURORE', description: '', start, privacy: 'unlisted' })
+    const id = await standIn.createBroadcast(TOKEN, { title: 'AURORE', description: '', start, privacy: 'unlisted', ...BROADCAST_DEFAULTS })
     expect(id).toMatch(/^[A-Za-z0-9_-]{11}$/)
     expect((await standIn.uploads(TOKEN, 'UU', { pending: [id] }))).toMatchObject({ scheduled: [{ id, title: 'AURORE', scheduledStart: start }, { id: soonest }], started: [] })
 
@@ -75,7 +75,7 @@ describe('the stand-in for YouTube', () => {
 
   it("deletes a broadcast, which isn't scheduled anymore, but not once it has started, nor one it has forgotten", async () => {
     const standIn = youTubeStandIn(() => NOW)
-    const create = () => standIn.createBroadcast(TOKEN, { title: 'AURORE', description: '', start: NOW, privacy: 'unlisted' })
+    const create = () => standIn.createBroadcast(TOKEN, { title: 'AURORE', description: '', start: NOW, privacy: 'unlisted', ...BROADCAST_DEFAULTS })
     const [deleted, started] = [await create(), await create()]
     standIn.startLive(started)
 

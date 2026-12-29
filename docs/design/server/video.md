@@ -144,8 +144,16 @@ contact@parking.radio
 
 ### Settings
 
-A broadcast is created with these, which are together in the code (`BROADCAST_SETTINGS` in `server/src/video/youtube.ts`,
-but for the privacy and the start), so that nothing changes in the studio:
+A broadcast is created with these, so that nothing changes in the studio. Two are chosen for each one, starting from
+what the server suggests (`BROADCAST_DEFAULTS` in `server/src/video/youtube.ts`):
+
+- **Latency:** `"normal"`, which is suggested, `"low"` or `"ultraLow"`. The lower it is, the shorter the delay between
+  the studio and the viewers, but the likelier the video is to stop for them. YouTube limits `"ultraLow"` to 1080p.
+- **DVR:** whether viewers can go back in it while it's live, which is suggested. YouTube's documentation doesn't
+  exclude it with any latency.
+
+The others are never chosen. They're together in the code (`BROADCAST_SETTINGS` in the same file), but for the privacy
+and the start:
 
 - **Privacy:** public when the server's environment is `production` (see [`GET /api/config`](README.md#get-apiconfig)),
   and unlisted in any other. So the lives created from another environment are never on the radio, since only public
@@ -154,7 +162,6 @@ but for the privacy and the start), so that nothing changes in the studio:
   the future.
 - It starts on its own when OBS starts streaming to it, and ends on its own about a minute after OBS stops, without a
   preview to go through first (YouTube's monitor stream).
-- Viewers can go back in it while it's live (DVR), and its latency is normal.
 - Its category is Music, and it isn't made for kids.
 - It has no tags. Its cover is chosen in YouTube Studio.
 
@@ -221,6 +228,8 @@ What the broadcast of a set would be (see [Broadcasts](#broadcasts)), before it'
 | `ok` | `true` | |
 | `title` | string | The title the server suggests, which can be longer than the 100 characters that YouTube takes |
 | `description` | string | The description it suggests |
+| `latency` | `"normal"`, `"low"` or `"ultraLow"` | The latency it suggests (see [Settings](#settings)) |
+| `dvr` | boolean | Whether it suggests that viewers can go back in it while it's live |
 | `withoutLinks` | list of strings | The names of the performers, in order, then of the takeover's collective, that have no links in their profile |
 
 Fails with 403 and 404, and with 409 for the same reasons as
@@ -236,6 +245,8 @@ the set (`updatedBy` and `updatedAt`).
 |---|---|---|
 | `title` | string | Each run of spaces, tabs or line breaks becomes a single space, and it's trimmed, then from 1 to 100 characters, without `<` or `>`, which YouTube refuses |
 | `description` | string | Its line breaks become `\n`, and it's trimmed, then up to 5000 characters, without `<` or `>`, or `""` for none |
+| `latency` | `"normal"`, `"low"` or `"ultraLow"` | See [Settings](#settings) |
+| `dvr` | boolean | Whether viewers can go back in it while it's live |
 
 Responds like [`POST /api/admin/sessions/:id/sets`](sessions.md#post-apiadminsessionsidsets), with the set's session as
 it is then. Broadcasts are created and deleted one at a time, each once the set is checked, so that two requests about

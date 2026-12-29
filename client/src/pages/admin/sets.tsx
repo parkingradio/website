@@ -7,7 +7,7 @@ import type { Loaded } from '../../api/use-api'
 import { STATUSES, checkSet, performersApplications, setFormValues, setsWithSession, videoOffsetText } from '../../session-fields'
 import type { Session, SessionStatus, SetWithSession } from '../../session-fields'
 import { NotCreated, SetYouTube } from './broadcast'
-import type { BroadcastText, CreationFailure } from './broadcast'
+import type { BroadcastFields, CreationFailure } from './broadcast'
 import { Button, ToggleButton } from './button'
 import {
   MISSING,
@@ -462,8 +462,8 @@ function LoadedSet({ loaded }: { loaded: SetWithSession }) {
 
   // Creates the set's live, and returns why it couldn't be, for the panel to show, unless the panel closes, since the set has
   // a live, or a video.
-  const createBroadcast = async (text: BroadcastText) => {
-    const failed = await changeBroadcast(() => api.POST('/api/admin/sets/{id}/youtube-broadcast', { params, body: text }))
+  const createBroadcast = async (fields: BroadcastFields) => {
+    const failed = await changeBroadcast(() => api.POST('/api/admin/sets/{id}/youtube-broadcast', { params, body: fields }))
     if (!failed) {
       setOpen(null)
       return null

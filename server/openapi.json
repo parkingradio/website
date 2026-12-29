@@ -1146,6 +1146,19 @@
             "type": "string",
             "description": "The description it suggests"
           },
+          "latency": {
+            "type": "string",
+            "enum": [
+              "normal",
+              "low",
+              "ultraLow"
+            ],
+            "description": "How far viewers are behind the studio, as YouTube's API names it"
+          },
+          "dvr": {
+            "type": "boolean",
+            "description": "Whether viewers can go back in it while it's live"
+          },
           "withoutLinks": {
             "type": "array",
             "items": {
@@ -1158,6 +1171,8 @@
           "ok",
           "title",
           "description",
+          "latency",
+          "dvr",
           "withoutLinks"
         ],
         "additionalProperties": false
@@ -1176,11 +1191,26 @@
             "type": "string",
             "maxLength": 5000,
             "pattern": "^[^<>]*$"
+          },
+          "latency": {
+            "type": "string",
+            "enum": [
+              "normal",
+              "low",
+              "ultraLow"
+            ],
+            "description": "How far viewers are behind the studio, as YouTube's API names it"
+          },
+          "dvr": {
+            "type": "boolean",
+            "description": "Whether viewers can go back in it while it's live"
           }
         },
         "required": [
           "title",
-          "description"
+          "description",
+          "latency",
+          "dvr"
         ],
         "additionalProperties": false
       },
@@ -7746,7 +7776,7 @@
     },
     "/api/admin/sets/{id}/youtube-broadcast/draft": {
       "get": {
-        "summary": "The title and the description that a set's broadcast on YouTube would have, and which of its performers, or its takeover's collective, have no links",
+        "summary": "The title, the description and the settings that the server suggests for a set's broadcast on YouTube, and which of its performers, or its takeover's collective, have no links",
         "tags": [
           "Video"
         ],
