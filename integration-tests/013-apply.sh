@@ -21,8 +21,8 @@ source "$(dirname "$0")/lib.sh"
 readonly PHOTO="$(mktemp)"
 readonly EMPTY="$(mktemp)"
 readonly CUT="$(mktemp)"
-# Other photos, unlike any that another check keeps, since one that's the same as a photo that's kept is kept once (see
-# "Photos" in docs/design/server/artists.md).
+# Other photos, unlike any that another check keeps: sending one that's kept already doesn't add one to those on disk,
+# which these checks count.
 readonly OTHER="$(mktemp)"
 readonly THIRD="$(mktemp)"
 trap 'rm -f "$PHOTO" "$EMPTY" "$CUT" "$OTHER" "$THIRD"' EXIT

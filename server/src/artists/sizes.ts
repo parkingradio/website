@@ -1,5 +1,5 @@
-// The sizes of photos and flyers that the server makes and serves (see "Photos" in docs/design/server/artists.md): their
-// widths, names and keys. They're made by `makeSizes` in images.ts.
+// The sizes of photos and flyers that the server makes and serves (see "Sizes" and "Public sizes" in
+// docs/design/server/images.md): their widths, names and keys. They're made by `makeSizes` in images.ts.
 
 // The widths they're served at, in pixels: thumbnails, and pages where the image is the content.
 export const PHOTO_WIDTHS = [320, 1280] as const

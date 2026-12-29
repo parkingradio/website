@@ -216,8 +216,9 @@ only checks the email after Turnstile has accepted the token.
 server checks the profile, each artist's profile for a collective, the application, and that the photos are of the
 right type, and of at most 10 MB, before it sends the token to Cloudflare. So if the request fails because one of those isn't valid, the page can
 send it again with the same token. The photos are only read once Cloudflare has accepted the token, though, since that
-takes the most work: a photo that can't be read (see [Photos](artists.md#photos)) is refused after that. After that
-error, or any other one, the token may already be used up, and the page needs to get a new one from the widget.
+takes the most work: a photo that can't be read (see [Accepted images, in Images](images.md#accepted-images)) is refused
+after that. After that error, or any other one, the token may already be used up, and the page needs to get a new one
+from the widget.
 
 ## `POST /api/applications`
 
@@ -227,7 +228,7 @@ A new artist or collective applies (see [Applying](#applying)). The request is `
 |---|---|
 | `artist` | Who applies, as JSON, in a field rather than a file: see below |
 | `application` | The application's fields, as JSON, the same way |
-| `photo` | The photo of the artist, or of the collective, which can be left out (see [Photos](artists.md#photos)) |
+| `photo` | The photo of the artist, or of the collective, which can be left out (see [Images](images.md)) |
 | `memberPhoto` | For a collective, its artists' photos: one part for each of its artists, in their order, where an empty part is no photo. Those after the last photo can be left out |
 | `turnstileToken` | The token Turnstile gave the page |
 

@@ -5,7 +5,7 @@ import { PHOTO_MAX_PIXELS } from './profile.js'
 import { PHOTO_WIDTHS } from './sizes.js'
 import type { PhotoWidth } from './sizes.js'
 
-// What the server makes from photos and flyers: their sizes (see "Photos" in docs/design/server/artists.md), and a
+// What the server makes from photos and flyers: their sizes (see "Sizes" in docs/design/server/images.md), and a
 // session's flyer as RA takes them (see "The flyer" in docs/design/server/ra-publication.md). Nothing else reads images.
 //
 // They're read one at a time, process-wide, whoever asks: reading one decodes it whole, which can take hundreds of MB

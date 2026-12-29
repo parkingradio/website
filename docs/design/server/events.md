@@ -15,6 +15,10 @@ are performers of its sets, and the collective whose takeover it is, with its me
 [Public profiles, in Artists](artists.md#public-profiles) and
 [Public profiles, in Collectives](collectives.md#public-profiles)).
 
+Once a session is un-announced, its event isn't public anymore, but copies of its flyer, and of the photos of those it
+made public, can last, and so can copies of a flyer that's replaced or removed (see
+[Announced, in Sessions](sessions.md#announced)).
+
 An event has:
 
 | Field | Type | |
@@ -25,7 +29,7 @@ An event has:
 | `start`, `end` | string | The session's `start` and `end`, which an event always has |
 | `cancelled` | boolean | Whether the session is cancelled |
 | `description` | string | The session's `effectiveDescription` (see [Descriptions](sessions.md#descriptions)) |
-| `flyer` | object or null | Where the public gets the sizes of its flyer, by width, like an artist's photo (see [Public profiles, in Artists](artists.md#public-profiles)), e.g. `/api/events/flyers/<sha256>/w320.v2.webp`, or null when it has none. Events that have the same flyer give the same URLs |
+| `flyer` | object or null | The URLs of [the sizes of its flyer](images.md#public-sizes), by width, `320` and `1280`, or null when it has none |
 | `raEvent` | string or null | The page of its event on RA, `https://ra.co/events/<id>`, or null when it has none |
 | `takeover` | object or null | The collective whose takeover it is, with its `id` and `name`, or null when it isn't a takeover |
 | `sets` | list of sets | Its sets, in their order, cancelled ones included (see [Sets' order](sessions.md#sets-order)) |
@@ -180,12 +184,9 @@ Fails with:
 
 ## `GET /api/events/flyers/:image/:size`
 
-Responds with a size of a flyer that an event has (see [Flyers](sessions.md#flyers)), at the URL that the event gives,
-like [`GET /api/artists/photos/:image/:size`](artists.md#get-apiartistsphotosimagesize), with the same caching: copies
-of it can still be shown once its session is un-announced, or its flyer replaced or removed (see
-[Photos](artists.md#photos)). It's served while any event has that flyer, even once another one that has it is
-un-announced. Fails like it, with 404 when no event has that flyer, e.g. a session that isn't announced, when `:size`
-isn't the name of one of its sizes, or when that size is missing.
+Responds with a size of a flyer that an event has, at the URL that the event gives (see [What's public](#whats-public)),
+while any event has that flyer. What it responds with, how long that can be kept, and its errors are in
+[Public sizes, in Images](images.md#public-sizes).
 
 ## `GET /calendar.ics`
 

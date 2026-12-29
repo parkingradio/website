@@ -130,8 +130,9 @@ parameter that's `true` or `false`, or a whole number, is a boolean or an intege
 digits, e.g. `approved` for `list_calendar_conflicts`, or `upcoming` for `get_on_air`. One that can be given more than
 once, e.g. `status` for `list_applications`, is a list, sent as the parameter given once per value: an empty list is the
 same as leaving it out. For the endpoints that add an artist or a collective with a photo, or a session with a flyer,
-which are `multipart/form-data` (see [`POST /api/admin/artists`](artists.md#post-apiadminartists)), they're the fields
-of the profile or the session. Tools can't send photos or flyers: what's added with a tool has none.
+which are `multipart/form-data` (see
+[Sending and removing an image, in Images](images.md#sending-and-removing-an-image)), they're the fields of the profile
+or the session. Tools can't send photos or flyers: what's added with a tool has none.
 
 In the tools of `POST` endpoints, a field of the body that can be null can be left out, which sends it as null, e.g. a
 new set's `soundcloudTrack`, or a new session's `start`, which makes a session whose date isn't known yet, and so can

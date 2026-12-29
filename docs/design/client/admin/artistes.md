@@ -29,15 +29,16 @@ residents can't use, saying « Les résidents ne peuvent pas modifier un artiste
 form shows the artist's photo with an × that removes it once the artist is saved, and a photo that's chosen replaces it,
 shown in its place with an × that takes it back. Saving it sends what was changed of the profile, if anything was (see
 [Forms](layout.md#forms)), then, only when the photo was changed, the new photo, or its removal (see
-[Photos](../../server/artists.md#photos)), so that a profile that's refused leaves the photo as it was. When only the
-photo can't be saved, the form stays open and says so, « Le profil a été enregistré, mais pas la photo : … », or « La
-photo n'a pas pu être enregistrée : … » when nothing else was changed: sending it again sends the photo again, and
-anything changed since, and cancelling it shows the profile as it was saved. Under it, their applications are listed
-like in [Candidatures](candidatures.md), with a button to create another one, which residents can't use. Since they're
-all the artist's, the list doesn't show the artist, their city or genres, and since they're few, it can't be searched,
-filtered or sorted. Their statuses aren't dropdowns: those that the team decides are only shown. Under them, the sets
-they played, whatever their status, but not the other sets of the same sessions, are listed like in [Sets](sets.md),
-with their covers, each one's day linking to its page, but without being changed there: their status is only shown.
+[Sending and removing an image](../../server/images.md#sending-and-removing-an-image)), so that a profile that's refused
+leaves the photo as it was. When only the photo can't be saved, the form stays open and says so, « Le profil a été
+enregistré, mais pas la photo : … », or « La photo n'a pas pu être enregistrée : … » when nothing else was changed:
+sending it again sends the photo again, and anything changed since, and cancelling it shows the profile as it was saved.
+Under it, their applications are listed like in [Candidatures](candidatures.md), with a button to create another one,
+which residents can't use. Since they're all the artist's, the list doesn't show the artist, their city or genres, and
+since they're few, it can't be searched, filtered or sorted. Their statuses aren't dropdowns: those that the team
+decides are only shown. Under them, the sets they played, whatever their status, but not the other sets of the same
+sessions, are listed like in [Sets](sets.md), with their covers, each one's day linking to its page, but without being
+changed there: their status is only shown.
 Sets are added in their session, so there's no button to add one, and the list can't be searched, filtered or sorted
 either. At the bottom, the artist can be deleted for good, with their photo, if they have one, and applications, after
 confirming. They're then taken out of their collectives and their sets, which stay, which the page says of those they
@@ -115,7 +116,8 @@ removed. Each one is either:
 - `GET /api/admin/artists/:id`, `PATCH /api/admin/artists/:id`, `PUT /api/admin/artists/:id/photo`,
   `DELETE /api/admin/artists/:id/photo` and `DELETE /api/admin/artists/:id`, for an artist's page.
 - `GET /api/admin/artists/:id/photo?width=1280`, for their photo, on their page and in their form, which links to
-  `GET /api/admin/artists/:id/photo`, the photo as it was sent (see [Photos](../../server/artists.md#photos)).
+  `GET /api/admin/artists/:id/photo`, the photo as it was sent (see
+  [Getting an image](../../server/images.md#getting-an-image)).
 - `GET /api/admin/applications?artist=<id>`, for their applications.
 - `GET /api/admin/sets?artist=<id>`, for their sets.
 - `POST /api/admin/artists`, for "ajouter un artiste".

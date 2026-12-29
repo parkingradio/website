@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import { PHOTO_WIDTHS, sizeKey, sizeName, widthNamed } from './sizes.js'
 
-// The names and keys of the sizes of photos and flyers (see "Photos" in docs/design/server/artists.md).
+// The names and keys of the sizes of photos and flyers (see "Sizes" and "Public sizes" in
+// docs/design/server/images.md).
 
 describe('sizeName', () => {
   it('names each width, as widthNamed reads it, but never as the sizes made before were', () => {

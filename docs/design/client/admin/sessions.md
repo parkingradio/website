@@ -303,10 +303,10 @@ the applications, it waits for them (see [Forms](layout.md#forms)). From top to 
   that a few words of it can be changed, which makes it the session's own.
 - "Flyer": the session's flyer, like an artist's photo (see [An artist's page](artistes.md#an-artists-page)): an ×
   removes it once the session is saved, and a flyer that's chosen replaces it, either of them whatever the role. It's
-  checked as soon as it's chosen, as the server checks it (see [Flyers](../../server/sessions.md#flyers)). A session's
-  page saves it after the session's fields, like an artist's photo, saying « La session a été enregistrée, mais pas le
-  flyer : … » when only the flyer can't be saved, or « Le flyer n'a pas pu être enregistré : … » when nothing else was
-  changed.
+  checked as soon as it's chosen, as the server checks it (see
+  [Accepted images](../../server/images.md#accepted-images)). A session's page saves it after the session's fields, like
+  an artist's photo, saying « La session a été enregistrée, mais pas le flyer : … » when only the flyer can't be saved,
+  or « Le flyer n'a pas pu être enregistré : … » when nothing else was changed.
 - "Événement RA": one of Parking Radio's events, past ones included, read from RA (see
   [RA events](../../server/ra-events.md)), or any other event, e.g. another promoter's, given by its link, or
   "Aucun événement RA", which leaves it out. The field lists none first, then the upcoming ones, the soonest first, then
@@ -513,7 +513,8 @@ its sets in the way is named without a link.
   `DELETE /api/admin/sessions/:id/flyer`, `PUT /api/admin/sessions/:id/status`, `PUT /api/admin/sessions/:id/announced`,
   `PUT /api/admin/sessions/:id/notes` and `DELETE /api/admin/sessions/:id`, for a session's page.
 - `GET /api/admin/sessions/:id/flyer?width=1280`, for its flyer, on its page and in its form, which links to
-  `GET /api/admin/sessions/:id/flyer`, the flyer as it was sent (see [Flyers](../../server/sessions.md#flyers)).
+  `GET /api/admin/sessions/:id/flyer`, the flyer as it was sent (see
+  [Getting an image](../../server/images.md#getting-an-image)).
 - `POST /api/admin/sessions/:id/ra-publication`, for « Ouvrir RA », in the panel that publishes its event on RA.
 - `POST /api/admin/sessions`, for "nouvelle session".
 - `POST /api/admin/sessions/:id/sets`, `PUT /api/admin/sets/:id/status` and `PUT /api/admin/sets/:id/position`, for its
