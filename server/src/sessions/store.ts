@@ -700,14 +700,19 @@ function checkingSessionRules<T>(
 
 // Runs `write`, which saves the set `id`, or a new one when it's null, as `set` says it then is, and throws a Conflict
 // with the other set, and its session, when it breaks a rule (see `checkingRules`), or with the other set's place among
-// `added`, the sets added with the same session, by id, when it's one of them.
-function checkingSetRules<T>(
+// `added`, the sets added with the same session, by id, when it's one of them. A video that's another set's broadcast is
+// also that set's, which no constraint says, and none of `added` has one.
+async function checkingSetRules<T>(
   tx: Queryable,
   id: string | null,
   set: SetLinks,
   write: (savepoint: Queryable) => Promise<T>,
   added: Map<string, number> = new Map(),
 ) {
+  if (set.youtubeVideoId) {
+    const [other] = await setsWhere(tx, {}, and(eq(sets.youtubeBroadcastId, set.youtubeVideoId), id === null ? undefined : ne(sets.id, id)))
+    if (other) throw new Conflict(SET_RULES.sets_youtube_video_id_idx.message, other.session, other.set)
+  }
   return checkingRules(
     tx,
     SET_RULES,

@@ -17,8 +17,9 @@ const INVARIANTS: Record<string, SQL> = {
       and b.start_at < a.start_at + a.duration_minutes * interval '1 minute'`,
   'A SoundCloud track belongs to at most one set': sql`
     select soundcloud_track_id from sets where soundcloud_track_id is not null group by 1 having count(*) > 1`,
-  'A YouTube video belongs to at most one set': sql`
-    select youtube_video_id from sets where youtube_video_id is not null group by 1 having count(*) > 1`,
+  'A YouTube video belongs to at most one set, as its video or its broadcast': sql`
+    select id from (select youtube_video_id as id from sets union all select youtube_broadcast_id from sets) as videos
+    where id is not null group by 1 having count(*) > 1`,
   'A cancelled session only has cancelled sets': sql`
     select sets.id::text from sets join sessions on sessions.id = sets.session_id
     where sessions.status = 'cancelled' and sets.status <> 'cancelled'`,

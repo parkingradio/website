@@ -84,8 +84,8 @@ A broadcast isn't the set's video yet: until its live starts, the set only has i
 [Sets, in Sessions](sessions.md#sets)), which only the team sees, and counts as having no video everywhere, e.g. for the
 public, the staff picks and the radio's rotation. Once YouTube says that it has started, whether it has ended since or
 not, and whatever its privacy, it becomes the set's `youtubeVideo`, whatever the set's status, and isn't its broadcast
-anymore. That doesn't count as changing the set. When another set was given that video in the meantime, the set only
-loses its broadcast, which is logged.
+anymore. That doesn't count as changing the set. When another set has that video by then, which only a version of the
+server from before broadcasts can have given it, the set only loses its broadcast, which is logged.
 
 A set has a video or a broadcast, never both: a broadcast can only be created for a set that has neither, is planned,
 and whose session has a start. Only a version of the server from before broadcasts can leave both, which the set then

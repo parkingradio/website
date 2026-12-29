@@ -360,6 +360,9 @@ function expectOverlappingSession(other: Session | null, id: string | null, peri
   expect(overlap(period, { start: Date.parse(other!.start!), end: Date.parse(other!.end!) })).toBe(true)
 }
 
+// Whether `video` is the set's, or its broadcast.
+const hasVideo = (set: StudioSet, video: string | null) => set.youtubeVideo?.id === video || set.youtubeBroadcast?.id === video
+
 // Checks that the set a 409 says is in the way, which isn't `id`, has the track or the video that was sent, and is one of
 // the session it comes with.
 function expectSetWith(body: Body, id: string | null, has: (set: StudioSet) => boolean) {
@@ -375,7 +378,7 @@ function setConflicts<Args extends { fields: SetArgs }>(id: (args: Args, context
     [TRACK_TAKEN]: (body: Body, args: Args, context: Context) =>
       expectSetWith(body, id(args, context), (set) => set.soundcloudTrack?.id === TRACKS[args.fields.soundcloudTrack!]),
     [VIDEO_TAKEN]: (body: Body, args: Args, context: Context) =>
-      expectSetWith(body, id(args, context), (set) => set.youtubeVideo?.id === args.fields.youtubeVideo),
+      expectSetWith(body, id(args, context), (set) => hasVideo(set, args.fields.youtubeVideo)),
   }
 }
 
@@ -445,7 +448,7 @@ const OPERATIONS = {
       ),
       [VIDEO_TAKEN]: newSetConflict(
         (set, other) => set.youtubeVideo === other.youtubeVideo,
-        (set) => (other) => other.youtubeVideo?.id === set.youtubeVideo,
+        (set) => (other) => hasVideo(other, set.youtubeVideo),
       ),
     },
   } satisfies Operation<NewSessionArgs>,

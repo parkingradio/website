@@ -129,7 +129,8 @@ isn't among them, even when it's still going on then.
 
 - **Sessions don't overlap**, unless one of them is cancelled or has no start: there's one studio. A session takes from
   its start, included, to its end, excluded, so a session can start when the one before it ends.
-- **A SoundCloud track, or a YouTube video, belongs to at most one set**, cancelled ones included.
+- **A SoundCloud track, or a YouTube video, belongs to at most one set**, cancelled ones included. A set's
+  `youtubeBroadcast` is its video too, for this rule.
 - **A cancelled session only has cancelled sets** (see [Status](#status)).
 - **A done session has no planned set** (see [Status](#status)).
 - **A takeover has a collective** (see [Types and names](#types-and-names)), so a collective with takeovers can't be

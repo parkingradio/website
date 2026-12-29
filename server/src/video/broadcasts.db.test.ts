@@ -381,6 +381,24 @@ describe("deleting a set's broadcast", () => {
   })
 })
 
+describe("a set's broadcast, before it starts", () => {
+  it("can't be given to another set as its video, whether that one is added, alone or with its session, or changed", async () => {
+    const { session, set, broadcast } = await setWithBroadcast({ sets: 2 })
+    const taken = { status: 409, body: { error: "This YouTube video is another set's", session: { id: session }, set: { id: set } } }
+    const newSet = { performers: [{ id: ana }], durationMinutes: 60, performanceTypes: [], otherPerformanceType: '', genres: [], soundcloudTrack: null, youtubeVideo: watch(broadcast).url, applications: [] }
+    const other = ((await send('GET', '/api/admin/sets')).body.sets as Set[]).find(({ id }) => id !== set)!.id
+
+    expect(await send('POST', `/api/admin/sessions/${session}/sets`, newSet)).toMatchObject(taken)
+    expect(await send('PATCH', `/api/admin/sets/${other}`, { youtubeVideo: watch(broadcast).url })).toMatchObject(taken)
+    const fields = { start: null, durationMinutes: 60, type: 'guest-mixes', takeover: null, application: null, name: '', raEvent: null, description: '', assignees: [], sets: [newSet] }
+    const added = await app.inject({ method: 'POST', url: '/api/admin/sessions', ...multipartBody({ session: JSON.stringify(fields) }), cookies: await sessionCookies() })
+    expect({ status: added.statusCode, body: added.json() }).toMatchObject({ ...taken, body: { ...taken.body, setIndex: 0 } })
+
+    expect((await setWithId(other)).youtubeVideo).toBeNull()
+    expect((await send('GET', '/api/admin/sets')).body.total).toBe(2)
+  })
+})
+
 describe('a set that has a broadcast', () => {
   // Expects that `answer` is a 409 with the set `id` in the way, and its session.
   function expectInTheWay(answer: Awaited<ReturnType<typeof send>>, { set, session }: { set: string; session: string }) {
@@ -464,7 +482,8 @@ describe("a set's broadcast", () => {
   it("is dropped when it starts once it's another set's video, whose it stays", async () => {
     const { set, broadcast } = await setWithBroadcast({ sets: 2 })
     const other = ((await send('GET', '/api/admin/sets')).body.sets as Set[]).find(({ id }) => id !== set)!.id
-    expect((await send('PATCH', `/api/admin/sets/${other}`, { youtubeVideo: broadcast })).status).toBe(200)
+    // As an older image could give it.
+    await database.db.execute(sql`update sets set youtube_video_id = ${broadcast} where id = ${other}`)
 
     expect(await store.startBroadcasts([broadcast])).toEqual([{ setId: set, videoId: broadcast, given: false }])
 
