@@ -36,7 +36,7 @@ const VideoLive = z
         }),
       )
       .meta({ description: 'The scheduled lives, the soonest first' }),
-    error: z.string().nullable().meta({ description: "Why the last read of YouTube failed, e.g. because the channel's login doesn't work anymore, or null" }),
+    error: z.string().nullable().meta({ description: "Why the last read of the lives failed, e.g. because the channel's login doesn't work anymore, or null" }),
   })
   .meta({ id: 'VideoLive' })
 

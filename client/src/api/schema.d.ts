@@ -5832,7 +5832,7 @@ export interface components {
                  */
                 scheduledStart: string;
             }[];
-            /** @description Why the last read of YouTube failed, e.g. because the channel's login doesn't work anymore, or null */
+            /** @description Why the last read of the lives failed, e.g. because the channel's login doesn't work anymore, or null */
             error: string | null;
         };
         YouTubeVideo: {

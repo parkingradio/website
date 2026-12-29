@@ -5449,7 +5449,7 @@
             "description": "The scheduled lives, the soonest first"
           },
           "error": {
-            "description": "Why the last read of YouTube failed, e.g. because the channel's login doesn't work anymore, or null",
+            "description": "Why the last read of the lives failed, e.g. because the channel's login doesn't work anymore, or null",
             "type": [
               "string",
               "null"

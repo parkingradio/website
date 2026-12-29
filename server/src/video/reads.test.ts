@@ -199,7 +199,7 @@ describe('reading YouTube', () => {
     expect((await reads.current())?.error).toBeNull()
   })
 
-  it("logs an error once when the login doesn't work anymore, whatever else fails meanwhile, until it has worked again, or changed", async () => {
+  it("logs an error once when the login doesn't work anymore, whatever else fails meanwhile, until it has worked again, or changed, or the reason has", async () => {
     const { reads, uploads, accessToken, errors, logged } = setUp()
     const read = () => vi.advanceTimersByTimeAsync(READ_INTERVAL_MS)
     reads.start()
