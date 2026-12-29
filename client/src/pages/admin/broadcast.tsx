@@ -117,7 +117,7 @@ function BroadcastState({ status }: { status: StudioSet['status'] }) {
   return (
     <Warning>
       {status === 'done'
-        ? "Le site n'a pas vu ce direct commencer. Vérifiez dans YouTube Studio s'il a eu lieu. S'il a eu lieu, choisissez sa vidéo avec «\u00a0modifier\u00a0»."
+        ? "Le site n'a pas vu ce direct commencer. Vérifiez dans YouTube Studio s'il a eu lieu\u00a0: si oui, choisissez sa vidéo avec «\u00a0modifier\u00a0»."
         : "Ce direct n'a pas commencé. S'il ne servira pas, supprimez-le dans YouTube Studio, puis retirez-le du set."}
     </Warning>
   )

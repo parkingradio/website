@@ -150,8 +150,8 @@ While a set has no video, its live can be created on YouTube (see
   la vidéo du set une fois commencé. » For a set that's "annulé" or "joué", a warning is there instead (see
   [Warnings](layout.md#warnings)). "annulé": « ⚠ Ce direct n'a pas commencé. S'il ne servira pas, supprimez-le dans
   YouTube Studio, puis retirez-le du set. » "joué": « ⚠ Le site n'a pas vu ce direct commencer. Vérifiez dans YouTube
-  Studio s'il a eu lieu. S'il a eu lieu, choisissez sa vidéo avec « modifier ». », since the server may only have been
-  unable to read YouTube meanwhile.
+  Studio s'il a eu lieu : si oui, choisissez sa vidéo avec « modifier ». », since the server may only have been unable
+  to read YouTube meanwhile.
 - **Once it has started**, it's the set's video, and shows as one. A page that was open before shows it once it's loaded
   again.
 

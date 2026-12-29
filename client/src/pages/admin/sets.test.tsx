@@ -1001,7 +1001,7 @@ describe("Creating a set's live on YouTube, from its page", () => {
   it.each([
     ['cancelled', "Ce direct n'a pas commencé. S'il ne servira pas, supprimez-le dans YouTube Studio, puis retirez-le du set."],
     // The site may only have been unable to read YouTube.
-    ['done', "Le site n'a pas vu ce direct commencer. Vérifiez dans YouTube Studio s'il a eu lieu. S'il a eu lieu, choisissez sa vidéo avec"],
+    ['done', "Le site n'a pas vu ce direct commencer. Vérifiez dans YouTube Studio s'il a eu lieu : si oui, choisissez sa vidéo avec"],
   ] as const)("warns of the live of a set that's %s", async (status, warning) => {
     mockFetch(page(next({ youtubeBroadcast: BROADCAST, status })))
     renderAt('/admin/sets/set-8')
