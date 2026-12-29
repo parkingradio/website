@@ -51,9 +51,9 @@ started, so that how long lives take to be detected can be checked.
 
 The channel's videos are listed by [`GET /api/admin/video/youtube-videos`](#get-apiadminvideoyoutube-videos). An
 unlisted or private video can still be given to a set by its link, but that set then never appears as a video's `set`.
-The lives that are only scheduled aren't listed either, since they aren't recordings yet, while a live that has started
-is, from then on. A video is dated by when its live started, as YouTube says, or, for a video that wasn't a live, when
-it was published.
+The lives that are only scheduled aren't listed, since they aren't recordings yet, while a live that has started is,
+from then on. A video is dated by when its live started, as YouTube says, or, for a video that wasn't a live, when it
+was published.
 
 The server reads them from YouTube when they're asked for, and keeps the outcome, successful or not, for 5 minutes, or
 until the channel is connected again. A read costs some of the daily quota of the client's Google Cloud project, about 2

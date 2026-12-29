@@ -140,6 +140,7 @@ describe('the endpoints of the Google login', () => {
     channel.mockResolvedValueOnce({ id: 'UC_other-channel-0123456', handle: '@madeup', uploadsPlaylistId: 'UU_other-channel-0123456' })
     const other = await send('POST', URL, await start())
     expect(other).toEqual({ status: 400, body: { ok: false, error: "This Google account's channel isn't the one connected: disconnect that one first" } })
+    expect(logs.join('')).toContain("This Google account's channel isn't the one connected")
     expect(logs.join('')).not.toMatch(/@madeup|UC_other/)
     expect(saved.login?.channelId).toBe(CHANNEL_ID)
   })
