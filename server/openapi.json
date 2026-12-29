@@ -1146,6 +1146,11 @@
             "type": "string",
             "description": "The description it suggests"
           },
+          "start": {
+            "type": "string",
+            "format": "date-time",
+            "description": "The start it suggests: the session's start, plus the durations of the sets before it, or soon, once that has passed"
+          },
           "latency": {
             "type": "string",
             "enum": [
@@ -1171,6 +1176,7 @@
           "ok",
           "title",
           "description",
+          "start",
           "latency",
           "dvr",
           "withoutLinks"
@@ -1192,6 +1198,10 @@
             "maxLength": 5000,
             "pattern": "^[^<>]*$"
           },
+          "start": {
+            "description": "A date and time, which can be left without seconds, in Québec time, with the offset from UTC in effect then. Once it has passed, or is less than a minute away, it becomes a minute from then",
+            "type": "string"
+          },
           "latency": {
             "type": "string",
             "enum": [
@@ -1209,6 +1219,7 @@
         "required": [
           "title",
           "description",
+          "start",
           "latency",
           "dvr"
         ],
@@ -5436,7 +5447,7 @@
                 "scheduledStart": {
                   "type": "string",
                   "format": "date-time",
-                  "description": "When it is scheduled to start, as entered on YouTube, which it can start well after"
+                  "description": "When it is scheduled to start, which isn't when it really starts"
                 }
               },
               "required": [
@@ -7776,7 +7787,7 @@
     },
     "/api/admin/sets/{id}/youtube-broadcast/draft": {
       "get": {
-        "summary": "The title, the description and the settings that the server suggests for a set's broadcast on YouTube, and which of its performers, or its takeover's collective, have no links",
+        "summary": "The title, the description, the start and the settings that the server suggests for a set's broadcast on YouTube, and which of its performers, or its takeover's collective, have no links",
         "tags": [
           "Video"
         ],

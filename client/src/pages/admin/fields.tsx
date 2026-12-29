@@ -202,6 +202,36 @@ export function TimeInput({
   )
 }
 
+// A day and a time, in Québec time, with what's wrong with either under them. Screen readers name them `label`, which is
+// left out when they're alone in a group that has a name.
+export function DayAndTime({
+  label,
+  day,
+  time,
+  onDay,
+  onTime,
+  dayError,
+  timeError,
+}: {
+  label?: string
+  day: string
+  time: string
+  onDay: (day: string) => void
+  onTime: (time: string) => void
+  dayError: string | undefined
+  timeError: string | undefined
+}) {
+  return (
+    <div className="admin-field">
+      <div className="admin-row admin-times" role={label && 'group'} aria-label={label}>
+        <TypedInput type="date" aria-label="date" value={day} aria-invalid={dayError ? true : undefined} onChange={onDay} />
+        <TimeInput aria-label="heure" value={time} invalid={!!timeError} onChange={onTime} />
+      </div>
+      <FieldError message={dayError ?? timeError} />
+    </div>
+  )
+}
+
 const toTime = (value: string): Time | null => (isTime(value) ? parseTime(value) : null)
 
 // What's between a time field's hour and its minute, which React Aria takes from Intl, whose French differs between

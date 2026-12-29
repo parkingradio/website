@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test'
-import { test, expect, admin, logIn, openAdminMenu, own, radioPlayer } from './fixtures.ts'
+import { test, expect, admin, dayInput, fillTime, logIn, openAdminMenu, own, radioPlayer, timeField } from './fixtures.ts'
 import type { Schemas } from './fixtures.ts'
 
 // The lives of the stand-in for YouTube that the server uses (see "YouTube" in the README), which these tests schedule,
@@ -109,6 +109,8 @@ test("a set's live, created from its page, can be deleted, or becomes its video 
     await page.getByRole('button', { name: 'créer le direct' }).click()
     await expect(page.getByLabel('Titre')).toBeFocused()
     await expect(page.getByLabel('Titre')).toHaveValue(`${performer.toUpperCase()} | parking.radio | ${day.replaceAll('-', '.')}`)
+    await expect(dayInput(page, 'Début prévu')).toHaveValue(day)
+    await expect(timeField(page, 'Début prévu')).toHaveText(/20\s*h\s*00/)
     await expect(page.getByRole('textbox', { name: 'Description' })).toHaveValue(/contact@parking\.radio$/)
     await page.getByRole('button', { name: 'créer le direct' }).click()
     const link = page.getByRole('link', { name: /^https:\/\/www\.youtube\.com\/watch/ })
@@ -124,8 +126,10 @@ test("a set's live, created from its page, can be deleted, or becomes its video 
     await expect(page.getByRole('button', { name: 'créer le direct' })).toBeFocused()
     await expect(cancel).not.toHaveAttribute('aria-disabled')
     await page.getByRole('button', { name: 'créer le direct' }).click()
-    await page.getByLabel('Description').waitFor()
+    await fillTime(timeField(page, 'Début prévu'), '21:30')
+    const creation = page.waitForRequest((request) => request.method() === 'POST' && request.url().endsWith('/youtube-broadcast'))
     await page.getByRole('button', { name: 'créer le direct' }).click()
+    expect((await creation).postDataJSON().start).toBe(`${day}T21:30-04:00`)
     await expect(link).toBeFocused()
 
     const address = (await link.getAttribute('href'))!

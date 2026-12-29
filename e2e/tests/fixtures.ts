@@ -276,9 +276,9 @@ export async function openSessionForm(page: Page, open: () => Promise<unknown>) 
   await expect(page.getByRole('combobox', { name: 'Ajouter un responsable' })).toBeEnabled()
 }
 
-// The date of a session's start or end, `when`, in the session form's « Quand », within `scope`, and its time.
-export const dayInput = (scope: Page | Locator, when: 'Début' | 'Fin') => scope.getByRole('group', { name: when, exact: true }).getByLabel('date', { exact: true })
-export const timeField = (scope: Page | Locator, when: 'Début' | 'Fin') =>
+// The date of a session's start or end, in the session form's « Quand », or of a live's, `when`, within `scope`, and its time.
+export const dayInput = (scope: Page | Locator, when: 'Début' | 'Fin' | 'Début prévu') => scope.getByRole('group', { name: when, exact: true }).getByLabel('date', { exact: true })
+export const timeField = (scope: Page | Locator, when: 'Début' | 'Fin' | 'Début prévu') =>
   scope.getByRole('group', { name: when, exact: true }).getByRole('group', { name: 'heure', exact: true })
 
 // Types `time`, e.g. "21:00", into a time field of the admin pages, `field` being its group: its hour, then its minute,

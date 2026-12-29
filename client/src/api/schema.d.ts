@@ -1510,7 +1510,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** The title, the description and the settings that the server suggests for a set's broadcast on YouTube, and which of its performers, or its takeover's collective, have no links */
+        /** The title, the description, the start and the settings that the server suggests for a set's broadcast on YouTube, and which of its performers, or its takeover's collective, have no links */
         get: {
             parameters: {
                 query?: never;
@@ -4931,6 +4931,11 @@ export interface components {
             /** @description The description it suggests */
             description: string;
             /**
+             * Format: date-time
+             * @description The start it suggests: the session's start, plus the durations of the sets before it, or soon, once that has passed
+             */
+            start: string;
+            /**
              * @description How far viewers are behind the studio, as YouTube's API names it
              * @enum {string}
              */
@@ -4944,6 +4949,8 @@ export interface components {
             /** @description On a single line, trimmed */
             title: string;
             description: string;
+            /** @description A date and time, which can be left without seconds, in Québec time, with the offset from UTC in effect then. Once it has passed, or is less than a minute away, it becomes a minute from then */
+            start: string;
             /**
              * @description How far viewers are behind the studio, as YouTube's API names it
              * @enum {string}
@@ -5828,7 +5835,7 @@ export interface components {
                 title: string;
                 /**
                  * Format: date-time
-                 * @description When it is scheduled to start, as entered on YouTube, which it can start well after
+                 * @description When it is scheduled to start, which isn't when it really starts
                  */
                 scheduledStart: string;
             }[];

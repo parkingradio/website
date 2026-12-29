@@ -1,6 +1,7 @@
 import type { FastifyInstance, FastifyRequest } from 'fastify'
 import { z } from 'zod'
 import { withoutValues } from '../api/errors.js'
+import { DATE_TIME_DESCRIPTION, QUEBEC_TIME_RULE, Timestamp, instantWith } from '../api/formats.js'
 import { ApiError, ById, firstIssue, multilineText, objectError, zodRoutes } from '../api/schemas.js'
 import type { ArtistsStore } from '../artists/store.js'
 import type { CollectivesStore } from '../collectives/store.js'
@@ -11,6 +12,7 @@ import { ConflictError, Link, NO_SUCH_SET, SessionResponse, conflictBody, sessio
 import { mayChange } from '../sessions/store.js'
 import type { SessionsStore, StoredSetWithSession } from '../sessions/store.js'
 import { NOT_THE_ASSIGNEE, sessionsLimitedTo } from '../team/roles.js'
+import { scheduledStart, suggestedStart } from './broadcast-start.js'
 import { broadcastDescription, broadcastTitle } from './broadcast-text.js'
 import { NOT_CONNECTED } from './channel-videos.js'
 import type { GoogleLogin } from './google-login.js'
@@ -26,9 +28,10 @@ const TITLE_MAX_LENGTH = 100
 const DESCRIPTION_MAX_LENGTH = 5000
 const TITLE = `The title must be text, from 1 to ${TITLE_MAX_LENGTH} characters`
 const DESCRIPTION = `The description must be text, up to ${DESCRIPTION_MAX_LENGTH} characters`
+const START = `The start must be a date and time ${QUEBEC_TIME_RULE}, e.g. "2026-11-14T21:00-05:00", from the year 2000 to 2999`
 const refusesAngles = [/^[^<>]*$/, "YouTube doesn't take < or >"] as const
 
-// What's chosen for a broadcast besides its text, which its draft suggests.
+// What's chosen for a broadcast besides its text and its start, which its draft suggests.
 const BroadcastChoices = {
   latency: z.enum(LATENCIES, { error: `The latency must be one of ${LATENCIES.join(', ')}` }).meta({ description: "How far viewers are behind the studio, as YouTube's API names it" }),
   dvr: z.boolean({ error: 'dvr must be true or false' }).meta({ description: "Whether viewers can go back in it while it's live" }),
@@ -42,9 +45,10 @@ const BroadcastFields = z
         .regex(...refusesAngles)
         .meta({ description: 'On a single line, trimmed' }),
       description: multilineText(DESCRIPTION_MAX_LENGTH, DESCRIPTION).regex(...refusesAngles),
+      start: instantWith(START).meta({ description: `${DATE_TIME_DESCRIPTION}. Once it has passed, or is less than a minute away, it becomes a minute from then` }),
       ...BroadcastChoices,
     },
-    { error: objectError('A broadcast must be an object with its title, its description, its latency and its dvr') },
+    { error: objectError('A broadcast must be an object with its title, its description, its start, its latency and its dvr') },
   )
   .meta({ id: 'BroadcastFields' })
 
@@ -53,6 +57,7 @@ const BroadcastDraft = z
     ok: z.literal(true),
     title: z.string().meta({ description: `The title the server suggests, which can be longer than the ${TITLE_MAX_LENGTH} characters that YouTube takes` }),
     description: z.string().meta({ description: 'The description it suggests' }),
+    start: Timestamp.meta({ description: "The start it suggests: the session's start, plus the durations of the sets before it, or soon, once that has passed" }),
     ...BroadcastChoices,
     withoutLinks: z.array(z.string()).meta({ description: "The names of the set's performers, then of its takeover's collective, that have no links in their profile" }),
   })
@@ -65,9 +70,6 @@ const UncertainBroadcast = ApiError.extend({
 // Why a broadcast isn't deleted once its live has started, or when the set has another one, or it has become its video.
 const STARTED = 'The live has started on YouTube, or is about to: it becomes the video of the set, and is not deleted'
 const NOT_ITS_BROADCAST = 'The set has another live by now, or this one has become its video: it is not deleted'
-
-// How long after it's created a broadcast is scheduled at the soonest, since YouTube only takes a start in the future.
-const SOONEST_START_MS = 60 * 1000
 
 // Why a request can't go on, with the status to respond with.
 type Refusal = { status: 403 | 404 | 409; error: string }
@@ -135,7 +137,7 @@ export async function broadcastRoutes(app: FastifyInstance, { youtube, login, se
     {
       config: { access: 'assignee', tool: null },
       schema: {
-        summary: "The title, the description and the settings that the server suggests for a set's broadcast on YouTube, and which of its performers, or its takeover's collective, have no links",
+        summary: "The title, the description, the start and the settings that the server suggests for a set's broadcast on YouTube, and which of its performers, or its takeover's collective, have no links",
         tags: ['Video'],
         params: ById,
         response: { 200: BroadcastDraft, 403: ApiError, 404: ApiError, 409: ConflictError },
@@ -154,6 +156,7 @@ export async function broadcastRoutes(app: FastifyInstance, { youtube, login, se
         ok: true as const,
         title: broadcastTitle(set.performers, session.takeover && sessionTitle(session), session.startAt!),
         description: broadcastDescription(credited),
+        start: suggestedStart(session.startAt!, session.sets, set.position, new Date()).toISOString(),
         ...BROADCAST_DEFAULTS,
         withoutLinks: credited.filter(({ links }) => Object.keys(links).length === 0).map(({ name }) => name),
       }
@@ -176,9 +179,9 @@ export async function broadcastRoutes(app: FastifyInstance, { youtube, login, se
       inTurn(async () => {
         const found = await setToBroadcast(request)
         if ('error' in found) return reply.status(found.status).send(conflictBody(found))
-        const { set, session } = found
+        const { set } = found
         const created = await askYouTube((token) => {
-          const start = new Date(Math.max(session.startAt!.getTime(), Date.now() + SOONEST_START_MS))
+          const start = scheduledStart(request.body.start, new Date())
           return youtube.createBroadcast(token, { ...request.body, start, privacy: environment === 'production' ? 'public' : 'unlisted' })
         })
         if ('error' in created) return reply.status(created.status).send(conflictBody(created))

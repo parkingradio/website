@@ -160,17 +160,19 @@ While a set has no video, its live can be created on YouTube (see
 - **With both a video and a live** (see [Broadcasts, in Video](../../server/video.md#broadcasts)), both links show, the
   live's followed by « supprimer le direct », and nothing under it.
 
-The panel loads the title, the description and the settings that the server suggests, and says when it can't, « Le
-direct n'a pas pu être préparé : … ». It has:
+The panel loads the title, the description, the start and the settings that the server suggests, and says when it can't,
+« Le direct n'a pas pu être préparé : … ». It has:
 
 - « Le direct sera visible sur YouTube dès sa création. Sa pochette se choisit ensuite dans YouTube Studio. »
 - When some of the performers, or the takeover's collective, have no links in their profile, a warning that names them,
   e.g. « ⚠ Aucun lien sur le site pour Aurore et Haute Rive. Ajoutez-les à leur profil, puis rouvrez ce formulaire. »,
   or « à son profil » for a single one. Residents can't change profiles, so for them, it ends with « Demandez à l'équipe
   de les ajouter à leur profil, puis rouvrez ce formulaire. »
-- « Titre », on one line, which gets the focus once it's there, and « Description », both filled in, which can be changed.
-  They're checked as the admin forms are (see [Forms](layout.md#forms)): « Indiquez un titre. », « Le titre dépasse 100
-  caractères. », « La description dépasse 5000 caractères. » and « YouTube n'accepte ni « < » ni « > ». »
+- « Titre », on one line, which gets the focus once it's there, « Début prévu », a date and a time, and « Description »,
+  all filled in, which can be changed. They're checked as the admin forms are (see [Forms](layout.md#forms)): « Indiquez
+  un titre. », « Le titre dépasse 100 caractères. », « La description dépasse 5000 caractères. » and « YouTube n'accepte
+  ni « < » ni « > ». » « Début prévu » is read and checked as a session's start is (see [Times, in
+  Sessions](sessions.md#times)), but for the years it can be in, which only the server checks.
 - « Réglages » (see [Settings, in Video](../../server/video.md#settings)), e.g. « Latence normale, DVR activé », folded
   behind "modifier" like a set's genres (see [A set's form, in Sessions](sessions.md#a-sets-form)), which gives the
   focus to the latency that's picked. Unfolded, it has « Latence », « normale », « faible » or « ultra-faible », as

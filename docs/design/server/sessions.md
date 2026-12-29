@@ -177,7 +177,8 @@ overlap something, or not be within protected time, while there's a `holds` feed
 Each set is streamed as its own YouTube live, so a session's sets take place one at a time, one after the other, in the
 order the team gives them, which is the order of the session's `sets`. There's no break between them: each set starts
 when the one before it ends. The server doesn't say when each set starts or ends, since sets don't keep to their times
-exactly: only their order and their durations are known. Every set has its place in the order, whatever its status: a
+exactly: only their order and their durations are known. The one exception is the start it suggests for a set's live on
+YouTube (see [Settings, in Video](video.md#settings)). Every set has its place in the order, whatever its status: a
 cancelled set keeps its place, and its duration still counts.
 
 A new set goes after the session's other sets, and the sets added with their session are in the order they're sent.

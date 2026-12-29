@@ -112,7 +112,8 @@ async function addSession({ sets = 1, set = {}, ...fields }: { sets?: number; se
   return added
 }
 
-const FIELDS = { title: 'ANA & BRUME', description: 'Une description', latency: 'low', dvr: false }
+// Its start isn't the session's.
+const FIELDS = { title: 'ANA & BRUME', description: 'Une description', start: '2990-01-10T21:30-05:00', latency: 'low', dvr: false }
 const broadcastUrl = (id: string) => `/api/admin/sets/${id}/youtube-broadcast`
 // Deletes the broadcast of the set `id`, the one it has unless it's another one, `broadcast`.
 async function remove(id: string, broadcast?: string, options?: Parameters<typeof send>[3]) {
@@ -140,6 +141,22 @@ describe("the draft of a set's broadcast", () => {
     expect(accessToken).not.toHaveBeenCalled()
   })
 
+  it("starts once the sets before it have lasted, cancelled ones included, with the day the session starts in its title", async () => {
+    const { sets } = await addSession({ sets: 3, set: { durationMinutes: 100 }, start: '2990-07-10T21:00-04:00', durationMinutes: 300 })
+    await send('PUT', `/api/admin/sets/${sets[0].id}/status`, { status: 'cancelled' })
+    const drafts = await Promise.all([sets[1], sets[2]].map(async ({ id }) => (await send('GET', `${broadcastUrl(id)}/draft`)).body))
+    expect(drafts.map(({ start }) => start)).toEqual(['2990-07-10T22:40:00-04:00', '2990-07-11T00:20:00-04:00'])
+    expect(drafts[1].title).toBe('ANA & BRUME | parking.radio | 2990.07.10')
+  })
+
+  it("starts soon once the set's planned time has passed", async () => {
+    const { sets } = await addSession({ start: '2020-01-10T21:00-05:00' })
+    const before = Date.now()
+    const start = Date.parse((await send('GET', `${broadcastUrl(sets[0].id)}/draft`)).body.start)
+    expect(start).toBeGreaterThan(before)
+    expect(start).toBeLessThanOrEqual(Date.now() + 5 * 60_000)
+  })
+
   it("can't be had while the channel isn't connected, nor for a set that can't have one", async () => {
     const { sets } = await addSession()
     saved.mockResolvedValue({ ...LOGIN, login: null })
@@ -159,7 +176,7 @@ describe("creating a set's broadcast", () => {
     expect(status).toBe(200)
     const { id } = body.session.sets[0].youtubeBroadcast
     expect(body.session.sets[0]).toMatchObject({ youtubeBroadcast: watch(id), youtubeVideo: null, updatedBy: TEST_ADMIN.email })
-    expect(createBroadcast).toHaveBeenCalledExactlyOnceWith('the-access-token', { ...FIELDS, start: new Date(START), privacy: 'public' })
+    expect(createBroadcast).toHaveBeenCalledExactlyOnceWith('the-access-token', { ...FIELDS, start: new Date(FIELDS.start), privacy: 'public' })
   })
 
   it("is only public in production", async () => {
@@ -168,10 +185,10 @@ describe("creating a set's broadcast", () => {
     expect(createBroadcast.mock.calls[0][1].privacy).toBe('unlisted')
   })
 
-  it('schedules it in a minute once the session has started', async () => {
-    const { sets } = await addSession({ start: '2020-01-10T21:00-05:00' })
+  it('schedules it in a minute when its start has passed', async () => {
+    const { sets } = await addSession()
     const before = Date.now()
-    await create(sets[0].id)
+    expect((await send('POST', broadcastUrl(sets[0].id), { ...FIELDS, start: '2020-01-10T21:00-05:00' })).status).toBe(200)
     const start = createBroadcast.mock.calls[0][1].start.getTime()
     expect(start).toBeGreaterThanOrEqual(before + 60_000)
     expect(start).toBeLessThan(before + 90_000)
@@ -191,9 +208,9 @@ describe("creating a set's broadcast", () => {
     expect(createBroadcast).not.toHaveBeenCalled()
   })
 
-  it('refuses a title, a description or a latency that YouTube would, needs its settings, and refuses the others', async () => {
+  it('refuses a title, a description or a latency that YouTube would, needs its start, in Québec time, and its settings, and refuses the others', async () => {
     const { sets } = await addSession()
-    for (const fields of [{ title: ' ' }, { title: 'a'.repeat(101) }, { title: 'A < B' }, { description: 'a'.repeat(5001) }, { description: '<3' }, { latency: 'none' }, { latency: undefined }, { dvr: undefined }, { privacy: 'public' }]) {
+    for (const fields of [{ title: ' ' }, { title: 'a'.repeat(101) }, { title: 'A < B' }, { description: 'a'.repeat(5001) }, { description: '<3' }, { start: undefined }, { start: null }, { start: '2990-01-10T21:00Z' }, { start: '2990-01-10T21:00-04:00' }, { latency: 'none' }, { latency: undefined }, { dvr: undefined }, { privacy: 'public' }]) {
       expect((await send('POST', broadcastUrl(sets[0].id), { ...FIELDS, ...fields })).status).toBe(400)
     }
     expect(createBroadcast).not.toHaveBeenCalled()

@@ -148,18 +148,26 @@ function after(start: Date, minutes: number): Date {
   return new Date(start.getTime() + minutes * MINUTE_MS)
 }
 
-const SKIPPED = "Cette heure n'existe pas cette nuit-là, au passage à l'heure d'été."
+export const SKIPPED = "Cette heure n'existe pas cette nuit-là, au passage à l'heure d'été."
 
 const YEARS = 'Une session a lieu entre les années 2000 et 2999.'
 
-// What's wrong with the days ("YYYY-MM-DD") and the times ("HH:MM") a session starts and ends at, if they're missing or
-// aren't days and times. Browsers let years have more than 4 digits, which aren't days.
-function checkDaysAndTimes({ day, start, endDay, end }: SessionFormValues): FieldErrors<SessionFormValues> {
-  const errors: FieldErrors<SessionFormValues> = {}
+export type StartFields = Pick<SessionFormValues, 'day' | 'start'>
+
+// What's wrong with the day ("YYYY-MM-DD") and the time ("HH:MM") that a session, or a set's live, starts at, if they're
+// missing or aren't a day and a time. Browsers let years have more than 4 digits, which aren't days.
+export function checkStartDayAndTime({ day, start }: StartFields): FieldErrors<StartFields> {
+  const errors: FieldErrors<StartFields> = {}
   if (!day) errors.day = 'Choisissez la date de début.'
   else if (!isDay(day)) errors.day = 'La date de début est invalide.'
   if (!start) errors.start = "Indiquez l'heure de début."
   else if (!isTime(start)) errors.start = "L'heure de début est invalide."
+  return errors
+}
+
+// Likewise, for the days and the times a session starts and ends at.
+function checkDaysAndTimes({ day, start, endDay, end }: SessionFormValues): FieldErrors<SessionFormValues> {
+  const errors: FieldErrors<SessionFormValues> = checkStartDayAndTime({ day, start })
   if (!endDay) errors.endDay = 'Choisissez la date de fin.'
   else if (!isDay(endDay)) errors.endDay = 'La date de fin est invalide.'
   if (!end) errors.end = "Indiquez l'heure de fin."

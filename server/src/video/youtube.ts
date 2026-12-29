@@ -55,8 +55,8 @@ const MAX_PAGES = 100
 // videos, so that broadcasts that never start don't leave the uploads out.
 export const MAX_PENDING = 25
 
-// What's chosen for each broadcast besides its text, and what the server suggests, which is what the studio uses in OBS
-// (see "Settings" in docs/design/server/video.md).
+// What's chosen for each broadcast besides its text and its start, and what the server suggests, which is what the studio
+// uses in OBS (see "Settings" in docs/design/server/video.md).
 export const LATENCIES = ['normal', 'low', 'ultraLow'] as const
 type BroadcastChoices = { latency: (typeof LATENCIES)[number]; dvr: boolean }
 export const BROADCAST_DEFAULTS: BroadcastChoices = { latency: 'normal', dvr: true }
@@ -89,7 +89,7 @@ const BroadcastStates = z.object({ items: z.array(BroadcastState).max(1).default
 // A video that's live: it has started, and hasn't ended, as YouTube says.
 export type Live = { id: string; title: string; startedAt: Date }
 
-// A live that's scheduled, and hasn't started: when it's scheduled to start, as it was entered on YouTube.
+// A live that's scheduled, and hasn't started: when it's scheduled to start, which isn't when it really starts.
 export type ScheduledLive = { id: string; title: string; scheduledStart: Date }
 
 // What's read of a channel's newest uploads: the public ones that are live, and those that are scheduled. And, of the

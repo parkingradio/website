@@ -3,13 +3,15 @@ import type { ReactNode } from 'react'
 import type { Body, Schema } from '../../api/client'
 import { useApi } from '../../api/use-api'
 import { checkLine, checkText } from '../../checks'
-import type { Checked } from '../../checks'
-import type { SetWithSession, StudioSet } from '../../session-fields'
+import type { Checked, FieldErrors } from '../../checks'
+import { quebecDateTime, quebecDayAndTime, quebecInstant } from '../../quebec-time'
+import { SKIPPED, checkStartDayAndTime } from '../../session-fields'
+import type { SetWithSession, StartFields, StudioSet } from '../../session-fields'
 import { Button } from './button'
-import { useCheckedForm } from './checked-form'
+import { leaving, useCheckedForm } from './checked-form'
 import { MISSING, enumerate } from './describe'
 import { ErrorMessage } from './error-message'
-import { FormActions, Labeled } from './fields'
+import { DayAndTime, FormActions, Labeled } from './fields'
 import { useRole } from './logged-in'
 import { failure } from './session-errors'
 import { useFocusBack } from './use-form-opened-by'
@@ -159,21 +161,35 @@ function forYouTube(checked: Checked<string>): Checked<string> {
   return checked.value && /[<>]/.test(checked.value) ? { error: "YouTube n'accepte ni «\u00a0<\u00a0» ni «\u00a0>\u00a0»." } : checked
 }
 
+// What the server is sent of the start that's typed, or what's wrong with it. Left as the form opened with it, it's the one
+// that the server suggested, `suggested`, even when the clocks show that time twice.
+function checkStart({ day, time }: { day: string; time: string }, suggested: string): { value: string; errors?: undefined } | { value?: undefined; errors: FieldErrors<StartFields> } {
+  const opened = quebecDayAndTime(new Date(suggested))
+  if (day === opened.day && time === opened.time) return { value: suggested }
+  const errors = checkStartDayAndTime({ day, start: time })
+  if (Object.keys(errors).length > 0) return { errors }
+  const start = quebecInstant(day, time)
+  return start ? { value: quebecDateTime(start) } : { errors: { start: SKIPPED } }
+}
+
 function BroadcastForm({ draft, onCancel, onCreate }: Omit<PanelProps, 'set'> & { draft: BroadcastDraft }) {
   const [title, setTitle] = useState(draft.title)
+  const [start, setStart] = useState(() => quebecDayAndTime(new Date(draft.start)))
   const [description, setDescription] = useState(draft.description)
   const [settings, setSettings] = useState<BroadcastSettings>({ latency: draft.latency, dvr: draft.dvr })
   const checkedTitle = forYouTube(checkLine(title, 'Le titre', TITLE_MAX_LENGTH, 'Indiquez un titre.'))
+  const checkedStart = checkStart(start, draft.start)
   const checkedDescription = forYouTube(checkText(description, 'La description', DESCRIPTION_MAX_LENGTH, null))
   const errors = {
     ...(checkedTitle.error && { title: checkedTitle.error }),
+    ...checkedStart.errors,
     ...(checkedDescription.error && { description: checkedDescription.error }),
   }
-  const empty = { title: !title.trim(), description: !description.trim() }
+  const empty = { title: !title.trim(), day: !start.day, start: !start.time, description: !description.trim() }
 
-  const { form, submit, busy, error, shown, leave } = useCheckedForm<'title' | 'description'>(errors, empty, () =>
+  const { form, submit, busy, error, shown, leave } = useCheckedForm<'title' | 'day' | 'start' | 'description'>(errors, empty, () =>
     // There are values, since there are no errors by then.
-    onCreate({ title: checkedTitle.value!, description: checkedDescription.value!, ...settings }),
+    onCreate({ title: checkedTitle.value!, description: checkedDescription.value!, start: checkedStart.value!, ...settings }),
   )
 
   return (
@@ -190,6 +206,17 @@ function BroadcastForm({ draft, onCancel, onCreate }: Omit<PanelProps, 'set'> & 
           onBlur={leave('title')}
         />
       </Labeled>
+      <fieldset className="admin-fields" onBlur={leaving(leave('day', 'start'))}>
+        <legend>Début prévu</legend>
+        <DayAndTime
+          day={start.day}
+          time={start.time}
+          onDay={(day) => setStart((start) => ({ ...start, day }))}
+          onTime={(time) => setStart((start) => ({ ...start, time }))}
+          dayError={shown('day')}
+          timeError={shown('start')}
+        />
+      </fieldset>
       <Labeled label="Description" error={shown('description')}>
         <textarea
           value={description}

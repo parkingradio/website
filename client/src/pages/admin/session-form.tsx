@@ -33,7 +33,7 @@ import { ApplicationField } from './application-field'
 import { Button } from './button'
 import { leaving, useCheckedForm } from './checked-form'
 import { SESSION_TYPE_LABELS, collectiveOption, formatDuration, raEventName, teamMemberName } from './describe'
-import { DurationField, FieldError, FormActions, Labeled, PickedLink, TimeInput, TypedInput } from './fields'
+import { DayAndTime, DurationField, FieldError, FormActions, Labeled, PickedLink } from './fields'
 import { ListedSets } from './listed-sets'
 import type { OpenListedSet } from './listed-sets'
 import { compareText, search } from './list'
@@ -337,35 +337,6 @@ function SlotChoices({ picked, onPick }: { picked: TimeSlotId | null; onPick: (s
           {slot.label}
         </Button>
       ))}
-    </div>
-  )
-}
-
-// A day and a time, in Québec time, which screen readers name `label`, with what's wrong with either under them.
-function DayAndTime({
-  label,
-  day,
-  time,
-  onDay,
-  onTime,
-  dayError,
-  timeError,
-}: {
-  label: string
-  day: string
-  time: string
-  onDay: (day: string) => void
-  onTime: (time: string) => void
-  dayError: string | undefined
-  timeError: string | undefined
-}) {
-  return (
-    <div className="admin-field">
-      <div className="admin-row admin-times" role="group" aria-label={label}>
-        <TypedInput type="date" aria-label="date" value={day} aria-invalid={dayError ? true : undefined} onChange={onDay} />
-        <TimeInput aria-label="heure" value={time} invalid={!!timeError} onChange={onTime} />
-      </div>
-      <FieldError message={dayError ?? timeError} />
     </div>
   )
 }
