@@ -77,10 +77,10 @@ describe('video routes', () => {
     })
 
     it('says that none is detected, and why the last read failed, if it did', async () => {
-      uploads.mockRejectedValue(new Error('YouTube cannot be reached: fetch failed'))
+      uploads.mockRejectedValue(new Error('Google cannot be reached: fetch failed'))
       const app = await buildApp()
 
-      expect((await liveNow(app)).body).toEqual({ ok: true, connected: true, live: null, scheduled: [], error: 'YouTube cannot be reached: fetch failed' })
+      expect((await liveNow(app)).body).toEqual({ ok: true, connected: true, live: null, scheduled: [], error: 'Google cannot be reached: fetch failed' })
     })
 
     it("says that the channel isn't connected", async () => {

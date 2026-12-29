@@ -1,18 +1,20 @@
 import { createHash } from 'node:crypto'
 import { z } from 'zod'
 import { whyUnreachable } from '../api/errors.js'
-import { API, QUOTA_REASONS } from './youtube.js'
 
 // A minimal client for logging in to Google as the owner of a YouTube channel, with OAuth
 // (https://developers.google.com/identity/protocols/oauth2/web-server), and for finding which channel that is (see "The login
-// and its client" in docs/design/server/video.md).
+// and its client" in docs/design/server/video.md). And the way every request to the YouTube Data API is sent (see
+// `sendToYouTube`).
 //
-// What's sent and what's answered are secrets: the client's secret, codes and tokens. So errors never quote an answer,
-// nor another error that could, e.g. the one of parsing its JSON, and they have no cause, which the logs would include.
-// They only have the server's own words, or Google's error code when it looks like one (see `ERROR_CODE`).
+// What's sent and what's answered are secrets: the client's secret, codes and tokens, and private videos. So errors never
+// quote an answer, nor another error that could, e.g. the one of parsing its JSON, and they have no cause, which the logs
+// would include. They only have the server's own words, the names of the fields it expected, or Google's error code when it
+// looks like one (see `ERROR_CODE`).
 const AUTHORIZATION = 'https://accounts.google.com/o/oauth2/v2/auth'
 const TOKEN = 'https://oauth2.googleapis.com/token'
 const REVOKE = 'https://oauth2.googleapis.com/revoke'
+const YOUTUBE_API = 'https://www.googleapis.com/youtube/v3'
 const REQUEST_TIMEOUT_MS = 10_000
 
 // Managing the account's YouTube channel, which is enough for its broadcasts.
@@ -26,6 +28,9 @@ const REFUSES_THE_TOKEN = 'invalid_grant'
 // What Google's error codes are made of, e.g. "invalid_grant" or "accessNotConfigured": letters alone, so that nothing
 // secret can pass for one.
 const ERROR_CODE = /^[A-Za-z_]{1,40}$/
+
+// The codes that refuse requests for now, rather than for good.
+const QUOTA_CODES = new Set(['quotaExceeded', 'dailyLimitExceeded', 'rateLimitExceeded', 'userRateLimitExceeded'])
 
 // What Google's error codes mean, whatever was asked.
 const REASONS: Record<string, string> = {
@@ -67,7 +72,7 @@ const OwnChannels = z.object({
     .optional(),
 })
 
-// Google's error codes: OAuth's, or the reason that its other APIs give (see `ErrorAnswer` in youtube.ts).
+// Google's error codes: OAuth's, or the reason that its other APIs give (https://cloud.google.com/apis/design/errors).
 const OAuthError = z.object({ error: z.string() }).transform(({ error }) => error)
 const ApiReason = z.object({ error: z.object({ errors: z.array(z.object({ reason: z.string() })).min(1) }) }).transform(({ error }) => error.errors[0].reason)
 const ErrorCode = z.union([OAuthError, ApiReason]).pipe(z.string().regex(ERROR_CODE))
@@ -82,6 +87,19 @@ export class GoogleRefused extends Error {
   }
 }
 
+// YouTube refused a request sent with an access token, for good, giving `code` for it, if any. It isn't a GoogleRefused,
+// since it doesn't mean that the login ended: `tokenRefused` is whether it's the token that it refused, which has to be
+// replaced.
+export class YouTubeRefused extends Error {
+  constructor(
+    message: string,
+    readonly code?: string,
+    readonly tokenRefused = false,
+  ) {
+    super(message)
+  }
+}
+
 // Google can't be reached, refuses requests for now, or answered something unexpected, which says nothing of what it was
 // sent.
 export class GoogleUnavailable extends Error {}
@@ -91,7 +109,8 @@ export type GoogleClient = { clientId: string; clientSecret: string }
 // An access token, with when it expires, in milliseconds since the epoch.
 export type AccessToken = { value: string; expiresAt: number }
 
-// What each function throws is a GoogleRefused or a GoogleUnavailable, e.g. when `signal` cuts its request short.
+// What each function throws is a GoogleRefused (for `channel`, a YouTubeRefused instead) or a GoogleUnavailable, e.g. when
+// `signal` cuts its request short.
 export type Google = {
   // Where to send the browser to log in, which comes back to `redirectAddress` with a code, and with `state`.
   authorizationAddress(login: { clientId: string; redirectAddress: string; state: string; verifier: string }): string
@@ -117,33 +136,44 @@ function parsedJson(text: string): unknown {
   }
 }
 
-// Sends a request, and gives its answer, as `schema` reads it. `reasons` says what error codes mean for this one.
-async function send<T>(url: string, init: RequestInit, schema: z.ZodType<T>, reasons: Record<string, string> = {}): Promise<T> {
+type Sent = Pick<RequestInit, 'method' | 'body' | 'signal'> & { accessToken?: string }
+
+// Sends a request, and gives its answer, as `schema` reads it. `reasons` says what error codes mean for this one. Only
+// YouTube's API is sent an `accessToken`, so what's refused with one is a YouTubeRefused.
+async function send<T>(url: string, { accessToken, signal, ...init }: Sent, schema: z.ZodType<T>, reasons: Record<string, string> = {}): Promise<T> {
   const timeout = AbortSignal.timeout(REQUEST_TIMEOUT_MS)
-  const { signal } = init
-  let response: Response
-  let text: string
-  try {
-    response = await fetch(url, { ...init, signal: signal ? AbortSignal.any([signal, timeout]) : timeout })
-    text = await response.text()
-  } catch (error) {
+  const unreachable = (error: unknown): never => {
     throw new GoogleUnavailable(`Google cannot be reached: ${whyUnreachable(error)}`)
   }
-
-  const answer = parsedJson(text)
+  const response = await fetch(url, {
+    ...init,
+    headers: accessToken ? { Authorization: `Bearer ${accessToken}` } : undefined,
+    signal: signal ? AbortSignal.any([signal, timeout]) : timeout,
+  }).catch(unreachable)
   const { status } = response
+  // From the status alone, so that the token is replaced whatever the answer, even one that can't be read.
+  if (accessToken && status === 401) throw new YouTubeRefused('YouTube refused the access token', undefined, true)
+
+  const answer = parsedJson(await response.text().catch(unreachable))
   if (!response.ok) {
     const code = ErrorCode.safeParse(answer).data
-    if (status === 429 || status >= 500 || (code && QUOTA_REASONS.has(code))) {
+    if (status === 429 || status >= 500 || (code && QUOTA_CODES.has(code))) {
       throw new GoogleUnavailable(`Google refuses requests for now: ${code ?? status}`)
     }
     if (!code) throw new GoogleUnavailable(`Google answered with ${status}, without an error code`)
-    throw new GoogleRefused({ ...REASONS, ...reasons }[code] ?? `Google refused: ${code}`, code)
+    const Refused = accessToken ? YouTubeRefused : GoogleRefused
+    throw new Refused({ ...REASONS, ...reasons }[code] ?? `Google refused: ${code}`, code)
   }
   const parsed = schema.safeParse(answer)
   // Only the names of the fields, never their values.
   if (!parsed.success) throw new GoogleUnavailable(`Google answered something unexpected: ${parsed.error.issues.map(({ path }) => path.join('.') || 'the answer').join(', ')}`)
   return parsed.data
+}
+
+// Gets a resource of the YouTube Data API (https://developers.google.com/youtube/v3/docs), as `schema` reads it. Throws a
+// YouTubeRefused or a GoogleUnavailable.
+export function sendToYouTube<T>(accessToken: string, resource: string, query: Record<string, string>, schema: z.ZodType<T>, signal?: AbortSignal): Promise<T> {
+  return send(`${YOUTUBE_API}/${resource}?${new URLSearchParams(query)}`, { accessToken, signal }, schema)
 }
 
 function tokens({ clientId, clientSecret }: GoogleClient, grant: Record<string, string>, reasons: Record<string, string>, signal?: AbortSignal) {
@@ -201,8 +231,8 @@ export const google: Google = {
   },
 
   async channel(accessToken) {
-    const query = new URLSearchParams({ part: 'snippet,contentDetails', mine: 'true', fields: 'items(id,snippet/customUrl,contentDetails/relatedPlaylists/uploads)' })
-    const { items } = await send(`${API}/channels?${query}`, { headers: { Authorization: `Bearer ${accessToken}` } }, OwnChannels)
+    const query = { part: 'snippet,contentDetails', mine: 'true', fields: 'items(id,snippet/customUrl,contentDetails/relatedPlaylists/uploads)' }
+    const { items } = await sendToYouTube(accessToken, 'channels', query, OwnChannels)
     const channel = items?.[0]
     return channel ? { id: channel.id, handle: handleOf(channel.snippet?.customUrl), uploadsPlaylistId: channel.contentDetails.relatedPlaylists.uploads } : null
   },

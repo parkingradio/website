@@ -137,7 +137,8 @@ when the site is deployed, so that they can be changed without deploying it agai
   connected.
 
 Neither the secret nor the refresh token is ever sent back. Like the access tokens, which are only kept in memory, they
-never appear in the logs, or in any error.
+never appear in the logs, or in any error. Nor does what Google or YouTube answers when a request fails, except for its
+error code, e.g. `invalid_grant`, and the names of the fields that aren't as expected.
 
 Once a channel is connected, another one can't be until it's disconnected. The same one can be connected again, which
 replaces its login, whether that still works or not.
@@ -145,7 +146,8 @@ replaces its login, whether that still works or not.
 The login doesn't work anymore when Google refuses it, or when the client's ID isn't the one it was made with, since a
 login only works with its client. It's kept, so that it works again once the client is put back, for instance. The reads
 of the lives log why as an error, once until a read succeeds or the login or its client is changed, so that someone is
-alerted right away (see [Alerts](../../deployment.md#alerts)).
+alerted right away (see [Alerts](../../deployment.md#alerts)). YouTube refusing a request isn't the login not working: if
+it refused the access token, the next read of the lives uses a new one.
 
 In development and in tests, `YOUTUBE_STAND_IN` has the server use stand-ins for YouTube and Google instead, so that
 nothing reaches them (see "YouTube" in the [README](../../../README.md#youtube)). Any client in the right format is
@@ -175,8 +177,7 @@ The `state` is random, lasts 15 minutes, and only works for the admin it was giv
 connect someone else's account by sending them a link. The code is exchanged with PKCE
 ([RFC 7636](https://www.rfc-editor.org/rfc/rfc7636)).
 
-Saving the client, connecting, disconnecting and getting access tokens are done one at a time. What Google answers then is
-never in the logs, or in any error, except for its error code, e.g. `invalid_grant`.
+Saving the client, connecting, disconnecting and getting access tokens are done one at a time.
 
 ## `GET /api/admin/video/google-login`
 
@@ -231,10 +232,11 @@ fails: connecting then starts again from
 [`POST /api/admin/video/google-login/start`](#post-apiadminvideogoogle-loginstart).
 
 Fails with 400 (`state` isn't one that was given to this admin in the last 15 minutes, or was already used, the client's
-ID changed since, Google refuses the code or the client, or gives no refresh token, the scope wasn't allowed, the
-account has no YouTube channel, or its channel isn't the one already connected: the error has both channels' handles and
-ids, but not the logs, since the account can be someone's own) or 503 (Google or YouTube can't be reached, or refuses
-requests for now).
+ID changed since, Google refuses the code or the client, or gives no refresh token, the scope wasn't allowed, YouTube
+refuses to give the account's channel, e.g. because its API isn't enabled for the client's Google Cloud project, the
+account has no channel, or its channel isn't the one already connected: the error has both channels' handles and ids, but
+not the logs, since the account can be someone's own) or 503 (Google or YouTube can't be reached, or refuses requests for
+now).
 
 ## `DELETE /api/admin/video/google-login`
 

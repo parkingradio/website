@@ -9,7 +9,7 @@ import { storedSession, storedSet } from '../sessions/test-rows.js'
 import { VIDEOS_KEPT_FOR_MS, channelVideosRoutes } from './channel-videos.js'
 import type { YouTubeLogin } from './google-login-store.js'
 import type { GoogleLogin } from './google-login.js'
-import { GoogleRefused, GoogleUnavailable } from './google.js'
+import { GoogleRefused, GoogleUnavailable, YouTubeRefused } from './google.js'
 import type { ChannelVideo, YouTube } from './youtube.js'
 
 // The YouTube channel's videos, with the sets they're linked to (see "The channel's videos" in
@@ -128,7 +128,7 @@ describe("the YouTube channel's videos", () => {
 
   it('keeps what it read, or that it failed, for 5 minutes, through the same login', async () => {
     const app = await buildApp()
-    videos.mockRejectedValue(new Error('YouTube refuses requests for now: quota'))
+    videos.mockRejectedValue(new GoogleUnavailable('Google refuses requests for now: quotaExceeded'))
 
     expect(await list(app)).toEqual({ status: 503, body: { ok: false, error: "YouTube's videos cannot be read right now" } })
     videos.mockResolvedValue(VIDEOS)
@@ -177,6 +177,12 @@ describe("the YouTube channel's videos", () => {
     vi.setSystemTime(NOW + 2 * VIDEOS_KEPT_FOR_MS)
     await list(app)
     expect(failures()).toEqual([40, 40, 50])
+
+    accessToken.mockResolvedValue({ token: 'the-access-token', uploadsPlaylistId: LOGIN.uploadsPlaylistId })
+    videos.mockRejectedValue(new YouTubeRefused('YouTube refused the access token', undefined, true))
+    vi.setSystemTime(NOW + 3 * VIDEOS_KEPT_FOR_MS)
+    await list(app)
+    expect(failures()).toEqual([40, 40, 50, 50])
   })
 
   it("fails with 503 while the channel isn't connected", async () => {

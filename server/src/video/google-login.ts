@@ -35,8 +35,8 @@ export type GoogleLogin = {
   saveClient(client: EnteredClient): Promise<void>
   // Where to send the browser of the admin `userId` to log in, or null until the client is entered.
   begin(userId: string): Promise<string | null>
-  // Connects the channel with what Google sent the browser of `user` back with. Throws a CannotConnect, or like
-  // `checkClient`.
+  // Connects the channel with what Google sent the browser of `user` back with. Throws a CannotConnect, a
+  // YouTubeRefused, or like `checkClient`.
   connect(answer: { code: string; state: string }, user: { id: string; email: string }): Promise<void>
   // Revokes the login at Google, then forgets it. Throws like `checkClient`, and then keeps it.
   disconnect(user: { id: string }): Promise<void>

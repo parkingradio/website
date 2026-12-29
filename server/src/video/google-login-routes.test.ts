@@ -10,7 +10,7 @@ import { googleLoginRoutes } from './google-login-routes.js'
 import { googleLogin } from './google-login.js'
 import type { EnteredClient, YouTubeLogin } from './google-login-store.js'
 import { googleStandIn } from './google-stand-in.js'
-import { GoogleRefused, GoogleUnavailable } from './google.js'
+import { GoogleRefused, GoogleUnavailable, YouTubeRefused } from './google.js'
 import type { Google } from './google.js'
 import { videoReads } from './reads.js'
 import { youTubeStandIn } from './youtube-stand-in.js'
@@ -146,6 +146,15 @@ describe('the endpoints of the Google login', () => {
     expect(logs.join('')).toContain("This Google account's channel isn't the one connected")
     expect(logs.join('')).not.toMatch(/@madeup|UC_other/)
     expect(saved.login?.channelId).toBe(CHANNEL_ID)
+  })
+
+  it("say why YouTube refuses to give the account's channel", async () => {
+    const channel = async () => Promise.reject(new YouTubeRefused("The YouTube Data API isn't enabled", 'accessNotConfigured'))
+    const { send, start, saved } = await setUp({ channel })
+    await send('PUT', CLIENT_URL, CLIENT)
+
+    expect(await send('POST', URL, await start())).toEqual({ status: 400, body: { ok: false, error: "The YouTube Data API isn't enabled" } })
+    expect(saved.login).toBeNull()
   })
 
   it('read the lives right away once the channel is connected, or its client changed, and forget them once it is disconnected', async () => {

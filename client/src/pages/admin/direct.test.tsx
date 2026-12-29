@@ -69,11 +69,11 @@ describe('En direct', () => {
   })
 
   it('says why the last read of YouTube failed', async () => {
-    answer({ live: LIVE, error: 'YouTube refuses requests for now: Quota exceeded.' })
+    answer({ live: LIVE, error: 'Google refuses requests for now: quotaExceeded' })
     renderPage()
 
     expect(
-      await screen.findByText("La dernière lecture de YouTube a échoué, la page montre ce qui a été lu avant, sauf un direct, au-delà d'environ 5 minutes : YouTube refuses requests for now: Quota exceeded."),
+      await screen.findByText("La dernière lecture de YouTube a échoué, la page montre ce qui a été lu avant, sauf un direct, au-delà d'environ 5 minutes : Google refuses requests for now: quotaExceeded"),
     ).toBeInTheDocument()
   })
 
