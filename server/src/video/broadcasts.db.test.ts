@@ -191,9 +191,9 @@ describe("creating a set's broadcast", () => {
     expect(createBroadcast).not.toHaveBeenCalled()
   })
 
-  it('refuses a title, a description or a latency that YouTube would, and needs its settings', async () => {
+  it('refuses a title, a description or a latency that YouTube would, needs its settings, and refuses the others', async () => {
     const { sets } = await addSession()
-    for (const fields of [{ title: ' ' }, { title: 'a'.repeat(101) }, { title: 'A < B' }, { description: 'a'.repeat(5001) }, { description: '<3' }, { latency: 'none' }, { latency: undefined }, { dvr: undefined }]) {
+    for (const fields of [{ title: ' ' }, { title: 'a'.repeat(101) }, { title: 'A < B' }, { description: 'a'.repeat(5001) }, { description: '<3' }, { latency: 'none' }, { latency: undefined }, { dvr: undefined }, { privacy: 'public' }]) {
       expect((await send('POST', broadcastUrl(sets[0].id), { ...FIELDS, ...fields })).status).toBe(400)
     }
     expect(createBroadcast).not.toHaveBeenCalled()
