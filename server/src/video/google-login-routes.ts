@@ -1,7 +1,6 @@
-import type { FastifyInstance, FastifyRequest } from 'fastify'
+import type { FastifyInstance } from 'fastify'
 import { z } from 'zod'
 import { ApiError, Credential, Ok, Timestamp, zodRoutes } from '../api/schemas.js'
-import { logWithRequest } from '../core/logger.js'
 import { CannotConnect } from './google-login.js'
 import type { GoogleLogin } from './google-login.js'
 import { GoogleRefused, GoogleUnavailable, YouTubeRefused } from './google.js'
@@ -44,13 +43,12 @@ type GoogleLoginResponse = z.infer<typeof GoogleLoginResponse>
 // Waits for `work`, and gives what to respond with when Google, YouTube or the login refuses it, or null when it's done.
 // Throws the other errors, e.g. the database's, for the app's error handler, which keeps their values, e.g. a refresh token,
 // out of the logs and responses (see `useApiErrors`).
-async function failureOf(request: FastifyRequest, work: Promise<void>): Promise<{ status: 400 | 503; body: ApiError } | null> {
+async function failureOf(work: Promise<void>): Promise<{ status: 400 | 503; body: ApiError } | null> {
   try {
     await work
     return null
   } catch (error) {
     if (error instanceof GoogleUnavailable) return { status: 503, body: { ok: false, error: error.message } }
-    if (error instanceof CannotConnect) logWithRequest(request, { error: error.logged })
     if (error instanceof GoogleRefused || error instanceof YouTubeRefused || error instanceof CannotConnect) return { status: 400, body: { ok: false, error: error.message } }
     throw error
   }
@@ -101,7 +99,7 @@ export async function googleLoginRoutes(app: FastifyInstance, { login, reads }: 
       },
     },
     async (request, reply) => {
-      const failed = await failureOf(request, login.checkClient(request.body))
+      const failed = await failureOf(login.checkClient(request.body))
       if (failed) return reply.status(failed.status).send(failed.body)
       return { ok: true as const }
     },
@@ -119,7 +117,7 @@ export async function googleLoginRoutes(app: FastifyInstance, { login, reads }: 
       },
     },
     async (request, reply) => {
-      const failed = await failureOf(request, login.checkClient(request.body))
+      const failed = await failureOf(login.checkClient(request.body))
       if (failed) return reply.status(failed.status).send(failed.body)
       await login.saveClient({ ...request.body, updatedBy: request.user!.email, updatedAt: new Date() })
       request.log.info({ by: request.user!.id }, 'Changed the OAuth client of the Google login')
@@ -160,7 +158,7 @@ export async function googleLoginRoutes(app: FastifyInstance, { login, reads }: 
       },
     },
     async (request, reply) => {
-      const failed = await failureOf(request, login.connect(request.body, request.user!))
+      const failed = await failureOf(login.connect(request.body, request.user!))
       if (failed) return reply.status(failed.status).send(failed.body)
       await reads.refresh()
       return status()
@@ -178,7 +176,7 @@ export async function googleLoginRoutes(app: FastifyInstance, { login, reads }: 
       },
     },
     async (request, reply) => {
-      const failed = await failureOf(request, login.disconnect(request.user!))
+      const failed = await failureOf(login.disconnect(request.user!))
       // Whatever the reason, the login is still there, and can be disconnected later.
       if (failed) return reply.status(503).send(failed.body)
       await reads.refresh()

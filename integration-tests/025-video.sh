@@ -151,7 +151,7 @@ sql "update youtube_login set channel_id = 'UC_other-channel-0123456', handle = 
 start_login
 finish_login
 expect_status 400
-expect_body_contains "@parkingdotradio (${CHANNEL_ID}), not the one connected, @madeup (UC_other-channel-0123456)"
+expect_body "^\\{\"ok\":false,\"error\":\"This Google account's channel isn't the one connected: disconnect that one first\"\\}$"
 [ "$(sql 'select handle from youtube_login')" = '@madeup' ] || fail "the login of the channel that was connected is gone"
 
 echo "  disconnecting drops the live, forgets the login, and keeps the client"

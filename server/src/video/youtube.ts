@@ -48,7 +48,7 @@ const Videos = z
 // How many videos a page of a playlist, or a request for videos, has at most, as YouTube allows: either costs a unit. And
 // how many pages are read at most, so that a list that never ends fails rather than being read forever. A page of the
 // newest uploads is also what the lives are read from (see "Reading YouTube" in docs/design/server/video.md).
-export const PAGE_SIZE = 50
+const PAGE_SIZE = 50
 const MAX_PAGES = 100
 
 // How many of the sets' broadcasts are asked about at most, along with the newest uploads, in a request for PAGE_SIZE

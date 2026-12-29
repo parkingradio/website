@@ -39,10 +39,15 @@ function renderAt(path: string, bodies: Record<string, Body | Promise<Body>> = {
   )
 }
 
-const expectWayBack = () => expect(screen.getByRole('link', { name: 'Configuration' })).toHaveAttribute('href', '/admin/configuration')
+// That a failure says to start again from Configuration, rather than to load the page again.
+function expectWayBack() {
+  expect(screen.getByText(/^Pour recommencer, retournez à la page/)).toBeInTheDocument()
+  expect(screen.getByRole('link', { name: 'Configuration' })).toHaveAttribute('href', '/admin/configuration')
+  expect(screen.queryByText(/Rechargez la page/)).not.toBeInTheDocument()
+}
 
 describe('Connexion de la chaîne YouTube', () => {
-  it('sends what Google gave once, then gives way to Configuration, which says that the channel is connected', async () => {
+  it('sends what Google gave once, then says that the channel is connected, and takes the code and the state out of its address', async () => {
     const connected = held()
     renderAt(BACK, { [`POST ${URL}`]: connected.body })
 
@@ -52,34 +57,33 @@ describe('Connexion de la chaîne YouTube', () => {
     expect(address()).toBe(BACK)
     await connected.answer({ ok: true })
 
-    expect(await screen.findByText('La chaîne YouTube est connectée.')).toBeInTheDocument()
-    expect(address()).toBe('/admin/configuration')
+    expect(await screen.findByRole('status')).toHaveTextContent('La chaîne YouTube est connectée.')
+    expect(address()).toBe(PAGE)
+    expect(screen.getByRole('link', { name: 'Configuration' })).toHaveAttribute('href', '/admin/configuration')
     expect(requestsTo('POST', URL).map(jsonBody)).toEqual([{ code: 'the-code', state: 'the-state' }])
     fireEvent.click(screen.getByTestId('address'))
     await waitFor(() => expect(address()).toBe('/admin/equipe'))
   })
 
-  it('says why the server refused, and takes the code and the state out of its address', async () => {
+  it('says why the server refused, and to start again from Configuration', async () => {
     renderAt(BACK, { [`POST ${URL}`]: { ok: false, error: 'This Google account has no YouTube channel' } })
 
     expect(await screen.findByRole('alert')).toHaveTextContent("La chaîne n'a pas pu être connectée : This Google account has no YouTube channel")
-    await waitFor(() => expect(address()).toBe(PAGE))
-    expect(screen.queryByText(/Rechargez la page/)).not.toBeInTheDocument()
     expectWayBack()
+    expect(address()).toBe(BACK)
     expect(requestsTo('POST', URL)).toHaveLength(1)
   })
 
-  it("keeps them when the server can't be reached, so that loading the page again tries again", async () => {
+  it("says that the server can't be reached, and to start again from Configuration", async () => {
     // Without an answer to give, the request fails as when the network does.
     renderAt(BACK)
 
     expect(await screen.findByRole('alert')).toHaveTextContent("La chaîne n'a pas pu être connectée")
-    expect(address()).toBe(BACK)
-    expect(screen.getByText(/^Rechargez la page pour réessayer, ou retournez à la page/)).toBeInTheDocument()
     expectWayBack()
+    expect(address()).toBe(BACK)
   })
 
-  it('keeps them when the session ended, and goes on once logged in again', async () => {
+  it('connects the channel once logged in again when the session ended', async () => {
     renderAt(BACK, { [`POST ${URL}`]: UNAUTHORIZED, '/api/auth/login': loggedInAs('admin') })
     expect(await screen.findByRole('heading', { name: 'Connexion' })).toBeInTheDocument()
     expect(address()).toBe(BACK)

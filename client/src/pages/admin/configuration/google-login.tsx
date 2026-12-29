@@ -14,20 +14,15 @@ import { CredentialsForm } from './credentials-form'
 
 type Login = Schema<'GoogleLogin'>
 
-// `onChanged` is called once the client or the login is changed here.
-export function GoogleLogin({ onChanged }: { onChanged: () => void }) {
+export function GoogleLogin() {
   const loaded = useApi('/api/admin/video/google-login')
   if (loaded.kind === 'loading') return null
   if (loaded.kind === 'error') return <ErrorMessage error={<>La connexion YouTube n'a pas pu être chargée&nbsp;: {loaded.message}</>} />
-  return <LoadedLogin loaded={loaded.value} onChanged={onChanged} />
+  return <LoadedLogin loaded={loaded.value} />
 }
 
-function LoadedLogin({ loaded, onChanged }: { loaded: Login; onChanged: () => void }) {
+function LoadedLogin({ loaded }: { loaded: Login }) {
   const [{ client, login, redirectAddress }, setShown] = useState(loaded)
-  const change = (login: Login) => {
-    setShown(login)
-    onChanged()
-  }
   const [busy, setBusy] = useState(false)
   // Why the channel couldn't be connected or disconnected, if it couldn't.
   const [error, setError] = useState<string | null>(null)
@@ -48,7 +43,7 @@ function LoadedLogin({ loaded, onChanged }: { loaded: Login; onChanged: () => vo
     setError(null)
     const result = await api.DELETE('/api/admin/video/google-login')
     setBusy(false)
-    if (result.ok) change(result)
+    if (result.ok) setShown(result)
     else setError(`La chaîne n'a pas pu être déconnectée\u00a0: ${result.error}`)
   }
 
@@ -64,7 +59,7 @@ function LoadedLogin({ loaded, onChanged }: { loaded: Login; onChanged: () => vo
         save={async ({ id, secret }) => {
           const result = await api.PUT('/api/admin/video/google-client', { body: { clientId: id, clientSecret: secret } })
           if (!result.ok) return result
-          change(result)
+          setShown(result)
           return { ok: true, credentials: result.client }
         }}
         status={(saved) =>

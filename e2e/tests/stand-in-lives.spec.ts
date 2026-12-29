@@ -40,6 +40,8 @@ test('the YouTube channel is connected with a Google login, on the Configuration
 
   await page.getByRole('button', { name: 'connecter', exact: true }).click()
   await expect(page.getByText('La chaîne YouTube est connectée.')).toBeVisible()
+  await expect(page).toHaveURL('/admin/configuration/youtube')
+  await page.getByRole('link', { name: 'Configuration', exact: true }).click()
   await expect(page).toHaveURL('/admin/configuration')
   await expect(page.getByText(/^Chaîne connectée/).getByRole('link', { name: '@parkingdotradio' })).toHaveAttribute('href', 'https://www.youtube.com/@parkingdotradio')
   await expect(page.getByText(`Connectée par ${admin.email}`)).toBeVisible()

@@ -142,7 +142,8 @@ curl -X DELETE http://localhost:3000/api/youtube-stand-in/live     # ends the li
 ```
 
 A live created from a set's page is one of the scheduled ones. To start it rather than the soonest, give its video's id,
-which also works once the server has restarted, though the stand-in only keeps its lives in memory:
+which also works once the server has restarted, though the stand-in only keeps its lives in memory. With a real YouTube
+video's id, the site can play the live:
 
 ```sh
 curl -X POST http://localhost:3000/api/youtube-stand-in/live -H 'Content-Type: application/json' -d '{"videoId":"…"}'

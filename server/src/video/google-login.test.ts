@@ -127,8 +127,7 @@ describe('the Google login of the channel', () => {
     })
 
     it.each([
-      ['another channel', OTHER_CHANNEL, `This Google account's channel is @madeup (${OTHER_CHANNEL.id}), not the one connected, @parkingdotradio (${CHANNEL_ID}): disconnect that one first`],
-      ['another channel without a handle', { ...OTHER_CHANNEL, handle: null }, `This Google account's channel is ${OTHER_CHANNEL.id}, not the one connected`],
+      ['another channel', OTHER_CHANNEL, "This Google account's channel isn't the one connected: disconnect that one first"],
       ['no channel', null, 'This Google account has no YouTube channel'],
     ])('refuses an account with %s, and keeps the login it had, without revoking anything', async (_, channel, message) => {
       const { login, google, saved, begin } = setUp()

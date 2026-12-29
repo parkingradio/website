@@ -11,9 +11,6 @@ top to bottom, it shows:
   read from.
 - "Features": the feature flags.
 
-When the YouTube channel was just connected (see [Connexion de la chaîne YouTube](connexion-youtube.md)), it says so
-once, under its title: « La chaîne YouTube est connectée. », until the client or the login is changed.
-
 ## Envoi des candidatures par e-mail
 
 Chooses who the applications artists send are emailed to (see [Emails](../../server/applications.md#emails)): email
