@@ -61,12 +61,12 @@ export const LATENCIES = ['normal', 'low', 'ultraLow'] as const
 type BroadcastChoices = { latency: (typeof LATENCIES)[number]; dvr: boolean }
 export const BROADCAST_DEFAULTS: BroadcastChoices = { latency: 'normal', dvr: true }
 
-// How every broadcast is created, so that nothing changes in the studio.
+// How every broadcast is created.
 const BROADCAST_SETTINGS = {
   snippet: { categoryId: '10' }, // Music
   status: { selfDeclaredMadeForKids: false },
   contentDetails: {
-    // As OBS has them when it creates a broadcast and goes live right away.
+    // It starts and ends with the stream, so that nobody has to do either in OBS, or can forget to.
     enableAutoStart: true,
     enableAutoStop: true,
     monitorStream: { enableMonitorStream: false },

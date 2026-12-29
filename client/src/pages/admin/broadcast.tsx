@@ -119,7 +119,7 @@ function BroadcastState({ status }: { status: StudioSet['status'] }) {
   if (status === 'planned') {
     return (
       <p>
-        Pas encore commencé. Dans OBS, choisissez-le sous «&nbsp;Select Existing Broadcast&nbsp;». Il deviendra la vidéo du set une fois commencé.
+        Pas encore commencé. Dans OBS, choisissez-le sous «&nbsp;Select Existing Broadcast&nbsp;». Il commencera dès que le stream sera lancé, et deviendra alors la vidéo du set.
       </p>
     )
   }

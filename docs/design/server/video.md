@@ -143,8 +143,8 @@ contact@parking.radio
 
 ### Settings
 
-A broadcast is created with these, so that nothing changes in the studio. Two are chosen for each one, starting from
-what the server suggests (`BROADCAST_DEFAULTS` in `server/src/video/youtube.ts`):
+A broadcast is created with these. Two are chosen for each one, starting from what the server suggests, which is what
+the studio uses in OBS (`BROADCAST_DEFAULTS` in `server/src/video/youtube.ts`):
 
 - **Latency:** `"normal"`, which is suggested, `"low"` or `"ultraLow"`. The lower it is, the shorter the delay between
   the studio and the viewers, but the likelier the video is to stop for them. YouTube limits `"ultraLow"` to 1080p.
@@ -159,8 +159,9 @@ and the start:
   ones count.
 - **Start:** the session's, or a minute from then once that has passed, or is closer, since YouTube only takes one in
   the future.
-- It starts on its own when OBS starts streaming to it, and ends on its own about a minute after OBS stops, without a
-  preview to go through first (YouTube's monitor stream).
+- It starts on its own when OBS starts streaming to it, and ends on its own about a minute after OBS stops, so that
+  nobody has to click "Go live" or "End Broadcast" in OBS, or can forget to. There's no preview to go through first
+  (YouTube's monitor stream).
 - Its category is Music, and it isn't made for kids.
 - It has no tags. Its cover is chosen in YouTube Studio.
 

@@ -149,11 +149,12 @@ While a set has no video, its live can be created on YouTube (see
   session n'a pas de date. » (see [Controls that can't be used](layout.md#controls-that-cant-be-used)).
 - **With one that hasn't started, as far as the server knows**, it links to it, showing its address, followed by
   « supprimer le direct ». Under it, « Pas encore commencé. Dans OBS, choisissez-le sous « Select Existing Broadcast ».
-  Il deviendra la vidéo du set une fois commencé. » For a set that's "joué" or "annulé", a warning is there instead (see
-  [Warnings](layout.md#warnings)). "joué": « ⚠ Le site n'a pas vu ce direct commencer. Vérifiez dans YouTube Studio s'il
-  a eu lieu : si oui, choisissez sa vidéo avec « modifier », sinon, supprimez-le. », since the server may only have been
-  unable to read YouTube meanwhile. "annulé", which only a set that was cancelled while its live was being created can
-  be: « ⚠ Le set est annulé, mais son direct est encore prévu sur YouTube : supprimez-le. »
+  Il commencera dès que le stream sera lancé, et deviendra alors la vidéo du set. » For a set that's "joué" or "annulé",
+  a warning is there instead (see [Warnings](layout.md#warnings)). "joué": « ⚠ Le site n'a pas vu ce direct commencer.
+  Vérifiez dans YouTube Studio s'il a eu lieu : si oui, choisissez sa vidéo avec « modifier », sinon, supprimez-le. »,
+  since the server may only have been unable to read YouTube meanwhile. "annulé", which only a set that was cancelled
+  while its live was being created can be: « ⚠ Le set est annulé, mais son direct est encore prévu sur YouTube :
+  supprimez-le. »
 - **Once it has started**, it's the set's video, and shows as one. A page that was open before shows it once it's loaded
   again.
 - **With both a video and a live** (see [Broadcasts, in Video](../../server/video.md#broadcasts)), both links show, the
