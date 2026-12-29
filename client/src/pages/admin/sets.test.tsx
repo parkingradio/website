@@ -1,11 +1,11 @@
-import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { beforeAll, describe, expect, it, vi } from 'vitest'
 import { MemoryRouter, useLocation } from 'react-router'
 import App from '../../app'
 import type { Artist } from '../../artist-profile'
 import { setsWithSession } from '../../session-fields'
 import type { Session, SetWithSession } from '../../session-fields'
-import { withStatus as answeredWith, expectBetween, expectBusy, expectUnavailable, expectUsable, held, jsonBody, lineUnder, loggedInAs, mockFetch, named, requestsTo, spaced, trackScrolling, visibleText } from '../../test-utils'
+import { withStatus as answeredWith, dayInput, expectBetween, expectBusy, expectUnavailable, expectUsable, held, jsonBody, lineUnder, loggedInAs, mockFetch, named, requestsTo, shownTime, spaced, timeField, trackScrolling, typeTime, visibleText } from '../../test-utils'
 import { APPLICATIONS, APPLICATIONS_LIST, ARTISTS, AURORE, BROADCAST, BRUME, CYAN, CYAN_SET, SESSION, SET, SET_PAGE, TRACKED, applicationPicker, applicationValue, duration, durationValues, foldedGenres, greyedOutOptions, options, pasteLink, performance, pick, recordingField, recordingShown, studioSet, unavailableOptions, withStatus } from './sessions-test-data'
 
 // The admin pages load on demand (see AdminPage in shell.tsx): load them up front, so that no test waits for them.
@@ -852,7 +852,7 @@ describe("A set's page", () => {
 })
 
 describe("Creating a set's live on YouTube, from its page", () => {
-  const DRAFT = { ok: true, title: 'BRUME | parking.radio | 2026.11.21', description: 'BRUME\n\nPARKING', latency: 'normal', dvr: true, withoutLinks: [] }
+  const DRAFT = { ok: true, title: 'BRUME | parking.radio | 2026.11.21', description: 'BRUME\n\nPARKING', start: '2026-11-21T22:00:00-05:00', latency: 'normal', dvr: true, withoutLinks: [] }
   const DRAFT_URL = '/api/admin/sets/set-8/youtube-broadcast/draft'
   const CREATE = 'POST /api/admin/sets/set-8/youtube-broadcast'
   const DELETE_URL = `/api/admin/sets/set-8/youtube-broadcast/${BROADCAST.id}`
@@ -886,8 +886,56 @@ describe("Creating a set's live on YouTube, from its page", () => {
 
     expect(await liveLink()).toHaveFocus()
     expect(panel()).not.toBeInTheDocument()
-    expect(jsonBody(requestsTo('POST', '/api/admin/sets/set-8/youtube-broadcast')[0])).toEqual({ title: 'BRUME LIVE', description: DRAFT.description, latency: 'normal', dvr: true })
+    expect(jsonBody(requestsTo('POST', '/api/admin/sets/set-8/youtube-broadcast')[0])).toEqual({ title: 'BRUME LIVE', description: DRAFT.description, start: DRAFT.start, latency: 'normal', dvr: true })
     expect(screen.getByText(/^Pas encore commencé\. Dans OBS/)).toBeInTheDocument()
+  })
+
+  const sentStart = () => jsonBody(requestsTo('POST', '/api/admin/sets/set-8/youtube-broadcast')[0]).start
+
+  it('is announced for when the server suggests, or for another time, in Québec time', async () => {
+    await openPanel({ [CREATE]: { ok: true, session: next({ youtubeBroadcast: BROADCAST }) } })
+    expect(dayInput('Début prévu')).toHaveValue('2026-11-21')
+    expect(shownTime(timeField('Début prévu'))).toBe('22 h 00')
+    expect(screen.getByRole('group', { name: 'Début prévu' })).toHaveAccessibleDescription(/^C'est l'heure annoncée sur YouTube\./)
+
+    fireEvent.input(dayInput('Début prévu'), { target: { value: '2026-07-01' } })
+    typeTime(timeField('Début prévu'), '21:30')
+    fireEvent.click(createButton())
+    expect(await liveLink()).toBeInTheDocument()
+    expect(sentStart()).toBe('2026-07-01T21:30-04:00')
+  })
+
+  it('keeps the start that the server suggests when the clocks show that time twice, unless another one is typed', async () => {
+    const answers = { [DRAFT_URL]: { ...DRAFT, start: '2026-11-01T01:30:00-05:00' }, [CREATE]: answeredWith(400, { ok: false, error: 'Boom' }) }
+    await openPanel(answers)
+    fireEvent.click(createButton())
+    await screen.findByRole('alert')
+    expect(sentStart()).toBe('2026-11-01T01:30:00-05:00')
+    cleanup()
+
+    await openPanel(answers)
+    typeTime(timeField('Début prévu'), '01:15')
+    fireEvent.click(createButton())
+    await screen.findByRole('alert')
+    expect(sentStart()).toBe('2026-11-01T01:15-04:00')
+  })
+
+  it("says what's wrong with its start, sending nothing, but only that it's missing once it's sent", async () => {
+    await openPanel()
+    const day = dayInput('Début prévu')
+    act(() => day.focus())
+    fireEvent.input(day, { target: { value: '' } })
+    act(() => screen.getByLabelText('Description').focus())
+    expect(screen.queryByText('Choisissez la date de début.')).not.toBeInTheDocument()
+    fireEvent.click(createButton())
+    expect(screen.getByText('Choisissez la date de début.')).toBeInTheDocument()
+    expect(day).toHaveFocus()
+
+    fireEvent.input(day, { target: { value: '2026-03-08' } })
+    typeTime(timeField('Début prévu'), '02:30')
+    expect(screen.getByText("Cette heure n'existe pas cette nuit-là, au passage à l'heure d'été.")).toBeInTheDocument()
+    fireEvent.click(createButton())
+    expect(requestsTo('POST', '/api/admin/sets/set-8/youtube-broadcast')).toEqual([])
   })
 
   it("shows its settings folded, then lets them be chosen once they're unfolded, with the focus, and creates it with them", async () => {

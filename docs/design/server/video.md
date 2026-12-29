@@ -40,8 +40,8 @@ started, which can be before the server detected it. It's public: [`GET /api/on-
 but nothing else of what's read from YouTube.
 
 The scheduled lives are those of the public uploads read that YouTube says are scheduled, and haven't started, each with
-its video's id and title, and when it's scheduled to start: the time entered on YouTube, which a live can start well
-after. Those that YouTube gives no such time for are left out.
+its video's id and title, and when it's scheduled to start, which isn't when it really starts. Those that YouTube gives
+no such time for are left out.
 
 The server logs when it starts detecting a live, and when it stops, e.g. once it has ended, or once YouTube hasn't been
 read for 5 minutes (see [Reading YouTube](#reading-youtube)), with the video's id and when YouTube says the live
@@ -103,8 +103,9 @@ at most 50 videos: the broadcasts come first, at most 25 of them, so that those 
 from being detected, then the newest uploads. A broadcast that isn't among these uploads is never taken for the
 channel's live, nor for a scheduled one.
 
-The server never changes a broadcast on YouTube once it's created, other than to delete it. One that never starts, or
-that was deleted in YouTube Studio, stays its set's until it's deleted from the set's page.
+The server never changes a broadcast on YouTube once it's created, other than to delete it, even when its session or its
+sets change. One that never starts, or that was deleted in YouTube Studio, stays its set's until it's deleted from the
+set's page.
 
 ### The title and the description
 
@@ -143,22 +144,24 @@ contact@parking.radio
 
 ### Settings
 
-A broadcast is created with these. Two are chosen for each one, starting from what the server suggests, which is what
-the studio uses in OBS (`BROADCAST_DEFAULTS` in `server/src/video/youtube.ts`):
+A broadcast is created with these. Three are chosen for each one, starting from what the server suggests, which for the
+latency and the DVR is what the studio uses in OBS (`BROADCAST_DEFAULTS` in `server/src/video/youtube.ts`):
 
+- **Start:** the time that YouTube announces. The live really starts when OBS starts streaming to it, whatever this says.
+  The server suggests the session's start, plus the durations of the sets before this one, as [Sets' order, in
+  Sessions](sessions.md#sets-order) counts them, or, once that has passed, the first multiple of 5 minutes after now, e.g.
+  21:05. A start that has passed when the broadcast is created, or is less than a minute away, becomes a minute from then,
+  since YouTube only takes one in the future.
 - **Latency:** `"normal"`, which is suggested, `"low"` or `"ultraLow"`. The lower it is, the shorter the delay between
   the studio and the viewers, but the likelier the video is to stop for them. YouTube limits `"ultraLow"` to 1080p.
 - **DVR:** whether viewers can go back in it while it's live, which is suggested. YouTube's documentation doesn't
   exclude it with any latency.
 
-The others are never chosen. They're together in the code (`BROADCAST_SETTINGS` in the same file), but for the privacy
-and the start:
+The others are never chosen. They're together in the code (`BROADCAST_SETTINGS` in the same file), but for the privacy:
 
 - **Privacy:** public when the server's environment is `production` (see [`GET /api/config`](README.md#get-apiconfig)),
   and unlisted in any other. So the lives created from another environment are never on the radio, since only public
   ones count.
-- **Start:** the session's, or a minute from then once that has passed, or is closer, since YouTube only takes one in
-  the future.
 - It starts on its own when OBS starts streaming to it, and ends on its own about a minute after OBS stops, so that
   nobody has to click "Go live" or "End Broadcast" in OBS, or can forget to. There's no preview to go through first
   (YouTube's monitor stream).
@@ -227,6 +230,7 @@ What the broadcast of a set would be (see [Broadcasts](#broadcasts)), before it'
 | `ok` | `true` | |
 | `title` | string | The title the server suggests, which can be longer than the 100 characters that YouTube takes |
 | `description` | string | The description it suggests |
+| `start` | string | The start it suggests (see [Settings](#settings)) |
 | `latency` | `"normal"`, `"low"` or `"ultraLow"` | The latency it suggests (see [Settings](#settings)) |
 | `dvr` | boolean | Whether it suggests that viewers can go back in it while it's live |
 | `withoutLinks` | list of strings | The names of the performers, in order, then of the takeover's collective, that have no links in their profile |
@@ -244,6 +248,7 @@ the set (`updatedBy` and `updatedAt`).
 |---|---|---|
 | `title` | string | Each run of spaces, tabs or line breaks becomes a single space, and it's trimmed, then from 1 to 100 characters, without `<` or `>`, which YouTube refuses |
 | `description` | string | Its line breaks become `\n`, and it's trimmed, then up to 5000 characters, without `<` or `>`, or `""` for none |
+| `start` | string | An instant (see [Times, in Conventions](README.md#conventions)), which can have passed: see [Settings](#settings) |
 | `latency` | `"normal"`, `"low"` or `"ultraLow"` | See [Settings](#settings) |
 | `dvr` | boolean | Whether viewers can go back in it while it's live |
 

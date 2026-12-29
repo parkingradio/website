@@ -32,7 +32,7 @@ const VideoLive = z
         z.object({
           id: VideoId,
           title: VideoTitle,
-          scheduledStart: Timestamp.meta({ description: 'When it is scheduled to start, as entered on YouTube, which it can start well after' }),
+          scheduledStart: Timestamp.meta({ description: "When it is scheduled to start, which isn't when it really starts" }),
         }),
       )
       .meta({ description: 'The scheduled lives, the soonest first' }),
