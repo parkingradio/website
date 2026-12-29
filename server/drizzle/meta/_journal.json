@@ -344,6 +344,13 @@
       "when": 1798488854341,
       "tag": "0048_google_login_only",
       "breakpoints": true
+    },
+    {
+      "idx": 49,
+      "version": "7",
+      "when": 1798522616566,
+      "tag": "0049_youtube_broadcasts",
+      "breakpoints": true
     }
   ]
 }

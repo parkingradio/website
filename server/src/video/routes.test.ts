@@ -30,7 +30,7 @@ async function buildApp({ standIn = false } = {}) {
   await app.register(fastifyCookie)
   acceptSessions(app)
   const youtubeStandIn = standIn ? youTubeStandIn(() => new Date(NOW)) : null
-  const reads = videoReads({ youtube: youtubeStandIn ?? { uploads }, login: { accessToken }, log: app.log as FastifyBaseLogger })
+  const reads = videoReads({ youtube: youtubeStandIn ?? { uploads }, login: { accessToken }, sessions: { pendingBroadcasts: async () => [], startBroadcasts: async () => [] }, log: app.log as FastifyBaseLogger })
   await app.register(videoRoutes, { reads })
   if (youtubeStandIn) await app.register(youTubeStandInRoutes, { standIn: youtubeStandIn, reads })
   return app
@@ -61,7 +61,7 @@ describe('video routes', () => {
     const SCHEDULED = { id: 'scheduled01', title: 'PROCHAINE NUIT', scheduledStart: new Date('2026-10-02T01:00:00Z') }
 
     it('gives the live, with when YouTube says it started, and the scheduled lives', async () => {
-      uploads.mockResolvedValue({ lives: [LIVE], scheduled: [SCHEDULED] })
+      uploads.mockResolvedValue({ lives: [LIVE], scheduled: [SCHEDULED], started: [] })
       const app = await buildApp()
 
       expect(await liveNow(app)).toEqual({

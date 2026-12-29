@@ -30,7 +30,7 @@ const YouTubeVideo = z
   .meta({ id: 'YouTubeVideo' })
 type Video = Omit<z.infer<typeof YouTubeVideo>, 'set'>
 
-const NOT_CONNECTED: ApiError = { ok: false, error: 'The YouTube channel is not connected' }
+export const NOT_CONNECTED: ApiError = { ok: false, error: 'The YouTube channel is not connected' }
 const UNAVAILABLE: ApiError = { ok: false, error: "YouTube's videos cannot be read right now" }
 
 // The channel's videos, or null when it was disconnected meanwhile.

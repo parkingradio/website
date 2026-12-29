@@ -68,7 +68,9 @@ is picked, without confirming, except that un-announcing a session that has an e
 « L'événement sur RA ne sera pas modifié. » (see [Events on RA](../../server/sessions.md#events-on-ra)). When a change
 isn't confirmed, its row keeps its value. A session without a date can't be announced: its « Annonce » dropdown can't
 be used, and says « La session n'a pas de date. » (see
-[Controls that can't be used](layout.md#controls-that-cant-be-used)).
+[Controls that can't be used](layout.md#controls-that-cant-be-used)). While one of its sets has a live planned on
+YouTube, a session can't be cancelled (see [Rules](../../server/sessions.md#rules)): "annulée" is greyed out in its
+dropdown.
 Buttons above the list show only the sessions with a status, or all of them ("toutes"), with how many there are of each.
 It opens on "planifiées", its default view (see [Searching lists](layout.md#searching-lists)), by date, the earliest
 first, past ones included, then those without a date, the first added first. With another status or "toutes", those
@@ -106,7 +108,10 @@ says who added it and when, and who last changed it and when, if anyone did. Fro
   then says « L'événement sur RA ne sera pas modifié. » for an event on RA (see
   [Events on RA](../../server/sessions.md#events-on-ra)). Marking it "jouée" while it has "planifié" sets first asks to
   confirm too, naming them and saying that they'll be marked "joué". Un-cancelling it while it has sets first asks to
-  confirm too, naming them and saying that they'll stay "annulé" (see [Status](../../server/sessions.md#status)). Under
+  confirm too, naming them and saying that they'll stay "annulé" (see [Status](../../server/sessions.md#status)).
+  While one of its sets has a live planned on YouTube (see
+  [Creating its live on YouTube, in Sets](sets.md#creating-its-live-on-youtube)), "annulée" can't be used, and names the
+  first such set, e.g. « Supprimez d'abord le direct prévu sur YouTube pour le set de Aurore. » Under
   it, likewise, whether the session is announced, as "non annoncée" and "annoncée". Un-announcing a session that has an
   event on RA first asks to confirm too, saying « L'événement sur RA ne sera pas modifié. ».
   While the session has no date, "annoncée" can't be used, and says « La session n'a pas de date. » (see
@@ -162,6 +167,7 @@ says who added it and when, and who last changed it and when, if anyone did. Fro
     name by when it was received, e.g. "Candidature reçue le 1 septembre 2026", or else "Candidature de Aurore" for
     each, on a line of its own, which screen readers name "Candidature de Aurore, reçue le 1 septembre 2026".
   - "Statut": its status, as a dropdown that changes it as soon as another status is picked, without confirming.
+    "annulé" is greyed out for a set with a live planned on YouTube, as in [the list of sets](sets.md#the-list).
 
   Changing a set's status or adding one can change the session's status (see
   [Status](../../server/sessions.md#status)).
@@ -182,7 +188,8 @@ says who added it and when, and who last changed it and when, if anyone did. Fro
 - "Supprimer": deletes the session, its flyer and its sets for good, after confirming, then shows the list as
   "← sessions" does. Its sets' artists, and its takeover's collective, stay, which the page says of those it has. When
   the session has an event on RA, the confirmation first says « L'événement sur RA ne sera pas modifié. » (see
-  [Events on RA](../../server/sessions.md#events-on-ra)).
+  [Events on RA](../../server/sessions.md#events-on-ra)). While one of its sets has a live planned on YouTube, it can't
+  be used, saying the same as "annulée".
 
 A resident only changes the sessions they're assigned to (see [Assignees](../../server/sessions.md#assignees)). On
 another session's page, they can't use what changes it, its status's and its announcement's buttons, "modifier" or
@@ -378,7 +385,11 @@ has:
   Screen readers name it "Décalage de la vidéo, en secondes", and its tooltip says what it is (see
   [Tooltips](layout.md#tooltips)). While "YouTube" has no video, it can't be used, saying « Choisissez d'abord une
   vidéo. » (see [Controls that can't be used](layout.md#controls-that-cant-be-used)): picking "Aucune vidéo YouTube"
-  empties it, since a set without a video has 0. The video's link is under both.
+  empties it, since a set without a video has 0. The video's link is under both. While the set has a live created on
+  YouTube that isn't its video yet (see [Creating its live on YouTube, in Sets](sets.md#creating-its-live-on-youtube)),
+  what's under "YouTube", or under its button while it's folded, says « Un direct est prévu sur YouTube : pour choisir
+  une vidéo, supprimez-le d'abord. », or « … pour choisir une autre vidéo que la sienne, … » once the set isn't
+  "planifié".
 - "Tracklist": the set's tracks (see [Sets](../../server/sessions.md#sets)), in a text box, one per line, which the
   field says, so that a tracklist can be pasted. Blank lines are dropped. What's pasted is never cut: a track that's too
   long, or too many tracks, is an error, e.g. « La piste 12 dépasse 300 caractères. », where 12 is the track's place.

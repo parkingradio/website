@@ -17,14 +17,18 @@ const INVARIANTS: Record<string, SQL> = {
       and b.start_at < a.start_at + a.duration_minutes * interval '1 minute'`,
   'A SoundCloud track belongs to at most one set': sql`
     select soundcloud_track_id from sets where soundcloud_track_id is not null group by 1 having count(*) > 1`,
-  'A YouTube video belongs to at most one set': sql`
-    select youtube_video_id from sets where youtube_video_id is not null group by 1 having count(*) > 1`,
+  'A YouTube video belongs to at most one set, as its video or its broadcast': sql`
+    select id from (select youtube_video_id as id from sets union all select youtube_broadcast_id from sets) as videos
+    where id is not null group by 1 having count(*) > 1`,
   'A cancelled session only has cancelled sets': sql`
     select sets.id::text from sets join sessions on sessions.id = sets.session_id
     where sessions.status = 'cancelled' and sets.status <> 'cancelled'`,
   'A done session has no planned set': sql`
     select sets.id::text from sets join sessions on sessions.id = sets.session_id
     where sessions.status = 'done' and sets.status = 'planned'`,
+  // But for a set that's cancelled while its broadcast is being created, or changed by an older image.
+  'A cancelled set has no broadcast, and no set has a video and a broadcast': sql`
+    select id::text from sets where youtube_broadcast_id is not null and (status = 'cancelled' or youtube_video_id is not null)`,
   "Each of a set's applications is one of its performers'": sql`
     select set_applications.set_id::text from set_applications join applications on applications.id = set_applications.application_id
     where not exists (select from set_performers where set_id = set_applications.set_id and artist_id = applications.artist_id)`,

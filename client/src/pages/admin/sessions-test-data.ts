@@ -155,6 +155,13 @@ export const unavailableOptions = () =>
     .filter((option) => option.getAttribute('aria-disabled') === 'true')
     .map((option) => spaced(option.textContent))
 
+// The options of `select`, a status's dropdown, that can't be picked.
+export const greyedOutOptions = (select: HTMLElement) =>
+  within(select)
+    .getAllByRole<HTMLOptionElement>('option')
+    .filter(({ disabled }) => disabled)
+    .map(({ textContent }) => textContent)
+
 // Unfolds the set's form's "SoundCloud" or "YouTube", of `container`, if it's folded behind its button.
 export function unfold(name: 'SoundCloud' | 'YouTube', container: ReturnType<typeof within> = screen) {
   const folded = container.queryByRole('button', { name: (name === 'SoundCloud' ? SOUNDCLOUD : YOUTUBE).unfold })
@@ -191,6 +198,7 @@ export function studioSet(id: string, fields: Partial<StudioSet>): StudioSet {
     soundcloudTrack: null,
     youtubeVideo: null,
     youtubeVideoOffsetMs: 0,
+    youtubeBroadcast: null,
     cover: null,
     applications: [],
     tracklist: [],
@@ -204,6 +212,9 @@ export function studioSet(id: string, fields: Partial<StudioSet>): StudioSet {
     ...fields,
   }
 }
+
+// A live planned on YouTube, as the set it was created for has it.
+export const BROADCAST = { id: 'broadcast01', url: 'https://www.youtube.com/watch?v=broadcast01' }
 
 // `session`, and its sets, with `status`.
 export const withStatus = (session: Session, status: Session['status']): Session => ({ ...session, status, sets: session.sets.map((set) => ({ ...set, status })) })

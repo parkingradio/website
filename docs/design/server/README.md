@@ -301,6 +301,9 @@ session whose event it publishes (see [The token, in Publishing on RA](ra-public
 | [`PUT /api/admin/sets/:id/unlisted`](sessions.md#put-apiadminsetsidunlisted) | assignee | Unlisting a set, which takes its recording off the public site, or listing it again |
 | [`PUT /api/admin/sets/:id/position`](sessions.md#put-apiadminsetsidposition) | assignee | Moving a set to another place among its session's sets |
 | [`PUT /api/admin/sets/:id/session`](sessions.md#put-apiadminsetsidsession) | assignee | Moving a set to another session, which can change both sessions' statuses |
+| [`GET /api/admin/sets/:id/youtube-broadcast/draft`](video.md#get-apiadminsetsidyoutube-broadcastdraft) | assignee | The title, the description and the settings that the server suggests for a set's broadcast on YouTube, and which of its performers, or its takeover's collective, have no links |
+| [`POST /api/admin/sets/:id/youtube-broadcast`](video.md#post-apiadminsetsidyoutube-broadcast) | assignee | Creating a set's broadcast on YouTube, which becomes its video once its live has started |
+| [`DELETE /api/admin/sets/:id/youtube-broadcast/:broadcastId`](video.md#delete-apiadminsetsidyoutube-broadcastbroadcastid) | assignee | Deleting a set's broadcast, on YouTube too, unless its live has started |
 | [`DELETE /api/admin/sets/:id`](sessions.md#delete-apiadminsetsid) | assignee | Deleting a set, which can make its session done, and takes it out of the radio's rotation |
 | [`GET /sessions.ics`](team-calendars.md#get-sessionsics) | token | A team member's calendar of the sessions, announced or not, from a year back, however far ahead, in iCalendar |
 | [`GET /my-sessions.ics`](team-calendars.md#get-my-sessionsics) | token | A team member's calendar of the sessions they're assigned to, announced or not, from a year back, however far ahead, in iCalendar |

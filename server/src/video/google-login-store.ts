@@ -6,7 +6,7 @@ import type { GoogleClient } from './google.js'
 // member who last changed it, and when.
 export type EnteredClient = GoogleClient & { updatedBy: string; updatedAt: Date }
 
-// The Google login with which the server reads the YouTube channel, and can act as it.
+// The Google login with which the server reads the YouTube channel, and acts as it.
 export type YouTubeLogin = {
   refreshToken: string
   // The channel of the account that logged in, and its handle then, or null when it had none.

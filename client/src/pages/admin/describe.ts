@@ -545,6 +545,15 @@ export function linkedSetName(set: Schema<'LinkedSet'>, here: string | null): st
   return set.status === 'cancelled' ? `${name} (annulé)` : name
 }
 
+// Why a set can't be cancelled or deleted while it has a live planned on YouTube, or a session while one of its `sets`
+// does, naming the first one that does, if they can't (see "Rules" in docs/design/server/sessions.md).
+export const liveInTheWay = (set: Pick<StudioSet, 'youtubeBroadcast'>): string | null =>
+  set.youtubeBroadcast && "Supprimez d'abord le direct prévu sur YouTube."
+export function setsLiveInTheWay({ sets }: Pick<Session, 'sets'>): string | null {
+  const set = sets.find((set) => set.youtubeBroadcast)
+  return set ? `Supprimez d'abord le direct prévu sur YouTube pour ${setInSentence(set)}.` : null
+}
+
 // A set as it's named within a sentence on its session's page, e.g. "le set de Aurore", or "le set" once its performers
 // are all deleted, or with `article`, e.g. "du set de Aurore".
 export function setInSentence(set: Pick<StudioSet, 'performers'>, article: 'le' | 'du' = 'le'): string {

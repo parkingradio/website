@@ -20,7 +20,7 @@ import { testDatabase } from '../db/test-database.js'
 import type { TestDatabase } from '../db/test-database.js'
 import { MAX_MINUTES, SESSION_FIELDS, SET_FIELDS } from './fields.js'
 import { sessionsRoutes } from './routes.js'
-import { sessionsStore } from './store.js'
+import { HAS_BROADCAST, sessionsStore } from './store.js'
 import { checkSessionsInvariants } from './test-invariants.js'
 
 // Property-based tests of the rules of sessions and sets (see "Rules" and "Applications" in docs/design/server/sessions.md), against a real
@@ -43,7 +43,7 @@ import { checkSessionsInvariants } from './test-invariants.js'
 type Ids = { sessions: string[]; sets: string[]; artists: string[]; collectives: string[]; applications: { id: string; owner: string }[] }
 type Context = { app: FastifyInstance; database: TestDatabase; cookies: Record<string, string>; ids: Ids }
 type Body = { error: string; session: Session | null; set: StudioSet | null; setIndex?: number; otherSetIndex?: number }
-type StudioSet = { id: string; soundcloudTrack: { id: string } | null; youtubeVideo: { id: string } | null }
+type StudioSet = { id: string; soundcloudTrack: { id: string } | null; youtubeVideo: { id: string } | null; youtubeBroadcast: { id: string } | null; status: string }
 type Session = {
   id: string
   start: string | null
@@ -178,6 +178,12 @@ async function expectRejected(body: Body, context: Context, table: 'sessions' | 
   expect(body.set).toBeNull()
   expect(status).not.toBe('cancelled')
   expect(await decisionsOf(context, table, id)).toContain('rejected')
+}
+
+// Checks a 409 that says that the session or the set `id` has a broadcast, or one of the session's sets does.
+function expectBroadcast(body: Body, kind: 'session' | 'set', id: string) {
+  expect(body[kind]?.id).toBe(id)
+  expectSetWith(body, null, (set) => set.youtubeBroadcast !== null)
 }
 
 // An id that's never one of anything's.
@@ -354,6 +360,9 @@ function expectOverlappingSession(other: Session | null, id: string | null, peri
   expect(overlap(period, { start: Date.parse(other!.start!), end: Date.parse(other!.end!) })).toBe(true)
 }
 
+// Whether `video` is the set's, or its broadcast.
+const hasVideo = (set: StudioSet, video: string | null) => set.youtubeVideo?.id === video || set.youtubeBroadcast?.id === video
+
 // Checks that the set a 409 says is in the way, which isn't `id`, has the track or the video that was sent, and is one of
 // the session it comes with.
 function expectSetWith(body: Body, id: string | null, has: (set: StudioSet) => boolean) {
@@ -369,7 +378,7 @@ function setConflicts<Args extends { fields: SetArgs }>(id: (args: Args, context
     [TRACK_TAKEN]: (body: Body, args: Args, context: Context) =>
       expectSetWith(body, id(args, context), (set) => set.soundcloudTrack?.id === TRACKS[args.fields.soundcloudTrack!]),
     [VIDEO_TAKEN]: (body: Body, args: Args, context: Context) =>
-      expectSetWith(body, id(args, context), (set) => set.youtubeVideo?.id === args.fields.youtubeVideo),
+      expectSetWith(body, id(args, context), (set) => hasVideo(set, args.fields.youtubeVideo)),
   }
 }
 
@@ -439,7 +448,7 @@ const OPERATIONS = {
       ),
       [VIDEO_TAKEN]: newSetConflict(
         (set, other) => set.youtubeVideo === other.youtubeVideo,
-        (set) => (other) => other.youtubeVideo?.id === set.youtubeVideo,
+        (set) => (other) => hasVideo(other, set.youtubeVideo),
       ),
     },
   } satisfies Operation<NewSessionArgs>,
@@ -480,6 +489,10 @@ const OPERATIONS = {
         expectOverlappingSession(body.session, id, period(start!, durationMinutes))
       },
       [REJECTED]: (body, { session, status }, context) => expectRejected(body, context, 'sessions', pick(context.ids.sessions, session), status),
+      [HAS_BROADCAST]: (body, { session, status }, context) => {
+        expect(status).toBe('cancelled')
+        expectBroadcast(body, 'session', pick(context.ids.sessions, session))
+      },
     },
   } satisfies Operation<{ session: number; status: string }>,
 
@@ -495,6 +508,7 @@ const OPERATIONS = {
     weight: 1,
     args: fc.nat(),
     run: (context, session) => remove(context, `/api/admin/sessions/${pick(context.ids.sessions, session)}`),
+    conflicts: { [HAS_BROADCAST]: (body, session, context) => expectBroadcast(body, 'session', pick(context.ids.sessions, session)) },
   } satisfies Operation<number>,
 
   addSet: {
@@ -529,7 +543,13 @@ const OPERATIONS = {
       sent: fc.oneof(fc.constant(SET_FIELD_NAMES), fc.subarray(SET_FIELD_NAMES, { minLength: 1 })),
     }),
     run: (context, { set, fields, sent }) => send(context, 'PATCH', `/api/admin/sets/${pick(context.ids.sets, set)}`, only(setBody(context, fields), sent)),
-    conflicts: setConflicts<{ set: number; fields: SetArgs; sent: string[] }>(({ set }, context) => pick(context.ids.sets, set)),
+    conflicts: {
+      ...setConflicts<{ set: number; fields: SetArgs; sent: string[] }>(({ set }, context) => pick(context.ids.sets, set)),
+      [HAS_BROADCAST]: (body, { set, fields }, context) => {
+        expectBroadcast(body, 'set', pick(context.ids.sets, set))
+        expect(fields.youtubeVideo !== body.set!.youtubeBroadcast!.id || body.set!.status === 'planned').toBe(true)
+      },
+    },
   } satisfies Operation<{ set: number; fields: SetArgs; sent: string[] }>,
 
   setSetStatus: {
@@ -544,6 +564,10 @@ const OPERATIONS = {
         expect(body.set).toBeNull()
       },
       [REJECTED]: (body, { set, status }, context) => expectRejected(body, context, 'sets', pick(context.ids.sets, set), status),
+      [HAS_BROADCAST]: (body, { set, status }, context) => {
+        expect(status).toBe('cancelled')
+        expectBroadcast(body, 'set', pick(context.ids.sets, set))
+      },
     },
   } satisfies Operation<{ set: number; status: string }>,
 
@@ -603,6 +627,7 @@ const OPERATIONS = {
     args: fc.nat(),
     run: (context, set) => remove(context, `/api/admin/sets/${pick(context.ids.sets, set)}`),
     statusRequest: (context, set) => ({ deletedSet: pick(context.ids.sets, set) }),
+    conflicts: { [HAS_BROADCAST]: (body, set, context) => expectBroadcast(body, 'set', pick(context.ids.sets, set)) },
   } satisfies Operation<number>,
 
   // What the team decides about an application: rejecting it fails while it has a set or a session that's planned or
@@ -679,10 +704,11 @@ async function buildApp(database: TestDatabase) {
 // a date, which is the second collective's takeover, and comes from its application, each with 2 sets, one after the
 // other, the first of which comes from its performer's application, while the second artist's, which is cancelled, comes
 // from theirs, and the first collective's takeover, without a date, cancelled, from its application, without sets. The
-// very first set is played by the third artist too, and comes from their application as well. So even short sequences act
-// on sets, on a set from several applications, on a collective with a takeover, on applications that sets and sessions
-// come from, on an announced session, and on cancelled sets and sessions whose applications are rejected. Returns their
-// ids, in the order they were added.
+// very first set is played by the third artist too, and comes from their application as well, and the last one, which
+// is done, has a broadcast, whose video, one of those that sets are given, it can then be given. So even short sequences
+// act on sets, on a set from several applications, on one with a broadcast, on a collective with a takeover, on
+// applications that sets and sessions come from, on an announced session, and on cancelled sets and sessions whose
+// applications are rejected. Returns their ids, in the order they were added.
 async function reset(database: TestDatabase): Promise<Ids> {
   await database.db.execute(sql`truncate sessions, artists, collectives cascade`)
   const profile = { country: '' as const, city: '', links: {}, phone: '' }
@@ -727,8 +753,9 @@ async function reset(database: TestDatabase): Promise<Ids> {
       const artistId = artistIds[setIds.length % artistIds.length]
       const performerIds = setIds.length === 0 ? [artistId, artistIds[2]] : [artistId]
       const isRejected = rejected.includes(applicationOf(artistId))
-      const status = isRejected ? ('cancelled' as const) : ('planned' as const)
-      const set = { sessionId, position, durationMinutes: 60, performanceTypes: [], otherPerformanceType: '', genres: [], status, createdBy: 'seed' }
+      const hasBroadcast = setIds.length === 3
+      const status = isRejected ? ('cancelled' as const) : hasBroadcast ? ('done' as const) : ('planned' as const)
+      const set = { sessionId, position, durationMinutes: 60, performanceTypes: [], otherPerformanceType: '', genres: [], status, createdBy: 'seed', youtubeBroadcastId: hasBroadcast ? VIDEOS[0] : null }
       const [{ id }] = await database.db.insert(sets).values(set).returning({ id: sets.id })
       await database.db.insert(setPerformers).values(performerIds.map((performerId, i) => ({ setId: id, artistId: performerId, position: i })))
       if (position === 0 || isRejected) {

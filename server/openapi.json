@@ -1131,6 +1131,89 @@
         ],
         "additionalProperties": false
       },
+      "BroadcastDraft": {
+        "type": "object",
+        "properties": {
+          "ok": {
+            "type": "boolean",
+            "const": true
+          },
+          "title": {
+            "type": "string",
+            "description": "The title the server suggests, which can be longer than the 100 characters that YouTube takes"
+          },
+          "description": {
+            "type": "string",
+            "description": "The description it suggests"
+          },
+          "latency": {
+            "type": "string",
+            "enum": [
+              "normal",
+              "low",
+              "ultraLow"
+            ],
+            "description": "How far viewers are behind the studio, as YouTube's API names it"
+          },
+          "dvr": {
+            "type": "boolean",
+            "description": "Whether viewers can go back in it while it's live"
+          },
+          "withoutLinks": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "The names of the set's performers, then of its takeover's collective, that have no links in their profile"
+          }
+        },
+        "required": [
+          "ok",
+          "title",
+          "description",
+          "latency",
+          "dvr",
+          "withoutLinks"
+        ],
+        "additionalProperties": false
+      },
+      "BroadcastFields": {
+        "type": "object",
+        "properties": {
+          "title": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100,
+            "pattern": "^[^<>]*$",
+            "description": "On a single line, trimmed"
+          },
+          "description": {
+            "type": "string",
+            "maxLength": 5000,
+            "pattern": "^[^<>]*$"
+          },
+          "latency": {
+            "type": "string",
+            "enum": [
+              "normal",
+              "low",
+              "ultraLow"
+            ],
+            "description": "How far viewers are behind the studio, as YouTube's API names it"
+          },
+          "dvr": {
+            "type": "boolean",
+            "description": "Whether viewers can go back in it while it's live"
+          }
+        },
+        "required": [
+          "title",
+          "description",
+          "latency",
+          "dvr"
+        ],
+        "additionalProperties": false
+      },
       "CalendarAvailableStretch": {
         "type": "object",
         "properties": {
@@ -4427,6 +4510,17 @@
             "maximum": 9007199254740991,
             "description": "Where the set's track starts in its video, in milliseconds: 0 when they're in sync, or when the set has no video"
           },
+          "youtubeBroadcast": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SessionLink"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The live created for the set on YouTube, from the admin pages, while it hasn't started as far as the server knows: it then becomes its video. Never public"
+          },
           "cover": {
             "description": "Its cover's URL, its video's thumbnail on YouTube, or null when it has no video, or YouTube doesn't have it, or it isn't known yet",
             "type": [
@@ -4545,6 +4639,7 @@
           "soundcloudTrack",
           "youtubeVideo",
           "youtubeVideoOffsetMs",
+          "youtubeBroadcast",
           "cover",
           "applications",
           "tracklist",
@@ -4906,6 +5001,17 @@
             "maximum": 9007199254740991,
             "description": "Where the set's track starts in its video, in milliseconds: 0 when they're in sync, or when the set has no video"
           },
+          "youtubeBroadcast": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SessionLink"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The live created for the set on YouTube, from the admin pages, while it hasn't started as far as the server knows: it then becomes its video. Never public"
+          },
           "cover": {
             "description": "Its cover's URL, its video's thumbnail on YouTube, or null when it has no video, or YouTube doesn't have it, or it isn't known yet",
             "type": [
@@ -5084,6 +5190,7 @@
           "soundcloudTrack",
           "youtubeVideo",
           "youtubeVideoOffsetMs",
+          "youtubeBroadcast",
           "cover",
           "applications",
           "tracklist",
@@ -5269,6 +5376,27 @@
         ],
         "description": "In Québec time, ending later the same day"
       },
+      "UncertainBroadcast": {
+        "type": "object",
+        "properties": {
+          "ok": {
+            "type": "boolean",
+            "const": false
+          },
+          "error": {
+            "type": "string"
+          },
+          "youtubeBroadcast": {
+            "description": "The broadcast, only when it was created, but couldn't be saved on the set",
+            "$ref": "#/components/schemas/SessionLink"
+          }
+        },
+        "required": [
+          "ok",
+          "error"
+        ],
+        "additionalProperties": false
+      },
       "VideoLive": {
         "type": "object",
         "properties": {
@@ -5278,7 +5406,7 @@
           },
           "connected": {
             "type": "boolean",
-            "description": "Whether the channel is connected, with its Google login. Until it is, no live is detected. Also true when its login couldn't be loaded to tell, which `error` then says"
+            "description": "Whether the channel is connected, with its Google login. Until it is, no live is detected. Also true when the database couldn't be read to tell, which `error` then says"
           },
           "live": {
             "anyOf": [
@@ -7619,6 +7747,347 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/admin/sets/{id}/youtube-broadcast/draft": {
+      "get": {
+        "summary": "The title, the description and the settings that the server suggests for a set's broadcast on YouTube, and which of its performers, or its takeover's collective, have no links",
+        "tags": [
+          "Video"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BroadcastDraft"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConflictError"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/admin/sets/{id}/youtube-broadcast": {
+      "post": {
+        "summary": "Creates a set's broadcast on YouTube, which becomes its video once its live has started, and returns its session. A 4xx means that this request created nothing",
+        "tags": [
+          "Video"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BroadcastFields"
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "schema": {
+              "type": "string"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "ok": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "session": {
+                      "$ref": "#/components/schemas/Session"
+                    }
+                  },
+                  "required": [
+                    "ok",
+                    "session"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConflictError"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UncertainBroadcast"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/admin/sets/{id}/youtube-broadcast/{broadcastId}": {
+      "delete": {
+        "summary": "Deletes a set's broadcast, on YouTube too, unless its live has started, and returns the set's session",
+        "tags": [
+          "Video"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          },
+          {
+            "schema": {
+              "type": "string"
+            },
+            "in": "path",
+            "name": "broadcastId",
+            "required": true,
+            "description": "The broadcast's id, which is its video's"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "ok": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "session": {
+                      "$ref": "#/components/schemas/Session"
+                    }
+                  },
+                  "required": [
+                    "ok",
+                    "session"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConflictError"
                 }
               }
             }
@@ -11492,6 +11961,16 @@
               }
             }
           },
+          "409": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConflictError"
+                }
+              }
+            }
+          },
           "500": {
             "description": "Default Response",
             "content": {
@@ -12946,6 +13425,16 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConflictError"
                 }
               }
             }

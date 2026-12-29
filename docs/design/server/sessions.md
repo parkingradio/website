@@ -81,9 +81,10 @@ A set, as the endpoints below return it, also has:
 | `id` | string | |
 | `createdAt` | string | When the set was added |
 | `createdBy` | string | The email of the team member who added it |
-| `updatedBy`, `updatedAt` | string or null | Who last changed the set (a team member's email), and when. Moving it to another session counts. Status changes don't, nor does making it a staff pick or not, unlisting it or listing it again, nor do changes to its session (e.g. its start changing, or moving the set or another one among the session's sets), a performer being deleted, or one of its applications being deleted |
+| `updatedBy`, `updatedAt` | string or null | Who last changed the set (a team member's email), and when. Moving it to another session counts. Status changes don't, nor does making it a staff pick or not, unlisting it or listing it again, nor do changes to its session (e.g. its start changing, or moving the set or another one among the session's sets), a performer being deleted, one of its applications being deleted, or its broadcast becoming its video |
 | `status` | `"planned"`, `"done"` or `"cancelled"` | See [Status](#status) |
 | `statusUpdatedBy`, `statusUpdatedAt` | string or null | Who last changed the status (a team member's email), and when (see [Status](#status)) |
+| `youtubeBroadcast` | object or null | The live that was created for the set on YouTube from its page, while it hasn't started as far as the server knows, with its video's `id` and `url`, like `youtubeVideo` (see [Links](#links)), which it then becomes: see [Broadcasts, in Video](video.md#broadcasts). It isn't sent when adding or changing the set. Only the team sees it |
 | `cover` | string or null | See [Covers](#covers) |
 | `staffPick` | boolean | Whether the set is a staff pick: see [Staff picks](#staff-picks) |
 | `staffPickUpdatedBy`, `staffPickUpdatedAt` | string or null | Who last made it a staff pick, or not (a team member's email), and when |
@@ -128,11 +129,15 @@ isn't among them, even when it's still going on then.
 
 - **Sessions don't overlap**, unless one of them is cancelled or has no start: there's one studio. A session takes from
   its start, included, to its end, excluded, so a session can start when the one before it ends.
-- **A SoundCloud track, or a YouTube video, belongs to at most one set**, cancelled ones included.
+- **A SoundCloud track, or a YouTube video, belongs to at most one set**, cancelled ones included. A set's
+  `youtubeBroadcast` is its video too, for this rule.
 - **A cancelled session only has cancelled sets** (see [Status](#status)).
 - **A done session has no planned set** (see [Status](#status)).
 - **A takeover has a collective** (see [Types and names](#types-and-names)), so a collective with takeovers can't be
   deleted.
+- **A set with a `youtubeBroadcast` can't be cancelled or deleted**, nor given a video, but for its broadcast's own once
+  it isn't planned anymore, until its broadcast is deleted (see [Broadcasts, in Video](video.md#broadcasts)). Nor can
+  its session be cancelled or deleted, since that cancels or deletes its sets.
 
 Requests that would break a rule fail with 409, even when they're sent at the same time: when two requests would break a
 rule together, one of them fails, except for the rule that a done session has no planned set, which the server keeps by
@@ -143,7 +148,9 @@ changing statuses instead (see [Status](#status)). Requests fail with 409 for:
 - giving a set a track or a video that's another set's, including another set added in the same request,
 - un-cancelling a set or a session, i.e. marking it planned or done, that has a rejected application (see
   [Applications](#applications)),
-- deleting a collective that has takeovers.
+- deleting a collective that has takeovers,
+- cancelling or deleting a set that has a `youtubeBroadcast`, or a session with such a set, whatever that set's status,
+  or giving such a set a video, but for the one that its rule above allows.
 
 These 409s also have `session` and `set`, what's in the way, as the endpoints return them, so that it can be named and
 linked to without another request. `set` is the set in the way, if it's a set, or else null, and `session` is the session
@@ -151,6 +158,7 @@ in the way, or that set's session. In particular:
 
 - A set that's added to, moved into, or un-cancelled in a cancelled session has that session in the way.
 - Deleting a collective that has takeovers has one of them in the way.
+- What a set's `youtubeBroadcast` prevents has that set in the way, even when it's the one being changed.
 - When several things are in the way, it's one of them.
 - Both are null for the 409s that aren't about a session or a set, e.g. those about a rejected application, and when the
   set in the way is another one of the same request, which `otherSetIndex` gives instead, by its place in the list of
@@ -192,8 +200,8 @@ or deleting it, stops it counting.
 
 A new session or set is `"planned"`, then `"done"` once it's been played, or `"cancelled"`, e.g. a set whose artist
 didn't show up. Any status can be changed to any other, except as below, and except that a cancelled set or session
-that has a rejected application stays cancelled (see [Applications](#applications)). Statuses only change when a team
-member:
+that has a rejected application stays cancelled (see [Applications](#applications)), and one that has a broadcast can't
+be cancelled (see [Rules](#rules)). Statuses only change when a team member:
 
 - changes a session's or a set's status,
 - adds a set,
@@ -431,7 +439,8 @@ Requests send each of these as a string, or null, or a blank string, when there'
 - A set's `youtubeVideo`: a link to the video on YouTube, as `youtube.com/watch?v=<id>`, `youtu.be/<id>`,
   `youtube.com/live/<id>`, `youtube.com/shorts/<id>` or `youtube.com/embed/<id>`, or the video's id itself, which is 11
   letters, digits, `-` or `_`. The link is reduced to the video's id. It isn't checked against YouTube: only its
-  thumbnail is (see [Covers](#covers)).
+  thumbnail is (see [Covers](#covers)). Giving a set its `youtubeBroadcast`'s video, when it can be (see
+  [Rules](#rules)), takes its broadcast off, while a change that gives it none leaves it.
 
 Parking Radio's public tracks and videos, each with the set it's linked to, if any, are listed by
 [`GET /api/admin/radio/soundcloud-tracks`](radio.md#get-apiadminradiosoundcloud-tracks) and
@@ -614,9 +623,9 @@ unavailabilities it no longer overlaps (see [Approving conflicts, in Calendar](c
 
 Changes a session's status, and its sets' when it's cancelled or marked done (see [Status](#status)), and responds like
 `POST /api/admin/sessions`, with its sets as they are then. Fails with 400 if `status` isn't one of these values, 404 when
-there's no such session, or 409 when the session would then overlap another one, with that session in `session`, or
-when it wouldn't be cancelled anymore while its application is rejected, with `session` and `set` null (see
-[Applications](#applications)).
+there's no such session, or 409 when the session would then overlap another one, with that session in `session`, when it
+would be cancelled while one of its sets has a broadcast (see [Rules](#rules)), or when it wouldn't be cancelled anymore
+while its application is rejected, with `session` and `set` null (see [Applications](#applications)).
 
 ## `PUT /api/admin/sessions/:id/announced`
 
@@ -643,7 +652,8 @@ session.
 
 Deletes a session, its flyer if no other session has it, and its sets, which leave the radio's rotation (see
 [The rotation of sets, in Radio](radio.md#the-rotation-of-sets)), and responds `{"ok": true}`. Their performers
-stay, and so do their applications. Fails with 404 when there's no such session.
+stay, and so do their applications. Fails with 404 when there's no such session, or 409 when one of its sets has a
+broadcast (see [Rules](#rules)).
 
 ## `POST /api/admin/sessions/:id/sets`
 
@@ -713,7 +723,8 @@ removing its video resets its `youtubeVideoOffsetMs` (see [Changes, in Conventio
 whether it's a staff pick or unlisted. It takes any of the fields that `POST /api/admin/sessions/:id/sets` takes, and
 only resolves `soundcloudTrack` when it's sent (see [Links](#links)). Responds like `POST /api/admin/sessions/:id/sets`,
 with the session as it is then, and fails like it, but with 400 when there's no field, with 404 when there's no such
-set, which is checked before the track is resolved, and without the 409 for a cancelled session.
+set, which is checked before the track is resolved, with 409 when the set's broadcast keeps it from being given this
+video (see [Rules](#rules)), and without the 409 for a cancelled session.
 
 ## `PUT /api/admin/sets/:id/status`
 
@@ -723,9 +734,9 @@ set, which is checked before the track is resolved, and without the 409 for a ca
 
 Changes a set's status, and its session's when that makes it done, or planned again (see [Status](#status)), and
 responds like `POST /api/admin/sessions/:id/sets`, with the session as it is then. Fails with 400 if `status` isn't one
-of these values, 404 when there's no such set, or 409 when the set wouldn't be cancelled anymore while its session is,
-with that session in `session`, or else while it has a rejected application, with `session` and `set` null (see
-[Applications](#applications)).
+of these values, 404 when there's no such set, or 409 when the set would be cancelled while it has a broadcast (see
+[Rules](#rules)), when it wouldn't be cancelled anymore while its session is, with that session in `session`, or else
+while it has a rejected application, with `session` and `set` null (see [Applications](#applications)).
 
 ## `PUT /api/admin/sets/:id/staff-pick`
 
@@ -788,4 +799,5 @@ once it's found, after its 400.
 Deletes a set, which can make its session done (see [Status](#status)), and takes it out of the radio's rotation (see
 [The rotation of sets, in Radio](radio.md#the-rotation-of-sets)), and responds like
 `POST /api/admin/sessions/:id/sets`, with the session as it is then, without the set. The session's other sets keep their
-order. Its performers stay, and so do its applications. Fails with 404 when there's no such set.
+order. Its performers stay, and so do its applications. Fails with 404 when there's no such set, or 409 when it has a
+broadcast (see [Rules](#rules)).

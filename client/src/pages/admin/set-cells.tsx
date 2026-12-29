@@ -5,6 +5,7 @@ import { performersApplications, setsMinutes } from '../../session-fields'
 import type { Session, SetValues, StudioSet } from '../../session-fields'
 import { MISSING, applicationPath, describePerformanceTypes, entryPath, formatDuration, genreNames, receivedOn, sessionName, setDuration } from './describe'
 import { sessionPath } from './session-errors'
+import { Warning } from './warning'
 
 // What the lists of sets show, their rows and what they say of the sets together, on a session's page, in a new
 // session's form, in the section of sets, and in the radio's rotation.
@@ -118,11 +119,10 @@ export function SetsTooLong({
   const minutes = setsMinutes(sets)
   if (durationMinutes === null || minutes <= durationMinutes) return null
   return (
-    <p className="admin-notice admin-warning" role="status">
-      {/* With U+FE0E, so that phones don't draw it as a colored emoji. */}
-      {'\u26a0\ufe0e'} Les sets{session && <> de <Link to={sessionPath(session)}>{sessionName(session)}</Link></>} durent {formatDuration(minutes)}, plus
+    <Warning>
+      Les sets{session && <> de <Link to={sessionPath(session)}>{sessionName(session)}</Link></>} durent {formatDuration(minutes)}, plus
       que la session ({formatDuration(durationMinutes)}).
-    </p>
+    </Warning>
   )
 }
 

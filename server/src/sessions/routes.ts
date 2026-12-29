@@ -36,7 +36,7 @@ import type { NewSet, SessionChanges, SessionsStore, SetChanges, SetRow, StatusC
 // (see docs/design/server/sessions.md).
 
 // A link of a session or a set, as the endpoints return it.
-const Link = z.object({ id: z.string(), url: z.string() }).meta({ id: 'SessionLink' })
+export const Link = z.object({ id: z.string(), url: z.string() }).meta({ id: 'SessionLink' })
 
 // The application a session comes from, as the endpoints return it, and one a set comes from, with its artist.
 const ApplicationLink = z
@@ -70,6 +70,9 @@ export const SetBody = z
     soundcloudTrack: Link.nullable().meta({ description: "SoundCloud's id for the track, and the link it was resolved from" }),
     youtubeVideo: Link.nullable(),
     youtubeVideoOffsetMs: z.number().int().meta({ description: "Where the set's track starts in its video, in milliseconds: 0 when they're in sync, or when the set has no video" }),
+    youtubeBroadcast: Link.nullable().meta({
+      description: "The live created for the set on YouTube, from the admin pages, while it hasn't started as far as the server knows: it then becomes its video. Never public",
+    }),
     cover: z
       .string()
       .nullable()
@@ -123,7 +126,7 @@ export const SessionBody = z
   .meta({ id: 'Session' })
 export type SessionBody = z.infer<typeof SessionBody>
 
-const SessionResponse = z.object({ ok: z.literal(true), session: SessionBody })
+export const SessionResponse = z.object({ ok: z.literal(true), session: SessionBody })
 
 // A set's session, as what names the set gives it, e.g. an application's sets: its id, title and start.
 export const SessionReference = SessionBody.pick({ id: true, title: true, start: true })
@@ -230,7 +233,7 @@ const NewSessionConflictError = ConflictError.extend({
 }).meta({ id: 'NewSessionConflictError' })
 
 export const NO_SUCH_SESSION_ERROR: ApiError = { ok: false, error: NO_SUCH_SESSION }
-const NO_SUCH_SET: ApiError = { ok: false, error: 'No such set' }
+export const NO_SUCH_SET: ApiError = { ok: false, error: 'No such set' }
 
 // Why a request failed, and what's in the way, when it's about a session or a set, and which of the sets added with a
 // session it's about, if it's about one of them, and the one in the way, if that's another one of them.
@@ -281,6 +284,7 @@ function setBody(row: StoredSet): SetBody {
     soundcloudTrack: soundcloudTrackLink(row),
     youtubeVideo: link(row.youtubeVideoId, youtubeVideoUrl),
     youtubeVideoOffsetMs: row.youtubeVideoOffsetMs,
+    youtubeBroadcast: link(row.youtubeBroadcastId, youtubeVideoUrl),
     cover: setCover(row),
     applications: row.applications.map((application) => ({ ...applicationLink(application), artistId: application.artistId })),
     tracklist: row.tracklist,
@@ -731,15 +735,17 @@ export async function sessionsRoutes(app: FastifyInstance, { store, photos, reso
         summary: "Deletes a session, its flyer and its sets, which leave the radio's rotation, but not their performers",
         tags: ['Sessions'],
         params: ById,
-        response: { 200: Ok, 404: ApiError },
+        response: { 200: Ok, 404: ApiError, 409: ConflictError },
       },
     },
     async (request, reply) => {
-      const row = await store.delete(request.params.id)
-      if (!row) return reply.status(404).send(NO_SUCH_SESSION_ERROR)
-      // The session is gone either way.
-      await forgetPhoto(photos, request.log, row.flyerKey)
-      return { ok: true as const }
+      const deleteSession = async () => {
+        const row = await store.delete(request.params.id)
+        // The session is gone either way.
+        if (row) await forgetPhoto(photos, request.log, row.flyerKey)
+        return row
+      }
+      return savingAs(reply, NO_SUCH_SESSION_ERROR, deleteSession, () => ({ ok: true as const }))
     },
   )
 
@@ -963,7 +969,7 @@ export async function sessionsRoutes(app: FastifyInstance, { store, photos, reso
         summary: "Deletes a set, which leaves the radio's rotation, but not its performers, and returns its session, which this can make done",
         tags: ['Sessions'],
         params: ById,
-        response: { 200: SessionResponse, 404: ApiError },
+        response: { 200: SessionResponse, 404: ApiError, 409: ConflictError },
       },
     },
     async (request, reply) => {

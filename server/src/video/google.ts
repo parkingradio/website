@@ -30,7 +30,7 @@ const REFUSES_THE_TOKEN = 'invalid_grant'
 const ERROR_CODE = /^[A-Za-z_]{1,40}$/
 
 // The codes that refuse requests for now, rather than for good.
-const QUOTA_CODES = new Set(['quotaExceeded', 'dailyLimitExceeded', 'rateLimitExceeded', 'userRateLimitExceeded'])
+const QUOTA_CODES = new Set(['quotaExceeded', 'dailyLimitExceeded', 'rateLimitExceeded', 'userRateLimitExceeded', 'userRequestsExceedRateLimit'])
 
 // What Google's error codes mean, whatever was asked.
 const REASONS: Record<string, string> = {
@@ -41,6 +41,11 @@ const REASONS: Record<string, string> = {
   admin_policy_enforced: "The Google organization's settings don't allow this login",
   redirect_uri_mismatch: "The redirect address isn't one of the client's on Google Cloud",
   accessNotConfigured: "The YouTube Data API isn't enabled for the client's Google Cloud project",
+  liveStreamingNotEnabled: "The YouTube channel isn't allowed to stream live: see https://www.youtube.com/features",
+  livePermissionBlocked: "The YouTube channel can't stream live at this time: see https://www.youtube.com/features",
+  userBroadcastsExceedLimit: 'The YouTube channel has too many live or scheduled broadcasts: delete some in YouTube Studio',
+  invalidLatencyPreferenceOptions: "YouTube doesn't allow the broadcast's other settings with this latency",
+  liveBroadcastDeletionNotAllowed: "YouTube doesn't let this broadcast be deleted in its current state",
 }
 
 // A channel's handle, e.g. "@parkingdotradio", which can be in any script, as its `customUrl` gives it. One that doesn't
@@ -137,18 +142,18 @@ function parsedJson(text: string): unknown {
   }
 }
 
-type Sent = Pick<RequestInit, 'method' | 'body' | 'signal'> & { accessToken?: string }
+type Sent = Pick<RequestInit, 'method' | 'headers' | 'body' | 'signal'> & { accessToken?: string; timeoutMs?: number }
 
 // Sends a request, and gives its answer, as `schema` reads it. `reasons` says what error codes mean for this one. Only
 // YouTube's API is sent an `accessToken`, so what's refused with one is a YouTubeRefused.
-async function send<T>(url: string, { accessToken, signal, ...init }: Sent, schema: z.ZodType<T>, reasons: Record<string, string> = {}): Promise<T> {
-  const timeout = AbortSignal.timeout(REQUEST_TIMEOUT_MS)
+async function send<T>(url: string, { accessToken, signal, timeoutMs = REQUEST_TIMEOUT_MS, headers, ...init }: Sent, schema: z.ZodType<T>, reasons: Record<string, string> = {}): Promise<T> {
+  const timeout = AbortSignal.timeout(timeoutMs)
   const unreachable = (error: unknown): never => {
     throw new GoogleUnavailable(`Google cannot be reached: ${whyUnreachable(error)}`)
   }
   const response = await fetch(url, {
     ...init,
-    headers: accessToken ? { Authorization: `Bearer ${accessToken}` } : undefined,
+    headers: { ...headers, ...(accessToken && { Authorization: `Bearer ${accessToken}` }) },
     signal: signal ? AbortSignal.any([signal, timeout]) : timeout,
   }).catch(unreachable)
   const { status } = response
@@ -171,10 +176,18 @@ async function send<T>(url: string, { accessToken, signal, ...init }: Sent, sche
   return parsed.data
 }
 
-// Gets a resource of the YouTube Data API (https://developers.google.com/youtube/v3/docs), as `schema` reads it. Throws a
+// Gets a resource of the YouTube Data API (https://developers.google.com/youtube/v3/docs), or, with `insert`, adds it, or
+// deletes it, and gives YouTube's answer, as `schema` reads it, undefined when it's empty, as a deletion's is. Throws a
 // YouTubeRefused or a GoogleUnavailable.
-export function sendToYouTube<T>(accessToken: string, resource: string, query: Record<string, string>, schema: z.ZodType<T>, signal?: AbortSignal): Promise<T> {
-  return send(`${YOUTUBE_API}/${resource}?${new URLSearchParams(query)}`, { accessToken, signal }, schema)
+export function sendToYouTube<T>(
+  accessToken: string,
+  resource: string,
+  query: Record<string, string>,
+  schema: z.ZodType<T>,
+  { insert, ...options }: { insert?: object; method?: 'DELETE'; signal?: AbortSignal; timeoutMs?: number } = {},
+): Promise<T> {
+  const body = insert && { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(insert) }
+  return send(`${YOUTUBE_API}/${resource}?${new URLSearchParams(query)}`, { accessToken, ...body, ...options }, schema)
 }
 
 function tokens({ clientId, clientSecret }: GoogleClient, grant: Record<string, string>, reasons: Record<string, string>, signal?: AbortSignal) {

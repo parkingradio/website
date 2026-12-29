@@ -1,10 +1,11 @@
 # Video
 
-The server reads Parking Radio's YouTube channel to detect its lives, which take over the radio while they last (see
-[On air, in Radio](radio.md#on-air)), and those that are scheduled, which only the team sees, and lists its videos, so
-that a set can be given its video by picking it (see [The channel's videos](#the-channels-videos)). A set's video is
-its own link, which isn't checked against YouTube (see [Links, in Sessions](sessions.md#links)): only its thumbnail
-is, for the set's cover (see [Covers, in Sessions](sessions.md#covers)).
+The server reads Parking Radio's YouTube channel to detect its lives, which take over the radio while they last (see [On
+air, in Radio](radio.md#on-air)), and those that are scheduled, which only the team sees, and lists its videos, so that
+a set can be given its video by picking it (see [The channel's videos](#the-channels-videos)). It can also create a
+set's live there, whose video then becomes the set's on its own (see [Broadcasts](#broadcasts)). A set's video is its
+own link, which isn't checked against YouTube (see [Links, in Sessions](sessions.md#links)): only its thumbnail is, for
+the set's cover (see [Covers, in Sessions](sessions.md#covers)).
 
 ## Reading YouTube
 
@@ -12,10 +13,11 @@ The server reads the channel through the YouTube Data API, with [the channel's G
 login](#the-channels-google-login): until an admin connects it, no live is detected, and no video is listed. For the
 lives, it reads YouTube on its own, whether anything is asked for or not: about every 30 seconds, and right away when
 the login, or the client it's made with, is changed. Each of these reads is of the channel's 50 newest uploads, from
-which it takes the live and the scheduled lives (see [Lives](#lives)). The server keeps what it read in memory, and
-gives what it read last: requests never wait for these reads, except the team endpoints, for the first one since the
-server started. Until that one has ended, [`GET /api/on-air`](radio.md#get-apion-air) gives no live. The channel's
-videos are read apart, when they're asked for (see [The channel's videos](#the-channels-videos)).
+which it takes the live and the scheduled lives (see [Lives](#lives)), and of the sets' broadcasts (see
+[Broadcasts](#broadcasts)). The server keeps what it read in memory, and gives what it read last: requests never wait
+for these reads, except the team endpoints, for the first one since the server started. Until that one has ended,
+[`GET /api/on-air`](radio.md#get-apion-air) gives no live. The channel's videos are read apart, when they're asked for
+(see [The channel's videos](#the-channels-videos)).
 
 Only what YouTube says is public counts, for the lives, the scheduled lives and the videos. The login can also see the
 private and unlisted ones: the server leaves them out itself, whatever else YouTube says of them, so that they never
@@ -71,12 +73,104 @@ requests send (see [Times, in Conventions](README.md#conventions)), each with th
 gives the videos dated at or after `from` and before `to`. `from` alone gives those from then on, and `to` alone those
 before it.
 
+## Broadcasts
+
+A set's live can be created from the set's page on the admin pages, shortly before the set, rather than in OBS, which
+apps can't do: creating one publishes on the channel. It's a **broadcast** on YouTube, with a title and a description
+that the server suggests from what it knows (see [The title and the description](#the-title-and-the-description)), and
+that whoever runs the session then picks in OBS, among the existing ones.
+
+A broadcast isn't the set's video yet: until its live starts, the set only has it as its `youtubeBroadcast` (see
+[Sets, in Sessions](sessions.md#sets)), which only the team sees, and counts as having no video everywhere, e.g. for the
+public, the staff picks and the radio's rotation. Once YouTube says that it has started, whether it has ended since or
+not, and whatever its privacy, it becomes the set's `youtubeVideo`, whatever the set's status, and isn't its broadcast
+anymore. That doesn't count as changing the set. When another set has that video by then, which only a version of the
+server from before broadcasts can have given it, the set only loses its broadcast, which is logged.
+
+A set has a video or a broadcast, never both: a broadcast can only be created for a set that has neither, is planned,
+and whose session has a start. Only a version of the server from before broadcasts can leave both, which the set then
+gives, so that the broadcast can still be deleted.
+
+Nothing done on the site leaves a set's broadcast behind on YouTube, where the public would see it, and where whoever
+runs the session could pick it in OBS by mistake. That's why a set that has one can't be cancelled, for instance, until
+it's deleted (see [Rules, in Sessions](sessions.md#rules)), on YouTube too, from the set's page. It's only deleted while
+it hasn't started, so that a recording never is. When the server couldn't see it start, the set can be given its video
+by hand once it isn't planned anymore: before, that would make a live that hasn't started public.
+
+The server finds out that broadcasts have started with its reads of the lives, i.e. about 30 seconds later, or at the
+first read that succeeds once YouTube, or the server, is back. It asks YouTube about the sets' broadcasts by their ids,
+in the same request as the uploads, so that they're found however old they are, and cost nothing more. That request has
+at most 50 videos: the broadcasts come first, at most 25 of them, so that those that never start don't keep the lives
+from being detected, then the newest uploads. A broadcast that isn't among these uploads is never taken for the
+channel's live, nor for a scheduled one.
+
+The server never changes a broadcast on YouTube once it's created, other than to delete it. One that never starts, or
+that was deleted in YouTube Studio, stays its set's until it's deleted from the set's page.
+
+### The title and the description
+
+For a set of DJ Exemple's during a takeover:
+
+```
+DJ EXEMPLE | COLLECTIF FICTIF TAKEOVER @ parking.radio | 2026.12.23
+```
+
+The title has the names of the set's performers in upper case, in order, joined with " & ", then the session's title and
+" @ ", only for a takeover, then "parking.radio", and the day the session starts in Québec, even for a set played after
+midnight. It starts at the session's title, or at "parking.radio", once the set's performers are all deleted. It's never
+cut, so it can be longer than YouTube takes.
+
+The description has a section for each performer, in order, then one for the collective during a takeover, each with the
+name in upper case, then the address of each of the links of their profile, in the order of `LINK_SITES` in
+`server/src/artists/profile.ts`, or only the name when they have none. It ends with Parking Radio's, which is always the
+same (`PARKING_RADIO` in `server/src/video/broadcast-text.ts`):
+
+```
+DJ EXEMPLE
+• https://soundcloud.com/dj-exemple
+• https://instagram.com/dj.exemple
+
+COLLECTIF FICTIF
+• https://instagram.com/collectif.fictif
+• https://collectif-fictif.example
+
+PARKING
+• https://soundcloud.com/parkingdotradio
+• https://instagram.com/parking.radio
+• https://www.parking.radio
+
+contact@parking.radio
+```
+
+### Settings
+
+A broadcast is created with these, so that nothing changes in the studio. Two are chosen for each one, starting from
+what the server suggests (`BROADCAST_DEFAULTS` in `server/src/video/youtube.ts`):
+
+- **Latency:** `"normal"`, which is suggested, `"low"` or `"ultraLow"`. The lower it is, the shorter the delay between
+  the studio and the viewers, but the likelier the video is to stop for them. YouTube limits `"ultraLow"` to 1080p.
+- **DVR:** whether viewers can go back in it while it's live, which is suggested. YouTube's documentation doesn't
+  exclude it with any latency.
+
+The others are never chosen. They're together in the code (`BROADCAST_SETTINGS` in the same file), but for the privacy
+and the start:
+
+- **Privacy:** public when the server's environment is `production` (see [`GET /api/config`](README.md#get-apiconfig)),
+  and unlisted in any other. So the lives created from another environment are never on the radio, since only public
+  ones count.
+- **Start:** the session's, or a minute from then once that has passed, or is closer, since YouTube only takes one in
+  the future.
+- It starts on its own when OBS starts streaming to it, and ends on its own about a minute after OBS stops, without a
+  preview to go through first (YouTube's monitor stream).
+- Its category is Music, and it isn't made for kids.
+- It has no tags. Its cover is chosen in YouTube Studio.
+
 ## The channel's Google login
 
-The server reads the channel, and can act as it, e.g. to create a broadcast, which nothing does yet, with a login of the
-Google account that owns it. An admin connects the channel on the admin pages, which apps can't do: until then, there's
-no live, and the videos can't be listed. The channel's handle, e.g. `@parkingdotradio`, which RA's events link to (see
-[The event, in Publishing on RA](ra-publication.md#the-event)), is only known while it's connected.
+The server reads the channel, and acts as it to create broadcasts, with a login of the Google account that owns it. An
+admin connects the channel on the admin pages, which apps can't do: until then, there's no live, and the videos can't be
+listed. The channel's handle, e.g. `@parkingdotradio`, which RA's events link to (see [The event, in Publishing on
+RA](ra-publication.md#the-event)), is only known while it's connected.
 
 The login can stop working, e.g. because the server's access was removed in the Google account. YouTube can't be read
 then, until an admin connects the channel again: the reads of the lives fail (see [Reading YouTube](#reading-youtube)),
@@ -89,7 +183,7 @@ Whether the channel is live, and its scheduled lives, as the server last read th
 | Response field | Type | |
 |---|---|---|
 | `ok` | `true` | |
-| `connected` | boolean | Whether the channel is connected. Until it is, no live is detected. Also `true` when the login couldn't be loaded from the database to tell, which `error` then says |
+| `connected` | boolean | Whether the channel is connected. Until it is, no live is detected. Also `true` when the database couldn't be read to tell, which `error` then says |
 | `live` | object or null | The live, with its video's `id` and `title` on YouTube, and `startedAt`, when YouTube says it started, as [`GET /api/on-air`](radio.md#get-apion-air) gives it. Null when none is detected, e.g. while no read has succeeded, or once one has failed 5 minutes or more after the last that did (see [Reading YouTube](#reading-youtube)) |
 | `scheduled` | list of objects | The scheduled lives, each with its video's `id` and `title`, and `scheduledStart`, when it's scheduled to start, the soonest first. Empty when there are none |
 | `error` | string or null | Why the last read of the lives failed, or null when it succeeded, or while the channel isn't connected (see [Reading YouTube](#reading-youtube)). Only kept in memory, like the rest |
@@ -125,6 +219,74 @@ A video has:
 Fails with 400 like [`GET /api/admin/radio/soundcloud-tracks`](radio.md#get-apiadminradiosoundcloud-tracks). Fails
 with 503 until the channel is connected, or when the videos can't be read from YouTube.
 
+## `GET /api/admin/sets/:id/youtube-broadcast/draft`
+
+What the broadcast of a set would be (see [Broadcasts](#broadcasts)), before it's created.
+
+| Response field | Type | |
+|---|---|---|
+| `ok` | `true` | |
+| `title` | string | The title the server suggests, which can be longer than the 100 characters that YouTube takes |
+| `description` | string | The description it suggests |
+| `latency` | `"normal"`, `"low"` or `"ultraLow"` | The latency it suggests (see [Settings](#settings)) |
+| `dvr` | boolean | Whether it suggests that viewers can go back in it while it's live |
+| `withoutLinks` | list of strings | The names of the performers, in order, then of the takeover's collective, that have no links in their profile |
+
+Fails with 403 and 404, and with 409 for the same reasons as
+[`POST /api/admin/sets/:id/youtube-broadcast`](#post-apiadminsetsidyoutube-broadcast), but only checks that the channel
+is connected, without asking Google whether its login still works: so it never fails because of Google.
+
+## `POST /api/admin/sets/:id/youtube-broadcast`
+
+Creates a set's broadcast on YouTube, and gives it to the set (see [Broadcasts](#broadcasts)), which counts as changing
+the set (`updatedBy` and `updatedAt`).
+
+| Request field | Type | |
+|---|---|---|
+| `title` | string | Each run of spaces, tabs or line breaks becomes a single space, and it's trimmed, then from 1 to 100 characters, without `<` or `>`, which YouTube refuses |
+| `description` | string | Its line breaks become `\n`, and it's trimmed, then up to 5000 characters, without `<` or `>`, or `""` for none |
+| `latency` | `"normal"`, `"low"` or `"ultraLow"` | See [Settings](#settings) |
+| `dvr` | boolean | Whether viewers can go back in it while it's live |
+
+Responds like [`POST /api/admin/sessions/:id/sets`](sessions.md#post-apiadminsessionsidsets), with the set's session as
+it is then. Broadcasts are created and deleted one at a time, each once the set is checked, so that two requests about
+the same set don't both create one. YouTube is given 30 seconds to answer.
+
+Fails with:
+
+| Status | When |
+|---|---|
+| 400 | A field isn't valid, or YouTube refuses to create the broadcast, e.g. because it refuses the access token, or doesn't let the channel stream |
+| 403 | The set's session isn't assigned to the resident |
+| 404 | There's no such set |
+| 409 | The set isn't planned, has a video, or a broadcast already, or its session has no start. Or the channel isn't connected, or its login doesn't work anymore. `session` and `set` are null |
+| 503 | Google or YouTube can't be reached, refuses requests for now, or answers something unexpected, or YouTube says that the broadcast already exists. Or the broadcast was created, but couldn't be saved, e.g. because the set was deleted, or given a video, in the meantime: the error then has it, as `youtubeBroadcast`, with its `id` and `url` |
+
+A 4xx means that this request created nothing, nor has YouTube said that there's one already. After any other failure,
+no answer included, there can be a broadcast on YouTube.
+
+## `DELETE /api/admin/sets/:id/youtube-broadcast/:broadcastId`
+
+Deletes a set's broadcast, whose video's id is `broadcastId`, on YouTube, then takes it off the set (see
+[Broadcasts](#broadcasts)), which counts as changing the set. The server first asks YouTube whether it has started. One
+that YouTube doesn't have is only taken off the set, and logged as a warning, since it can also be one of a channel that
+was connected before. A set that has no broadcast anymore, e.g. since an earlier request deleted it, stays as it is.
+Responds like [`POST /api/admin/sessions/:id/sets`](sessions.md#post-apiadminsessionsidsets), with the session as it is
+then.
+
+Fails with:
+
+| Status | When |
+|---|---|
+| 400 | YouTube refuses to give the broadcast's status, or to delete it, e.g. because it refuses the access token |
+| 403 | The set's session isn't assigned to the resident |
+| 404 | There's no such set |
+| 409 | The set has another broadcast, or this one has become its video, e.g. since the page that asks was loaded. Or its live is starting, has started, or is over, as YouTube says: it's about to become the set's video. Or the channel isn't connected, or its login doesn't work anymore. `session` and `set` are null |
+| 503 | Google or YouTube can't be reached, refuses requests for now, or answers something unexpected |
+
+When it fails, whatever the reason, the set keeps its broadcast, even if YouTube has deleted it, e.g. when its answer
+was lost, or when the set couldn't be saved then: the request can be sent again.
+
 ## The login and its client
 
 [The channel's Google login](#the-channels-google-login) takes two things, both kept in the database rather than set
@@ -146,16 +308,17 @@ replaces its login, whether that still works or not.
 The login doesn't work anymore when Google refuses it, or when the client's ID isn't the one it was made with, since a
 login only works with its client. It's kept, so that it works again once the client is put back, for instance. The reads
 of the lives log why as an error, once until a read succeeds or the login or its client is changed, so that someone is
-alerted right away (see [Alerts](../../deployment.md#alerts)). YouTube refusing a request isn't the login not working: if
-it refused the access token, the next read of the lives uses a new one.
+alerted right away (see [Alerts](../../deployment.md#alerts)). YouTube refusing a request isn't the login not working:
+if it refused the access token, the reads of the lives have it replaced within about a minute.
 
 In development and in tests, `YOUTUBE_STAND_IN` has the server use stand-ins for YouTube and Google instead, so that
 nothing reaches them (see "YouTube" in the [README](../../../README.md#youtube)). Any client in the right format is
 accepted, and connecting skips Google's page, for a login that's always of Parking Radio's channel. Lives are simulated
 through endpoints that only exist with the stand-in, with videos of their own, or with a real YouTube video, so that the
-site can play it. The channel's videos are then a sample of Parking Radio's, `STAND_IN_VIDEOS` in
-`server/src/video/stand-in-videos.ts`, and the simulated lives that have started. Only the videos of `STAND_IN_VIDEOS`,
-which are real, have thumbnails (see [Covers, in Sessions](sessions.md#covers)).
+site can play it. A broadcast that's created is one of the scheduled lives, whatever its privacy. The channel's videos
+are then a sample of Parking Radio's, `STAND_IN_VIDEOS` in `server/src/video/stand-in-videos.ts`, and the simulated
+lives that have started. Only the videos of `STAND_IN_VIDEOS`, which are real, have thumbnails (see [Covers, in
+Sessions](sessions.md#covers)).
 
 ## Connecting
 

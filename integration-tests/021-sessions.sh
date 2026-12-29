@@ -428,7 +428,7 @@ expect_body_contains "{\"id\":\"${opening}\",\"performers\":[{\"id\":\"${brume}\
 expect_body_contains "{\"id\":\"${opening}\",\"performers\":[{\"id\":\"${brume}\",\"name\":\"Brume\"},{\"id\":\"${ana}\",\"name\":\"Ana\"}],\"durationMinutes\":60,\"performanceTypes\""
 expect_body_contains '"performanceTypes":["dj","live-performance"],"otherPerformanceType":"Synthé modulaire","genres":["ambient","techno"],"soundcloudTrack":null'
 # Without a cover: the stand-in for YouTube only has the thumbnails of its own videos.
-expect_body_contains '"youtubeVideo":{"id":"dQw4w9WgXcQ","url":"https://www.youtube.com/watch?v=dQw4w9WgXcQ"},"youtubeVideoOffsetMs":0,"cover":null'
+expect_body_contains '"youtubeVideo":{"id":"dQw4w9WgXcQ","url":"https://www.youtube.com/watch?v=dQw4w9WgXcQ"},"youtubeVideoOffsetMs":0,"youtubeBroadcast":null,"cover":null'
 expect_body_contains "\"createdBy\":\"${ADMIN_EMAIL}\",\"updatedBy\":null,\"updatedAt\":null,\"status\":\"planned\""
 expect_body_contains '"tracklist":["Brume - Brouillard","ID - ID","ID - ID"]'
 
@@ -688,7 +688,7 @@ expect_body_contains '"error":"A set without a video has a video offset of 0"'
 # One of the stand-in's videos, whose thumbnail it has, which is then the set's cover.
 json PATCH "${SETS}/${later}" '{"youtubeVideo":"fKOHZ10XrIQ","youtubeVideoOffsetMs":-4500}'
 expect_status 200
-expect_body_contains '"youtubeVideoOffsetMs":-4500,"cover":"https://i.ytimg.com/vi/fKOHZ10XrIQ/maxresdefault.jpg"'
+expect_body_contains '"youtubeVideoOffsetMs":-4500,"youtubeBroadcast":null,"cover":"https://i.ytimg.com/vi/fKOHZ10XrIQ/maxresdefault.jpg"'
 json PATCH "${SETS}/${later}" '{"youtubeVideoOffsetMs":86400001}'
 expect_status 400
 [ "$(sql "select youtube_video_offset_ms from sets where id = '${later}'")" = -4500 ] || fail "expected the set to keep its video offset"

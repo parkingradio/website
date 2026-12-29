@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { GoogleUnavailable } from './google.js'
+import { GoogleUnavailable, YouTubeRefused } from './google.js'
 import { youtube } from './youtube.js'
 
 const TOKEN = 'the-access-token'
@@ -51,7 +51,7 @@ describe('youtube', () => {
     it('reads the 50 newest uploads, then their videos, with two requests', async () => {
       answers(['dQw4w9WgXcQ', 'aBcDeFgHiJk'], [video('dQw4w9WgXcQ'), video('aBcDeFgHiJk')])
 
-      expect(await youtube.uploads(TOKEN, UPLOADS)).toEqual({ lives: [], scheduled: [] })
+      expect(await youtube.uploads(TOKEN, UPLOADS)).toEqual({ lives: [], scheduled: [], started: [] })
 
       const [uploads, videos] = urls()
       expect(uploads.pathname).toBe('/youtube/v3/playlistItems')
@@ -105,6 +105,7 @@ describe('youtube', () => {
           { id: 'scheduled01', title: 'Title of scheduled01', scheduledStart: new Date('2026-10-03T01:00:00Z') },
           { id: 'scheduled02', title: 'Title of scheduled02', scheduledStart: new Date('2026-10-02T01:00:00Z') },
         ],
+        started: [],
       })
     })
 
@@ -114,7 +115,7 @@ describe('youtube', () => {
         video('hiddenNext1', 'upcoming', { scheduledStartTime: '2026-10-02T01:00:00Z' }, privacyStatus),
       ]
       answers(['hiddenLive1', 'hiddenNext1'], hidden)
-      expect(await youtube.uploads(TOKEN, UPLOADS)).toEqual({ lives: [], scheduled: [] })
+      expect(await youtube.uploads(TOKEN, UPLOADS)).toEqual({ lives: [], scheduled: [], started: [] })
 
       const [live, scheduled] = [video('publicLive1', 'live', { actualStartTime: '2026-10-01T11:00:00Z' }), video('publicNext1', 'upcoming', { scheduledStartTime: '2026-10-03T01:00:00Z' })]
       answers(['hiddenLive1', 'hiddenNext1', 'publicLive1', 'publicNext1'], [...hidden, live, scheduled])
@@ -136,7 +137,7 @@ describe('youtube', () => {
     })
 
     it('is empty when the channel has no uploads, whether YouTube answers with none or with a 404, without asking for videos', async () => {
-      const none = { lives: [], scheduled: [] }
+      const none = { lives: [], scheduled: [], started: [] }
       answers([])
       expect(await youtube.uploads(TOKEN, UPLOADS)).toEqual(none)
 
@@ -150,6 +151,51 @@ describe('youtube', () => {
       youtubeAnswers(notFound('notFound'))
 
       await expect(youtube.uploads(TOKEN, UPLOADS)).rejects.toThrow('Google refused: notFound')
+    })
+
+    // The ids that the last request for videos asked for.
+    const asked = () => urls().at(-1)!.searchParams.get('id')!.split(',')
+
+    it("asks about the sets' broadcasts in the same request as the uploads, first, each once, within 50 videos", async () => {
+      const uploads = Array.from({ length: 50 }, (_, n) => `upload${String(n).padStart(5, '0')}`)
+      answers(uploads)
+
+      await youtube.uploads(TOKEN, UPLOADS, { pending: ['broadcast01', uploads[3]] })
+
+      expect(fetchMock).toHaveBeenCalledTimes(2)
+      expect(asked()).toEqual(['broadcast01', uploads[3], ...uploads.filter((id) => id !== uploads[3])].slice(0, 50))
+
+      // Even when the channel has no uploads.
+      answers([])
+      await youtube.uploads(TOKEN, UPLOADS, { pending: ['broadcast01'] })
+      expect(asked()).toEqual(['broadcast01'])
+    })
+
+    it('says which broadcasts have started, whatever their privacy, and even once they have ended', async () => {
+      const started = { actualStartTime: '2026-10-01T11:00:00Z' }
+      const videos = [
+        video('publicLive1', 'live', started),
+        video('unlistLive1', 'live', started, 'unlisted'),
+        // Nothing else of a private one is looked at.
+        { id: 'privateEnd1', status: { privacyStatus: 'private' }, liveStreamingDetails: { actualStartTime: '2026-10-01T08:00:00Z' } },
+        video('notStarted1', 'upcoming', { scheduledStartTime: '2026-10-02T01:00:00Z' }),
+        video('justUpload1', 'live', started),
+      ]
+      answers(['publicLive1', 'justUpload1'], videos)
+
+      const { started: found } = await youtube.uploads(TOKEN, UPLOADS, { pending: ['publicLive1', 'unlistLive1', 'privateEnd1', 'notStarted1', 'deletedOne1'] })
+
+      expect(found).toEqual(['publicLive1', 'unlistLive1', 'privateEnd1'])
+    })
+
+    it("never takes a broadcast that isn't among the uploads for the channel's live, nor for a scheduled one", async () => {
+      answers(['dQw4w9WgXcQ'], [
+        video('dQw4w9WgXcQ'),
+        video('broadcast01', 'live', { actualStartTime: '2026-10-01T11:00:00Z' }),
+        video('broadcast02', 'upcoming', { scheduledStartTime: '2026-10-02T01:00:00Z' }),
+      ])
+
+      expect(await youtube.uploads(TOKEN, UPLOADS, { pending: ['broadcast01', 'broadcast02'] })).toEqual({ lives: [], scheduled: [], started: ['broadcast01'] })
     })
 
     it.each([['too short', 'abc'], ['with characters ids do not have', 'dQw4w9WgX"Q'], ['not a string', 42]])(
@@ -175,7 +221,7 @@ describe('youtube', () => {
       )
       const stopping = new AbortController()
 
-      const reading = youtube.uploads(TOKEN, UPLOADS, stopping.signal)
+      const reading = youtube.uploads(TOKEN, UPLOADS, { signal: stopping.signal })
       stopping.abort()
 
       await expect(reading).rejects.toBeInstanceOf(GoogleUnavailable)
@@ -260,6 +306,97 @@ describe('youtube', () => {
     it("fails when a public video isn't as expected", async () => {
       answers([[idOf(1)]], [{ ...video(idOf(1)), snippet: { title: 'No date', liveBroadcastContent: 'none' } } as unknown as ReturnType<typeof video>])
       await expect(youtube.videos(TOKEN, UPLOADS)).rejects.toThrow('Google answered something unexpected: items.0.snippet.publishedAt')
+    })
+  })
+
+  describe('createBroadcast', () => {
+    const BROADCAST = { title: 'AURORE | parking.radio | 2026.10.01', description: 'AURORE', start: new Date('2026-10-02T01:00:00Z'), privacy: 'unlisted' as const, latency: 'ultraLow' as const, dvr: false }
+
+    it("creates it with what's chosen, and the settings that never are, in a single request, and gives its id", async () => {
+      youtubeAnswers(() => Response.json({ id: 'broadcast01' }))
+
+      expect(await youtube.createBroadcast(TOKEN, BROADCAST)).toBe('broadcast01')
+
+      expect(fetchMock).toHaveBeenCalledOnce()
+      const [url, init] = fetchMock.mock.calls[0]
+      expect(url).toBe('https://www.googleapis.com/youtube/v3/liveBroadcasts?part=snippet%2Cstatus%2CcontentDetails&fields=id')
+      expect(init.method).toBe('POST')
+      const headers = new Headers(init.headers)
+      expect([headers.get('authorization'), headers.get('content-type')]).toEqual([`Bearer ${TOKEN}`, 'application/json'])
+      expect(JSON.parse(init.body as string)).toEqual({
+        snippet: { title: BROADCAST.title, description: 'AURORE', scheduledStartTime: '2026-10-02T01:00:00.000Z', categoryId: '10' },
+        status: { privacyStatus: 'unlisted', selfDeclaredMadeForKids: false },
+        contentDetails: { latencyPreference: 'ultraLow', enableDvr: false, enableAutoStart: true, enableAutoStop: true, monitorStream: { enableMonitorStream: false } },
+      })
+    })
+
+    it("doesn't take an answer without its id for a refusal, since there can be a broadcast", async () => {
+      youtubeAnswers(() => Response.json({}))
+      await expect(youtube.createBroadcast(TOKEN, BROADCAST)).rejects.toBeInstanceOf(GoogleUnavailable)
+    })
+
+    it.each([
+      // There can be one, e.g. an earlier request's.
+      ['ALREADY_EXISTS', 409, GoogleUnavailable, 'YouTube says that this broadcast already exists'],
+      ['userRequestsExceedRateLimit', 403, GoogleUnavailable, 'Google refuses requests for now: userRequestsExceedRateLimit'],
+      ['invalidTitle', 400, YouTubeRefused, 'Google refused: invalidTitle'],
+    ])('only takes for a refusal what means that there is no broadcast: %s', async (reason, status, type, message) => {
+      youtubeAnswers(() => Response.json({ error: { code: status, errors: [{ reason }] } }, { status }))
+      const failure = youtube.createBroadcast(TOKEN, BROADCAST)
+      await expect(failure).rejects.toBeInstanceOf(type)
+      await expect(failure).rejects.toThrow(message)
+    })
+  })
+
+  describe('deleteBroadcast', () => {
+    const ID = 'broadcast01'
+    // Answers the request for the broadcast's status with `lifeCycleStatus`, or without a broadcast, and its deletion with
+    // `deletion`.
+    function answers(lifeCycleStatus: string | null, { deletion = () => new Response(null, { status: 204 }), snippet }: { deletion?: () => Response; snippet?: object } = {}) {
+      fetchMock.mockImplementation(async (_, { method }) => (method === 'DELETE' ? deletion() : Response.json(lifeCycleStatus ? { items: [{ status: { lifeCycleStatus }, snippet }] } : {})))
+    }
+    const requests = () => fetchMock.mock.calls.map(([url, { method = 'GET' }]) => `${method} ${decodeURIComponent(url.replace('https://www.googleapis.com/youtube/v3', ''))}`)
+    const ASKS = `GET /liveBroadcasts?part=snippet,status&id=${ID}&fields=items(snippet/actualStartTime,status/lifeCycleStatus)`
+
+    it.each(['created', 'ready', 'testStarting', 'testing', 'revoked'])("deletes one that's %s, once YouTube has said so", async (status) => {
+      answers(status)
+      expect(await youtube.deleteBroadcast(TOKEN, ID)).toBe('deleted')
+      expect(requests()).toEqual([ASKS, `DELETE /liveBroadcasts?id=${ID}`])
+      expect(new Headers(fetchMock.mock.calls[1][1].headers).get('authorization')).toBe(`Bearer ${TOKEN}`)
+    })
+
+    it.each(['liveStarting', 'live', 'complete'])("never deletes one whose live is starting, has started, or is over: %s", async (status) => {
+      answers(status)
+      expect(await youtube.deleteBroadcast(TOKEN, ID)).toBe('started')
+      expect(requests()).toEqual([ASKS])
+    })
+
+    it.each(['revoked', 'ready'])('never deletes one that has a start, whatever its status, e.g. once it was taken down: %s', async (status) => {
+      answers(status, { snippet: { actualStartTime: '2026-10-02T01:00:00Z' } })
+      expect(await youtube.deleteBroadcast(TOKEN, ID)).toBe('started')
+      expect(requests()).toEqual([ASKS])
+    })
+
+    it("doesn't delete one whose status it doesn't know", async () => {
+      answers('paused')
+      await expect(youtube.deleteBroadcast(TOKEN, ID)).rejects.toBeInstanceOf(GoogleUnavailable)
+      expect(requests()).toEqual([ASKS])
+    })
+
+    it("takes one that YouTube doesn't have for gone, at either request", async () => {
+      answers(null)
+      expect(await youtube.deleteBroadcast(TOKEN, ID)).toBe('gone')
+      expect(requests()).toEqual([ASKS])
+
+      answers('ready', { deletion: notFound('liveBroadcastNotFound') })
+      expect(await youtube.deleteBroadcast(TOKEN, ID)).toBe('gone')
+    })
+
+    it("fails when YouTube doesn't delete it, e.g. since it started in the meantime", async () => {
+      answers('ready', { deletion: () => Response.json({ error: { code: 403, errors: [{ reason: 'liveBroadcastDeletionNotAllowed' }] } }, { status: 403 }) })
+      const failure = youtube.deleteBroadcast(TOKEN, ID)
+      await expect(failure).rejects.toBeInstanceOf(YouTubeRefused)
+      await expect(failure).rejects.toThrow("YouTube doesn't let this broadcast be deleted in its current state")
     })
   })
 

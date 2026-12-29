@@ -5,11 +5,14 @@ import { pause } from '../core/pause.js'
 import { turns } from '../core/turns.js'
 import type { GoogleLogin } from './google-login.js'
 import { GoogleRefused, YouTubeTokenRefused } from './google.js'
+import type { SessionsStore } from '../sessions/store.js'
+import { MAX_PENDING } from './youtube.js'
 import type { Live, ScheduledLive, YouTube } from './youtube.js'
 
 // What the server reads from YouTube on its own: the channel's live and scheduled lives, about every 30 seconds, through
 // its Google login, and right away when that changes (see "Reading YouTube" in docs/design/server/video.md). It keeps what
-// it read in memory.
+// it read in memory. The same reads find out which of the sets' broadcasts have started, which are then saved as the sets'
+// videos (see "Broadcasts" there).
 
 export const READ_INTERVAL_MS = 30 * 1000
 // How long after the last read that succeeded a read that fails still goes on with the live it found, rather than
@@ -34,14 +37,19 @@ export type VideoReads = {
   stopped(): Promise<void>
 }
 
-type Options = { youtube: Pick<YouTube, 'uploads'>; login: Pick<GoogleLogin, 'accessToken'>; log: FastifyBaseLogger }
+type Options = {
+  youtube: Pick<YouTube, 'uploads'>
+  login: Pick<GoogleLogin, 'accessToken'>
+  sessions: Pick<SessionsStore, 'pendingBroadcasts' | 'startBroadcasts'>
+  log: FastifyBaseLogger
+}
 
 // The live that started last, if any.
 function latest(lives: Live[]): Live | null {
   return lives.reduce<Live | null>((found, live) => (found && found.startedAt >= live.startedAt ? found : live), null)
 }
 
-export function videoReads({ youtube, login, log }: Options): VideoReads {
+export function videoReads({ youtube, login, sessions, log }: Options): VideoReads {
   const stopping = new AbortController()
   // Reads are made one at a time, so that what's kept is always what the last one that started found.
   const inTurn = turns()
@@ -63,6 +71,19 @@ export function videoReads({ youtube, login, log }: Options): VideoReads {
     if (after) log.info({ videoId: after.id, startedAt: after.startedAt.toISOString() }, 'The YouTube channel is live')
   }
 
+  // Saves that `started`, sets' broadcasts, have started. When that fails, they're still the sets' broadcasts, so the next
+  // read finds them again.
+  async function saveStarted(started: string[]) {
+    try {
+      for (const { given, ...broadcast } of await sessions.startBroadcasts(started)) {
+        if (given) log.info(broadcast, "A set's broadcast has started, and is now its video")
+        else log.warn(broadcast, "A set's broadcast has started, but the set, or another one, has a video already: it's taken off the set")
+      }
+    } catch (error) {
+      log.error({ err: withoutValues(error) }, "Failed to save that sets' broadcasts have started")
+    }
+  }
+
   async function read() {
     const startedAt = Date.now()
     let token: string | undefined
@@ -70,15 +91,17 @@ export function videoReads({ youtube, login, log }: Options): VideoReads {
       const access = await login.accessToken(refused, stopping.signal)
       if (!access) return keep(null)
       token = access.token
-      const { lives, scheduled } = await youtube.uploads(token, access.uploadsPlaylistId, stopping.signal)
+      const pending = await sessions.pendingBroadcasts(MAX_PENDING)
+      const { lives, scheduled, started } = await youtube.uploads(token, access.uploadsPlaylistId, { pending, signal: stopping.signal })
       scheduled.sort((a, b) => a.scheduledStart.getTime() - b.scheduledStart.getTime())
       succeededAt = startedAt
       logged = null
       keep({ live: latest(lives), scheduled, error: null })
+      if (started.length > 0) await saveStarted(started)
     } catch (error) {
       if (stopping.signal.aborted) return
       if (error instanceof YouTubeTokenRefused) refused = token
-      const why = error instanceof DrizzleQueryError ? "The channel's Google login cannot be loaded right now" : errorMessage(error)
+      const why = error instanceof DrizzleQueryError ? 'The database cannot be read right now' : errorMessage(error)
       // An error, so that someone is alerted right away, but only once: the reads that follow fail the same way.
       if (error instanceof GoogleRefused && logged !== why) {
         log.error(error, "The YouTube channel's Google login doesn't work anymore")

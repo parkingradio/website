@@ -43,7 +43,7 @@ async function setUp(overrides: Partial<Google> = {}) {
   const google = { ...googleStandIn, ...overrides }
   const login = googleLogin({ google, store, siteOrigin: 'http://localhost:5173', log: app.log as FastifyBaseLogger })
   const youtube = youTubeStandIn()
-  const reads = videoReads({ youtube, login, log: app.log as FastifyBaseLogger })
+  const reads = videoReads({ youtube, login, sessions: { pendingBroadcasts: async () => [], startBroadcasts: async () => [] }, log: app.log as FastifyBaseLogger })
   await app.register(googleLoginRoutes, { login, reads })
 
   const send = async (method: 'GET' | 'PUT' | 'POST' | 'DELETE', url: string, payload?: object) => {

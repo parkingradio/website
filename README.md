@@ -141,6 +141,13 @@ curl -X POST http://localhost:3000/api/youtube-stand-in/live       # starts the 
 curl -X DELETE http://localhost:3000/api/youtube-stand-in/live     # ends the live
 ```
 
+A live created from a set's page is one of the scheduled ones. To start it rather than the soonest, give its video's id,
+which also works once the server has restarted, though the stand-in only keeps its lives in memory:
+
+```sh
+curl -X POST http://localhost:3000/api/youtube-stand-in/live -H 'Content-Type: application/json' -d '{"videoId":"…"}'
+```
+
 It also stands in for Google, for the channel's login: it accepts any OAuth client whose ID is in the right format, e.g.
 `stand-in.apps.googleusercontent.com`, and connecting comes straight back, without Google's page, always as Parking
 Radio's channel, `@parkingdotradio`. Entering a client with another ID once it's connected tries what happens when the

@@ -23,7 +23,7 @@ export function liveVideo(live: Live | null): z.infer<typeof LiveVideo> | null {
 const VideoLive = z
   .object({
     ok: z.literal(true),
-    connected: z.boolean().meta({ description: "Whether the channel is connected, with its Google login. Until it is, no live is detected. Also true when its login couldn't be loaded to tell, which `error` then says" }),
+    connected: z.boolean().meta({ description: "Whether the channel is connected, with its Google login. Until it is, no live is detected. Also true when the database couldn't be read to tell, which `error` then says" }),
     live: LiveVideo.nullable().meta({
       description: 'The live, or null when none is detected, e.g. while no read has succeeded, or once one has failed 5 minutes or more after the last that did',
     }),

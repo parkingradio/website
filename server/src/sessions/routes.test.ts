@@ -105,6 +105,7 @@ function newSet(sessionId: string, { performers: sent, applicationIds, ...set }:
     ...set,
     // The database's defaults.
     youtubeVideoOffsetMs: set.youtubeVideoOffsetMs ?? 0,
+    youtubeBroadcastId: null,
     tracklist: set.tracklist ?? [],
     sessionId,
     position,
@@ -217,6 +218,11 @@ const store: SessionsStore = {
     const set = session?.sets.find((set) => set.id === id)
     return set ? { set, session: session! } : null
   },
+  // Broadcasts are tested against a real database (see video/broadcasts.db.test.ts).
+  giveBroadcast: async () => null,
+  removeBroadcast: async () => null,
+  pendingBroadcasts: async () => [],
+  startBroadcasts: async () => [],
 }
 
 // Sessions' flyers, as the bucket would keep them.
@@ -1655,6 +1661,7 @@ describe('sessions routes', () => {
           youtubeVideo: { id: 'dQw4w9WgXcQ', url: 'https://www.youtube.com/watch?v=dQw4w9WgXcQ' },
           // Left out, in sync with its track.
           youtubeVideoOffsetMs: 0,
+          youtubeBroadcast: null,
           cover: 'https://i.ytimg.com/vi/dQw4w9WgXcQ/maxresdefault.jpg',
           applications: [],
           tracklist: ['Ana - Aube', 'ID - ID'],

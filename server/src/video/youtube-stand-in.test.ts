@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { STAND_IN_VIDEOS } from './stand-in-videos.js'
-import { PAGE_SIZE } from './youtube.js'
+import { BROADCAST_DEFAULTS, PAGE_SIZE } from './youtube.js'
 import { youTubeStandIn } from './youtube-stand-in.js'
 
 // The stand-in for YouTube (see "YouTube" in the README), which tests and developers drive.
@@ -12,7 +12,7 @@ const TOKEN = 'any-token'
 describe('the stand-in for YouTube', () => {
   it('schedules lives a day apart, each with a video of its own at the top of the uploads', async () => {
     const standIn = youTubeStandIn(() => NOW)
-    expect(await standIn.uploads(TOKEN, 'UU')).toEqual({ lives: [], scheduled: [] })
+    expect(await standIn.uploads(TOKEN, 'UU')).toEqual({ lives: [], scheduled: [], started: [] })
 
     const { id: first, title } = standIn.scheduleLive()
     const second = standIn.scheduleLive().id
@@ -42,7 +42,7 @@ describe('the stand-in for YouTube', () => {
 
     expect(standIn.endLive()).toBe(true)
     expect(standIn.endLive()).toBe(false)
-    expect(await standIn.uploads(TOKEN, 'UU')).toEqual({ lives: [], scheduled: [] })
+    expect(await standIn.uploads(TOKEN, 'UU')).toEqual({ lives: [], scheduled: [], started: [] })
   })
 
   it('starts a new live with a video it is given, rather than the one scheduled soonest, ending the one under way', async () => {
@@ -55,6 +55,35 @@ describe('the stand-in for YouTube', () => {
     expect(lives).toEqual([{ id: 'jfKfPfyJRdk', title: expect.any(String), startedAt: NOW }])
     expect(still.map(({ id }) => id)).toEqual([scheduled])
     expect(started).not.toBe('jfKfPfyJRdk')
+  })
+
+  it('has the broadcasts created for sets as scheduled lives, which start when their id is given, even once it has forgotten them', async () => {
+    const standIn = youTubeStandIn(() => NOW)
+    const soonest = standIn.scheduleLive().id
+    const start = new Date(NOW.getTime() + 2 * DAY_MS)
+    const id = await standIn.createBroadcast(TOKEN, { title: 'AURORE', description: '', start, privacy: 'unlisted', ...BROADCAST_DEFAULTS })
+    expect(id).toMatch(/^[A-Za-z0-9_-]{11}$/)
+    expect((await standIn.uploads(TOKEN, 'UU', { pending: [id] }))).toMatchObject({ scheduled: [{ id, title: 'AURORE', scheduledStart: start }, { id: soonest }], started: [] })
+
+    expect(standIn.startLive(id)).toEqual({ id, title: 'AURORE' })
+    expect(await standIn.uploads(TOKEN, 'UU', { pending: [id] })).toMatchObject({ lives: [{ id }], scheduled: [{ id: soonest }], started: [id] })
+
+    const restarted = youTubeStandIn(() => NOW)
+    restarted.startLive(id)
+    expect((await restarted.uploads(TOKEN, 'UU', { pending: [id] })).started).toEqual([id])
+  })
+
+  it("deletes a broadcast, which isn't scheduled anymore, but not once it has started, nor one it has forgotten", async () => {
+    const standIn = youTubeStandIn(() => NOW)
+    const create = () => standIn.createBroadcast(TOKEN, { title: 'AURORE', description: '', start: NOW, privacy: 'unlisted', ...BROADCAST_DEFAULTS })
+    const [deleted, started] = [await create(), await create()]
+    standIn.startLive(started)
+
+    expect(await standIn.deleteBroadcast(TOKEN, deleted)).toBe('deleted')
+    expect(await standIn.deleteBroadcast(TOKEN, deleted)).toBe('gone')
+    expect(await standIn.deleteBroadcast(TOKEN, started)).toBe('started')
+
+    expect(await standIn.uploads(TOKEN, 'UU')).toMatchObject({ lives: [{ id: started }], scheduled: [] })
   })
 
   it('puts a scheduled live at the top of the uploads once it starts, as YouTube does', async () => {
