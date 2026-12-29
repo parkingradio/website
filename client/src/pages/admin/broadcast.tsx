@@ -186,7 +186,6 @@ function BroadcastForm({ draft, onCancel, onCreate }: Omit<PanelProps, 'set'> & 
     ...(checkedDescription.error && { description: checkedDescription.error }),
   }
   const empty = { title: !title.trim(), day: !start.day, start: !start.time, description: !description.trim() }
-  const startHintId = useId()
 
   const { form, submit, busy, error, shown, leave } = useCheckedForm<'title' | 'day' | 'start' | 'description'>(errors, empty, () =>
     // There are values, since there are no errors by then.
@@ -207,7 +206,7 @@ function BroadcastForm({ draft, onCancel, onCreate }: Omit<PanelProps, 'set'> & 
           onBlur={leave('title')}
         />
       </Labeled>
-      <fieldset className="admin-fields" aria-describedby={startHintId} onBlur={leaving(leave('day', 'start'))}>
+      <fieldset className="admin-fields" onBlur={leaving(leave('day', 'start'))}>
         <legend>Début prévu</legend>
         <DayAndTime
           day={start.day}
@@ -217,9 +216,6 @@ function BroadcastForm({ draft, onCancel, onCreate }: Omit<PanelProps, 'set'> & 
           dayError={shown('day')}
           timeError={shown('start')}
         />
-        <p id={startHintId} className="admin-hint">
-          C'est l'heure annoncée sur YouTube. Le direct commencera dès que le stream sera lancé.
-        </p>
       </fieldset>
       <Labeled label="Description" error={shown('description')}>
         <textarea

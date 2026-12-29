@@ -896,7 +896,6 @@ describe("Creating a set's live on YouTube, from its page", () => {
     await openPanel({ [CREATE]: { ok: true, session: next({ youtubeBroadcast: BROADCAST }) } })
     expect(dayInput('Début prévu')).toHaveValue('2026-11-21')
     expect(shownTime(timeField('Début prévu'))).toBe('22 h 00')
-    expect(screen.getByRole('group', { name: 'Début prévu' })).toHaveAccessibleDescription(/^C'est l'heure annoncée sur YouTube\./)
 
     fireEvent.input(dayInput('Début prévu'), { target: { value: '2026-07-01' } })
     typeTime(timeField('Début prévu'), '21:30')

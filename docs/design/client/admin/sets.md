@@ -172,8 +172,7 @@ The panel loads the title, the description, the start and the settings that the 
   all filled in, which can be changed. They're checked as the admin forms are (see [Forms](layout.md#forms)): « Indiquez
   un titre. », « Le titre dépasse 100 caractères. », « La description dépasse 5000 caractères. » and « YouTube n'accepte
   ni « < » ni « > ». » « Début prévu » is read and checked as a session's start is (see [Times, in
-  Sessions](sessions.md#times)), but for the years it can be in, which only the server checks. Under it, « C'est l'heure
-  annoncée sur YouTube. Le direct commencera dès que le stream sera lancé. »
+  Sessions](sessions.md#times)), but for the years it can be in, which only the server checks.
 - « Réglages » (see [Settings, in Video](../../server/video.md#settings)), e.g. « Latence normale, DVR activé », folded
   behind "modifier" like a set's genres (see [A set's form, in Sessions](sessions.md#a-sets-form)), which gives the
   focus to the latency that's picked. Unfolded, it has « Latence », « normale », « faible » or « ultra-faible », as
