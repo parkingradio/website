@@ -1,5 +1,5 @@
 // The sizes of photos and flyers that the server makes and serves (see "Sizes" and "Public sizes" in
-// docs/design/server/images.md): their widths, names and keys. They're made by `makeSizes` in images.ts.
+// docs/design/server/images.md): their widths, names and keys. They're made by `makeSizes` in processing.ts.
 
 // The widths they're served at, in pixels: thumbnails, and pages where the image is the content.
 export const PHOTO_WIDTHS = [320, 1280] as const
@@ -12,7 +12,7 @@ export const SIZE_TYPE = 'image/webp'
 // `publicSizes` in photo-form.ts). It names how the size is made, and has to change when that does: sizes are only made
 // when they're missing, so the server would otherwise keep serving those already made, and their public URLs, which
 // browsers keep for good, have to change with what they serve. The server then makes every size again, under the new
-// name, when it starts (see artists/backfill.ts), and the sizes under the old name, which it never serves again, are left
+// name, when it starts (see images/backfill.ts), and the sizes under the old name, which it never serves again, are left
 // behind in the bucket: they have to be deleted by hand, by the end of their keys, once it has made the new ones, so the
 // new name mustn't end like the old one. Until then, deleting a photo leaves them behind.
 export function sizeName(width: PhotoWidth): string {

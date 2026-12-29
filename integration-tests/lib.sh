@@ -129,7 +129,7 @@ photos_on_disk() {
 }
 
 # sizes_on_disk [<folder>] -- how many sizes of photos the server keeps in a folder, like `photos_on_disk`, by the end of
-# their keys (see `sizeName` in server/src/artists/sizes.ts).
+# their keys (see `sizeName` in server/src/images/sizes.ts).
 sizes_on_disk() {
     _files_on_disk "${1:-artists}" | grep -cE '\.w[0-9]+\.v2\.webp$' || true
 }

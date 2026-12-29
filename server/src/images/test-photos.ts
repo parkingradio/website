@@ -13,7 +13,7 @@ import type { NewPhoto, Photos, SizedPhoto } from './store.js'
 // sizes under theirs, as the bucket would keep them, under keys named from their count, by `named`, e.g.
 // "artists/photo-1.jpg", counted from 1 again after `reset`, rather than made from their content, and deleted whether
 // or not something uses them: what the bucket and the database do with them is tested on them (see
-// artists/photos.db.test.ts).
+// images/photos.db.test.ts).
 export function memoryPhotos(named = (count: number) => `photo-${count}`) {
   const stored = new Map<string, Buffer>()
   let next = 0
@@ -79,7 +79,7 @@ export async function testImage(
 }
 
 // Watches sharp read images until the test ends, through `toBuffer` and `metadata`, the only calls of its that read them
-// (see images.ts): `most()` is how many it has read at once, at most.
+// (see processing.ts): `most()` is how many it has read at once, at most.
 export function watchDecoding() {
   type Reading = (...args: unknown[]) => Promise<unknown>
   const prototype = Object.getPrototypeOf(sharp()) as Record<'toBuffer' | 'metadata', Reading>
@@ -101,7 +101,7 @@ export function watchDecoding() {
 }
 
 // Images with and without a profile, 8-bit and 16-bit, by name, with the colour each one is, in sRGB, to check that
-// what's made from them keeps it (see `openPhoto` in images.ts): `testImage`'s colour, which `testImage` makes in
+// what's made from them keeps it (see `openPhoto` in processing.ts): `testImage`'s colour, which `testImage` makes in
 // Display P3, where it's about (212, 96, 59), and a grey whose profile has a gamma of 1.8, far enough from sRGB's that
 // it's another grey when the profile is ignored.
 export async function colourTestImages(): Promise<Record<string, { image: Buffer; colour: number[] }>> {

@@ -2,10 +2,12 @@ import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify'
 import multipart from '@fastify/multipart'
 import { z } from 'zod'
 import { ApiError, ById, Ok, Reference, Timestamp, Total, changesTo, firstIssue, zodRoutes } from '../api/schemas.js'
-import { PhotoForm, PublicSizes, photoRoute, publicSizeRoute, publicSizes, readImageForm, readProfileForm, sendPhoto, sendPublicSize } from '../artists/photo-form.js'
-import { ArtistLinks, Country, PhotoFile } from '../artists/profile.js'
-import { EmailTaken, PHOTO_ERRORS, forgetPhoto, storePhoto } from '../artists/store.js'
-import type { NewPhoto, Photos } from '../artists/store.js'
+import { PhotoForm, PublicSizes, photoRoute, publicSizeRoute, publicSizes, readImageForm, readProfileForm, sendPhoto, sendPublicSize } from '../images/photo-form.js'
+import { ArtistLinks, Country } from '../artists/profile.js'
+import { PhotoFile } from '../images/rules.js'
+import { EmailTaken } from '../artists/store.js'
+import { PHOTO_ERRORS, forgetPhoto, storePhoto } from '../images/store.js'
+import type { NewPhoto, Photos } from '../images/store.js'
 import { AdminCollectiveProfile } from './profile.js'
 import type { CollectiveProfile } from './profile.js'
 import { ConflictError, conflictBody } from '../sessions/routes.js'
@@ -228,7 +230,7 @@ export async function collectivesRoutes(app: FastifyInstance, { store, photos }:
     {
       config: { access: 'staff', tool: null },
       schema: {
-        summary: 'Gives a collective a photo, or replaces its photo, which is deleted, and changes nothing else',
+        summary: 'Gives a collective a photo, or replaces its photo, which is deleted if no other collective has it, and changes nothing else',
         tags: ['Collectives'],
         params: ById,
         multipart: PhotoForm,
@@ -248,7 +250,7 @@ export async function collectivesRoutes(app: FastifyInstance, { store, photos }:
       config: { access: 'staff', tool: { title: "Retirer la photo d'un collectif" } },
       schema: {
         operationId: 'delete_collective_photo',
-        summary: "Removes a collective's photo, which is deleted, and changes nothing else",
+        summary: "Removes a collective's photo, which is deleted if no other collective has it, and changes nothing else",
         tags: ['Collectives'],
         params: ById,
         response: { 200: CollectiveResponse, 404: ApiError },
@@ -264,7 +266,7 @@ export async function collectivesRoutes(app: FastifyInstance, { store, photos }:
       schema: {
         operationId: 'delete_collective',
         summary:
-          "Deletes a collective, its photo and its applications, but not its members. Fails while it has takeovers, one of which the error names: give them another collective, or another type, first",
+          "Deletes a collective, its photo if no other collective has it, and its applications, but not its members. Fails while it has takeovers, one of which the error names: give them another collective, or another type, first",
         tags: ['Collectives'],
         params: ById,
         response: { 200: Ok, 404: ApiError, 409: ConflictError },

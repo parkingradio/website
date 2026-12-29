@@ -23,7 +23,7 @@ export type PrivateFiles = {
 export function privateBucket(where: typeof config.privateFiles): PrivateFiles {
   if ('bucket' in where) {
     // A request that stalls fails rather than holding up what waits for it, e.g. the making of the sizes that photos
-    // don't have, one photo after another (see artists/backfill.ts), which would otherwise stall for good: when
+    // don't have, one photo after another (see images/backfill.ts), which would otherwise stall for good: when
     // connecting, waiting for the response, or reading it without anything coming for a while, though a large file can
     // take longer in all.
     const s3 = new S3Client({
@@ -68,7 +68,7 @@ export function privateBucket(where: typeof config.privateFiles): PrivateFiles {
   const file = (key: string) => path.join(where.directory, key)
   return {
     // Written next to where it goes, then moved there, so that it's never read half-written, as S3 never shows it, e.g. a
-    // size, which is then taken as made (see artists/backfill.ts).
+    // size, which is then taken as made (see images/backfill.ts).
     async put(key, body) {
       await mkdir(path.dirname(file(key)), { recursive: true })
       const written = `${file(key)}.${randomUUID()}.tmp`

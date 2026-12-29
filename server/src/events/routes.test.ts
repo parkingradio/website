@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import Fastify from 'fastify'
 import { useZodSchemas } from '../api/schemas.js'
-import type { Photos } from '../artists/store.js'
+import type { Photos } from '../images/store.js'
 import { calendarRoutes } from './calendar.js'
 import { eventsRoutes } from './routes.js'
 import type { EventsStore } from './store.js'

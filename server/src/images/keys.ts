@@ -3,7 +3,7 @@ import { and, inArray, sql } from 'drizzle-orm'
 import type { SQL } from 'drizzle-orm'
 import type { AnyPgColumn } from 'drizzle-orm/pg-core'
 import type { Queryable } from '../db/connection.js'
-import type { PhotoType } from './profile.js'
+import type { PhotoType } from './rules.js'
 
 // The keys that photos and flyers are stored under (see `Photos` in store.ts), and the names their public URLs are
 // named after (see `publicSizes` in photo-form.ts).

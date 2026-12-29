@@ -16,14 +16,16 @@ import { testDatabase } from '../db/test-database.js'
 import type { TestDatabase } from '../db/test-database.js'
 import { sessionsStore } from '../sessions/store.js'
 import type { PhotoFolder } from './keys.js'
-import { AdminArtistProfile } from './profile.js'
 import { PHOTO_WIDTHS, sizeKey } from './sizes.js'
-import { artistsStore, completeSizes, forgetPhoto, privatePhotos, validateProfile, withSizes } from './store.js'
+import { completeSizes, forgetPhoto, privatePhotos, withSizes } from './store.js'
 import type { NewPhoto, SizedPhoto } from './store.js'
 import { keptFiles, testImage } from './test-photos.js'
+import { AdminArtistProfile } from '../artists/profile.js'
+import { artistsStore } from '../artists/store.js'
+import { validateProfile } from '../api/validate-profile.js'
 
 // Photos and flyers are stored once, however many artists, collectives or sessions have them, and deleted once none has
-// them anymore, never from under one that starts using them (see `Photos` in artists/store.ts).
+// them anymore, never from under one that starts using them (see `Photos` in images/store.ts).
 
 let database: TestDatabase
 let directory: string

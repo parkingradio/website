@@ -1,7 +1,7 @@
 import { and, eq, exists, gte, inArray, isNotNull, lt, not, sql } from 'drizzle-orm'
 import type { AnyColumn, SQL } from 'drizzle-orm'
 import { RECENT_PAST_EVENTS } from '../api/formats.js'
-import { keyNamed } from '../artists/keys.js'
+import { keyNamed } from '../images/keys.js'
 import type { Queryable } from '../db/connection.js'
 import { collectiveMembers, sessions, setPerformers, sets } from '../db/schema.js'
 import { isUuid } from '../db/uuid.js'
@@ -56,7 +56,7 @@ export type EventsStore = {
   list(range: { from?: Date; to?: Date; now: Date }): Promise<{ upcoming: StoredSession[]; past: StoredSession[] }>
   // The events of the calendar feed, those that end after `since`, a year back, in any order.
   feed(since: Date): Promise<StoredSession[]>
-  // The key of the flyer named `name` (see `photoName` in artists/keys.ts) that an event has, or null when none has it.
+  // The key of the flyer named `name` (see `photoName` in images/keys.ts) that an event has, or null when none has it.
   getFlyer(name: string): Promise<string | null>
   // The public sets that match `filter` (see `setsWhere` in sessions/store.ts), each with its event, the most recent event
   // first.

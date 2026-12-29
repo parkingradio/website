@@ -2,7 +2,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vites
 import Fastify from 'fastify'
 import { eq, inArray, sql } from 'drizzle-orm'
 import { useZodSchemas } from '../api/schemas.js'
-import { NO_PHOTOS } from '../artists/test-photos.js'
+import { NO_PHOTOS } from '../images/test-photos.js'
 import { sessions, sets } from '../db/schema.js'
 import { testDatabase } from '../db/test-database.js'
 import type { TestDatabase } from '../db/test-database.js'

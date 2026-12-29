@@ -2,11 +2,14 @@ import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify'
 import multipart from '@fastify/multipart'
 import { z } from 'zod'
 import { ApiError, ById, Ok, Reference, Timestamp, Total, changesTo, firstIssue, zodRoutes } from '../api/schemas.js'
-import { PhotoForm, PublicSizes, photoRoute, publicSizeRoute, publicSizes, readImageForm, readProfileForm, sendPhoto, sendPublicSize } from './photo-form.js'
-import { AdminArtistProfile, ArtistLinks, Country, GenreId, PhotoFile } from './profile.js'
+import { PhotoForm, PublicSizes, photoRoute, publicSizeRoute, publicSizes, readImageForm, readProfileForm, sendPhoto, sendPublicSize } from '../images/photo-form.js'
+import { PhotoFile } from '../images/rules.js'
+import { PHOTO_ERRORS, forgetPhoto, storePhoto } from '../images/store.js'
+import type { NewPhoto, Photos } from '../images/store.js'
+import { AdminArtistProfile, ArtistLinks, Country, GenreId } from './profile.js'
 import type { Profile } from './profile.js'
-import { EmailTaken, PHOTO_ERRORS, forgetPhoto, storePhoto } from './store.js'
-import type { ArtistRow, ArtistsStore, NewPhoto, Photos, StoredArtist } from './store.js'
+import { EmailTaken } from './store.js'
+import type { ArtistRow, ArtistsStore, StoredArtist } from './store.js'
 
 // The admin pages' side of artists: adding, viewing, changing and deleting them, and the public profiles of the artists
 // who are public (see docs/design/server/artists.md).
@@ -231,7 +234,7 @@ export async function artistsRoutes(app: FastifyInstance, { store, photos }: Art
     {
       config: { access: 'staff', tool: null },
       schema: {
-        summary: "Gives an artist a photo, or replaces their photo, which is deleted, and changes nothing else",
+        summary: "Gives an artist a photo, or replaces their photo, which is deleted if no other artist has it, and changes nothing else",
         tags: ['Artists'],
         params: ById,
         multipart: PhotoForm,
@@ -251,7 +254,7 @@ export async function artistsRoutes(app: FastifyInstance, { store, photos }: Art
       config: { access: 'staff', tool: { title: "Retirer la photo d'un artiste" } },
       schema: {
         operationId: 'delete_artist_photo',
-        summary: "Removes an artist's photo, which is deleted, and changes nothing else",
+        summary: "Removes an artist's photo, which is deleted if no other artist has it, and changes nothing else",
         tags: ['Artists'],
         params: ById,
         response: { 200: ArtistResponse, 404: ApiError },
@@ -266,7 +269,7 @@ export async function artistsRoutes(app: FastifyInstance, { store, photos }: Art
       config: { access: 'staff', tool: { title: 'Supprimer un artiste' } },
       schema: {
         operationId: 'delete_artist',
-        summary: 'Deletes an artist, their photo and their applications, and takes them out of their collectives and their sets',
+        summary: 'Deletes an artist, their photo if no other artist has it, and their applications, and takes them out of their collectives and their sets',
         tags: ['Artists'],
         params: ById,
         response: { 200: Ok, 404: ApiError },
