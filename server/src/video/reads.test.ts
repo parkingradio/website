@@ -3,7 +3,7 @@ import { DrizzleQueryError } from 'drizzle-orm'
 import pino from 'pino'
 import type { FastifyBaseLogger } from 'fastify'
 import type { GoogleLogin } from './google-login.js'
-import { GoogleRefused, GoogleUnavailable, YouTubeRefused } from './google.js'
+import { GoogleRefused, GoogleUnavailable, YouTubeRefused, YouTubeTokenRefused } from './google.js'
 import { LIVE_KEPT_FOR_MS, READ_INTERVAL_MS, videoReads } from './reads.js'
 import type { Uploads, YouTube } from './youtube.js'
 
@@ -181,7 +181,7 @@ describe('reading YouTube', () => {
   })
 
   it.each([
-    { what: 'the access token, and has the login replace it', refusal: new YouTubeRefused('YouTube refused the access token', undefined, true), replaced: TOKEN },
+    { what: 'the access token, and has the login replace it', refusal: new YouTubeTokenRefused('YouTube refused the access token'), replaced: TOKEN },
     { what: 'a request for another reason, and keeps the token', refusal: new YouTubeRefused('Google refused: forbidden', 'forbidden'), replaced: undefined },
   ])('only logs a warning when YouTube refuses $what', async ({ refusal, replaced }) => {
     const { reads, uploads, accessToken, logged } = setUp()

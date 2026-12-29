@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { GoogleRefused, GoogleUnavailable, YouTubeRefused, google } from './google.js'
+import { GoogleRefused, GoogleUnavailable, YouTubeRefused, YouTubeTokenRefused, google } from './google.js'
 
 const NOW = Date.parse('2026-12-27T12:00:00Z')
 const CLIENT = { clientId: '123-abc.apps.googleusercontent.com', clientSecret: 'the-client-secret' }
@@ -153,6 +153,7 @@ describe('google', () => {
       ["answers something that isn't JSON", () => new Response('the-access-token'), 'Google answered something unexpected: the answer'],
       ["gives a token that can't be sent", () => Response.json({ ...TOKENS, access_token: 'the-access-token\n' }), 'Google answered something unexpected: access_token'],
       ["can't be reached", () => Promise.reject(new TypeError('fetch failed', { cause: new Error('getaddrinfo ENOTFOUND') })), 'Google cannot be reached: getaddrinfo ENOTFOUND'],
+      ['breaks off its answer', () => new Response(new ReadableStream({ start: (body) => body.error(new TypeError('terminated', { cause: new Error('other side closed') })) })), 'Google cannot be reached: other side closed'],
     ])("says nothing of the login when Google %s, without quoting it", async (_, answer, message) => {
       fetchMock.mockImplementation(async () => answer())
 
@@ -232,7 +233,7 @@ describe('google', () => {
       const error = await failure(google.channel('the-access-token'))
       expect(error).toBeInstanceOf(type)
       expect(error.message).toBe(message)
-      expect(error).not.toMatchObject({ tokenRefused: true })
+      expect(error).not.toBeInstanceOf(YouTubeTokenRefused)
     })
 
     it.each([
@@ -242,9 +243,9 @@ describe('google', () => {
       fetchMock.mockImplementation(async () => answer())
 
       const error = await failure(google.channel('the-access-token'))
-      expect(error).toBeInstanceOf(YouTubeRefused)
+      expect(error).toBeInstanceOf(YouTubeTokenRefused)
       expect(error).not.toBeInstanceOf(GoogleRefused)
-      expect(error).toMatchObject({ message: 'YouTube refused the access token', tokenRefused: true })
+      expect(error.message).toBe('YouTube refused the access token')
     })
   })
 })

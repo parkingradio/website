@@ -4,7 +4,7 @@ import { errorMessage, withoutValues } from '../api/errors.js'
 import { pause } from '../core/pause.js'
 import { turns } from '../core/turns.js'
 import type { GoogleLogin } from './google-login.js'
-import { GoogleRefused, YouTubeRefused } from './google.js'
+import { GoogleRefused, YouTubeTokenRefused } from './google.js'
 import type { Live, ScheduledLive, YouTube } from './youtube.js'
 
 // What the server reads from YouTube on its own: the channel's live and scheduled lives, about every 30 seconds, through
@@ -77,7 +77,7 @@ export function videoReads({ youtube, login, log }: Options): VideoReads {
       keep({ live: latest(lives), scheduled, error: null })
     } catch (error) {
       if (stopping.signal.aborted) return
-      if (error instanceof YouTubeRefused && error.tokenRefused) refused = token
+      if (error instanceof YouTubeTokenRefused) refused = token
       const why = error instanceof DrizzleQueryError ? "The channel's Google login cannot be loaded right now" : errorMessage(error)
       // An error, so that someone is alerted right away, but only once: the reads that follow fail the same way.
       if (error instanceof GoogleRefused && logged !== why) {

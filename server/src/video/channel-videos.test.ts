@@ -9,7 +9,7 @@ import { storedSession, storedSet } from '../sessions/test-rows.js'
 import { VIDEOS_KEPT_FOR_MS, channelVideosRoutes } from './channel-videos.js'
 import type { YouTubeLogin } from './google-login-store.js'
 import type { GoogleLogin } from './google-login.js'
-import { GoogleRefused, GoogleUnavailable, YouTubeRefused } from './google.js'
+import { GoogleRefused, GoogleUnavailable, YouTubeTokenRefused } from './google.js'
 import type { ChannelVideo, YouTube } from './youtube.js'
 
 // The YouTube channel's videos, with the sets they're linked to (see "The channel's videos" in
@@ -179,7 +179,7 @@ describe("the YouTube channel's videos", () => {
     expect(failures()).toEqual([40, 40, 50])
 
     accessToken.mockResolvedValue({ token: 'the-access-token', uploadsPlaylistId: LOGIN.uploadsPlaylistId })
-    videos.mockRejectedValue(new YouTubeRefused('YouTube refused the access token', undefined, true))
+    videos.mockRejectedValue(new YouTubeTokenRefused('YouTube refused the access token'))
     vi.setSystemTime(NOW + 3 * VIDEOS_KEPT_FOR_MS)
     await list(app)
     expect(failures()).toEqual([40, 40, 50, 50])

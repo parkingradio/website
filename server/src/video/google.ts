@@ -88,17 +88,18 @@ export class GoogleRefused extends Error {
 }
 
 // YouTube refused a request sent with an access token, for good, giving `code` for it, if any. It isn't a GoogleRefused,
-// since it doesn't mean that the login ended: `tokenRefused` is whether it's the token that it refused, which has to be
-// replaced.
+// since it doesn't mean that the login ended.
 export class YouTubeRefused extends Error {
   constructor(
     message: string,
     readonly code?: string,
-    readonly tokenRefused = false,
   ) {
     super(message)
   }
 }
+
+// It's the access token that YouTube refused, which has to be replaced.
+export class YouTubeTokenRefused extends YouTubeRefused {}
 
 // Google can't be reached, refuses requests for now, or answered something unexpected, which says nothing of what it was
 // sent.
@@ -152,7 +153,7 @@ async function send<T>(url: string, { accessToken, signal, ...init }: Sent, sche
   }).catch(unreachable)
   const { status } = response
   // From the status alone, so that the token is replaced whatever the answer, even one that can't be read.
-  if (accessToken && status === 401) throw new YouTubeRefused('YouTube refused the access token', undefined, true)
+  if (accessToken && status === 401) throw new YouTubeTokenRefused('YouTube refused the access token')
 
   const answer = parsedJson(await response.text().catch(unreachable))
   if (!response.ok) {

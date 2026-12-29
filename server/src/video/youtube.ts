@@ -7,8 +7,7 @@ import { YouTubeRefused, sendToYouTube } from './google.js'
 // access token of its Google login (see docs/design/server/video.md). Each request costs a unit of the daily quota. And
 // whether YouTube has a video's thumbnail, which it's asked without the API (see `hasThumbnail`).
 //
-// YouTube's answers are checked against these schemas rather than trusted, and anything unexpected fails the request with
-// an error that names the fields that were wrong.
+// YouTube's answers are checked against these schemas rather than trusted.
 const REQUEST_TIMEOUT_MS = 10_000
 
 const VideoId = z.string().regex(YOUTUBE_VIDEO_ID)
@@ -62,8 +61,8 @@ export type Uploads = { lives: Live[]; scheduled: ScheduledLive[] }
 export type ChannelVideo = { id: string; title: string; publishedAt: Date; liveStartedAt: Date | null }
 
 export type YouTube = {
-  // The public lives among the PAGE_SIZE newest videos of an uploads playlist. Throws a YouTubeRefused, e.g. when
-  // YouTube refuses the token, or a GoogleUnavailable, e.g. when YouTube can't be reached, refuses requests for now, or
+  // The public lives among the PAGE_SIZE newest videos of an uploads playlist. Throws a YouTubeRefused, e.g. a
+  // YouTubeTokenRefused, or a GoogleUnavailable, e.g. when YouTube can't be reached, refuses requests for now, or
   // gives a video's id that isn't one. `signal` cuts the requests short, besides their timeout.
   uploads(token: string, uploadsPlaylistId: string, signal?: AbortSignal): Promise<Uploads>
   // Every public video of an uploads playlist, but the lives that are only scheduled, page after page. Throws like
