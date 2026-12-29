@@ -89,8 +89,8 @@ export const googleClient = pgTable(
   (table) => [check('google_client_single_row', sql`${table.id} = 1`)],
 )
 
-// The Google login with which the server reads the YouTube channel. There is only ever one row, and none while the
-// channel isn't connected.
+// The Google login with which the server reads the YouTube channel, and acts as it. There is only ever one row, and
+// none while the channel isn't connected.
 export const youtubeLogin = pgTable(
   'youtube_login',
   {

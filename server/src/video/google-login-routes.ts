@@ -6,8 +6,8 @@ import type { GoogleLogin } from './google-login.js'
 import { GoogleRefused, GoogleUnavailable, YouTubeRefused } from './google.js'
 import type { VideoReads } from './reads.js'
 
-// The Google login with which the server reads the YouTube channel, and the OAuth client it's made with (see "The login
-// and its client" in docs/design/server/video.md).
+// The Google login with which the server reads the YouTube channel, and acts as it, and the OAuth client it's made with
+// (see "The login and its client" in docs/design/server/video.md).
 
 const CLIENT_ID = /^[A-Za-z0-9-]+\.apps\.googleusercontent\.com$/
 const ClientRequest = z.object({
@@ -32,7 +32,7 @@ const GoogleLoginResponse = z
         handle: z.string().nullable().meta({ description: "The channel's handle when it was connected, e.g. @parkingdotradio, or null when it had none" }),
         connectedBy: z.string(),
         connectedAt: Timestamp,
-        error: z.string().nullable().meta({ description: "Why the last read of YouTube through it failed, e.g. because it doesn't work anymore, or null" }),
+        error: z.string().nullable().meta({ description: "Why the last read of the lives through it failed, e.g. because it doesn't work anymore, or null" }),
       })
       .nullable()
       .meta({ description: "The login, or null while the channel isn't connected" }),
@@ -79,7 +79,7 @@ export async function googleLoginRoutes(app: FastifyInstance, { login, reads }: 
     {
       config: { access: 'admin', tool: null },
       schema: {
-        summary: "The YouTube channel's Google login, and why it doesn't work, if it doesn't, and the OAuth client it's made with",
+        summary: "The YouTube channel's Google login, why the last read of the lives through it failed, if it did, and the OAuth client it's made with",
         tags: ['Video'],
         response: { 200: GoogleLoginResponse },
       },

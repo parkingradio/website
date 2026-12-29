@@ -59,7 +59,8 @@ export function videoReads({ youtube, login, sessions, log }: Options): VideoRea
   let succeededAt = 0
   // The access token that YouTube refused last, which the login then replaces.
   let refused: string | undefined
-  // Why the login doesn't work anymore, once it was logged, so that it's only logged again once it has worked, or changed.
+  // Why the login doesn't work anymore, once it was logged, so that it's only logged again once it has worked, or changed,
+  // or the reason has.
   let logged: string | null = null
 
   // Keeps what a read found, and logs a live that starts being detected, or stops.

@@ -305,9 +305,9 @@ replaces its login, whether that still works or not.
 
 The login doesn't work anymore when Google refuses it, or when the client's ID isn't the one it was made with, since a
 login only works with its client. It's kept, so that it works again once the client is put back, for instance. The reads
-of the lives log why as an error, once until a read succeeds or the login or its client is changed, so that someone is
-alerted right away (see [Alerts](../../deployment.md#alerts)). YouTube refusing a request isn't the login not working:
-if it refused the access token, the reads of the lives have it replaced within about a minute.
+of the lives log why as an error, once until a read succeeds, the reason changes, or the login or its client is changed,
+so that someone is alerted right away (see [Alerts](../../deployment.md#alerts)). YouTube refusing a request isn't the
+login not working: if it refused the access token, the reads of the lives have it replaced within about a minute.
 
 In development and in tests, `YOUTUBE_STAND_IN` has the server use stand-ins for YouTube and Google instead, so that
 nothing reaches them (see "YouTube" in the [README](../../../README.md#youtube)). Lives are then simulated, through
@@ -330,9 +330,9 @@ privacy.
    [`DELETE /api/admin/video/google-login`](#delete-apiadminvideogoogle-login)): the server's access to the account of
    the one that isn't kept, when it's another one, lasts until it's removed there.
 
-The `state` is random, lasts 15 minutes, and only works for the admin it was given to, so that no one can have an admin
-connect someone else's account by sending them a link. The code is exchanged with PKCE
-([RFC 7636](https://www.rfc-editor.org/rfc/rfc7636)).
+The `state` is random, and lasts 15 minutes, or until the server restarts, since it's only kept in memory. It only works
+for the admin it was given to, so that no one can have an admin connect someone else's account by sending them a link.
+The code is exchanged with PKCE ([RFC 7636](https://www.rfc-editor.org/rfc/rfc7636)).
 
 Saving the client, connecting, disconnecting and getting access tokens are done one at a time.
 
@@ -388,11 +388,11 @@ Connects the channel (see [Connecting](#connecting)), reads the lives, and respo
 fails: connecting then starts again from
 [`POST /api/admin/video/google-login/start`](#post-apiadminvideogoogle-loginstart).
 
-Fails with 400 (`state` isn't one that was given to this admin in the last 15 minutes, or was already used, the client's
-ID changed since, Google refuses the code or the client, or gives no refresh token, the scope wasn't allowed, YouTube
-refuses to give the account's channel, e.g. because its API isn't enabled for the client's Google Cloud project, the
-account has no channel, or its channel isn't the one already connected) or 503 (Google or YouTube can't be reached, or
-refuses requests for now).
+Fails with 400 (`state` isn't one that was given to this admin in the last 15 minutes, was given before the server
+restarted, or was already used, the client's ID changed since, Google refuses the code or the client, or gives no
+refresh token, the scope wasn't allowed, YouTube refuses to give the account's channel, e.g. because its API isn't
+enabled for the client's Google Cloud project, the account has no channel, or its channel isn't the one already
+connected) or 503 (Google or YouTube can't be reached, or refuses requests for now).
 
 ## `DELETE /api/admin/video/google-login`
 

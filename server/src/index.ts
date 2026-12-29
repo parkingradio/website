@@ -74,7 +74,7 @@ const rotationTrackReads = trackReads({ store: rotation, soundcloud, log: app.lo
 // And for the reads of YouTube, or its stand-in (see video/youtube-stand-in.ts), for the lives.
 const youtubeStandIn = config.youtubeStandIn ? youTubeStandIn() : null
 const youtubeClient = youtubeStandIn ?? youtube
-// The channel's Google login, which it's read through, with Google, or its stand-in.
+// The channel's Google login, with which it's read, and sets' lives are created, with Google, or its stand-in.
 const youtubeLogin = googleLogin({
   google: config.youtubeStandIn ? googleStandIn : google,
   store: googleLoginStore(db),
