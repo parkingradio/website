@@ -6,6 +6,7 @@ import { useApi } from '../../api/use-api'
 import type { Loaded } from '../../api/use-api'
 import { STATUSES, checkSet, performersApplications, setFormValues, setsWithSession, videoOffsetText } from '../../session-fields'
 import type { Session, SessionStatus, SetWithSession } from '../../session-fields'
+import { SetYouTube } from './broadcast'
 import { Button, ToggleButton } from './button'
 import {
   MISSING,
@@ -80,6 +81,9 @@ const cantRestore = (set: SetWithSession): string | null => (set.session.status 
 const NEEDS_LINKS = 'Il faut une piste SoundCloud et une vidéo YouTube pour faire du set un ℗pick.'
 // Why `set` can't be made a staff pick, if it can't, or null when it is one, since it can always be un-picked.
 const cantPickSet = (set: SetWithSession): string | null => (set.staffPick || (set.soundcloudTrack && set.youtubeVideo) ? null : NEEDS_LINKS)
+
+// What taking the live created for a set off it asks to confirm (see "Broadcasts" in docs/design/server/video.md).
+const CONFIRM_REMOVING_BROADCAST = "Retirer ce direct du set\u00a0? Il restera sur YouTube\u00a0: s'il ne servira pas, supprimez-le dans YouTube Studio."
 
 // What unlisting a set asks to confirm (see "Unlisted sets" in docs/design/server/sessions.md).
 const CONFIRM_UNLISTING = "Unlister ce set\u00a0? Il n'apparaîtra plus publiquement sur le site, mais restera sur SoundCloud et YouTube."
@@ -357,23 +361,30 @@ function SetListNavigation({ id, set }: { id: string; set: SetWithSession | unde
   )
 }
 
-// The one form open on a set's page, if any: the set's, or the panel that moves it to another session.
-type OpenForm = 'set' | 'move' | null
+// The one form open on a set's page, if any: the set's, the panel that moves it to another session, or the one that creates
+// its live on YouTube.
+type OpenForm = 'set' | 'move' | 'broadcast' | null
 
 function LoadedSet({ loaded }: { loaded: SetWithSession }) {
-  // Its session as the server answered the last change, with the set as that change left it, which replaces the one
-  // loaded, and which says when its sets then add up to more than it, until another change is saved.
+  // The set as it was loaded, or as the last change left it.
+  const [set, setSet] = useState(loaded)
+  // Its session as the server answered the last change, which says when its sets then add up to more than it, until another
+  // change is saved.
   const [answered, setAnswered] = useState<Session | null>(null)
-  const set = answered ? setsWithSession(answered).find((each) => each.id === loaded.id)! : loaded
+  const showAnswered = (session: Session) => {
+    setAnswered(session)
+    setSet(setsWithSession(session).find((each) => each.id === loaded.id)!)
+  }
   // The session it left once it's moved to another one, until another change is saved, or a form opens.
   const [left, setLeft] = useState<Session | null>(null)
   const [open, setOpen] = useState<OpenForm>(null)
   const [busy, setBusy] = useState(false)
-  // Why its status couldn't be changed, why whether it's a staff pick, or unlisted, couldn't be, and why it couldn't be
-  // deleted.
+  // Why its status couldn't be changed, why whether it's a staff pick, or unlisted, couldn't be, why its live couldn't be
+  // taken off it, and why it couldn't be deleted.
   const [statusError, setStatusError] = useState<ReactNode>(null)
   const [staffPickError, setStaffPickError] = useState<ReactNode>(null)
   const [unlistedError, setUnlistedError] = useState<ReactNode>(null)
+  const [removeError, setRemoveError] = useState<ReactNode>(null)
   const [deleteError, setDeleteError] = useState<ReactNode>(null)
   const notTheirs = useNotTheirs()(set.session)
   // Only staff and admins choose the staff picks, whatever the session (see "Staff picks" in docs/design/server/sessions.md).
@@ -394,6 +405,7 @@ function LoadedSet({ loaded }: { loaded: SetWithSession }) {
     setStatusError(null)
     setStaffPickError(null)
     setUnlistedError(null)
+    setRemoveError(null)
     setDeleteError(null)
     setLeft(null)
   }
@@ -409,7 +421,7 @@ function LoadedSet({ loaded }: { loaded: SetWithSession }) {
     clearMessages()
     const result = await send()
     setBusy(false)
-    if (result.ok) setAnswered(result.session)
+    if (result.ok) showAnswered(result.session)
     else setError(failure(what, result))
   }
 
@@ -422,6 +434,11 @@ function LoadedSet({ loaded }: { loaded: SetWithSession }) {
   const changeUnlisted = (unlisted: boolean) => {
     if (unlisted && !window.confirm(CONFIRM_UNLISTING)) return
     change(() => api.PUT('/api/admin/sets/{id}/unlisted', { params, body: { unlisted } }), setUnlistedError, "La visibilité sur le site n'a pas pu être changée")
+  }
+
+  const removeBroadcast = () => {
+    if (!window.confirm(CONFIRM_REMOVING_BROADCAST)) return
+    change(() => api.DELETE('/api/admin/sets/{id}/youtube-broadcast', { params }), setRemoveError, "Le direct n'a pas pu être retiré")
   }
 
   const remove = async () => {
@@ -491,7 +508,7 @@ function LoadedSet({ loaded }: { loaded: SetWithSession }) {
           set={set}
           onCancel={closeMove}
           onMoved={({ session, previousSession }) => {
-            setAnswered(session)
+            showAnswered(session)
             setLeft(previousSession)
             closeMove()
           }}
@@ -504,7 +521,7 @@ function LoadedSet({ loaded }: { loaded: SetWithSession }) {
           set={set}
           onCancel={closeEdit}
           onSaved={(session) => {
-            if (session) setAnswered(session)
+            if (session) showAnswered(session)
             closeEdit()
           }}
         />
@@ -515,7 +532,31 @@ function LoadedSet({ loaded }: { loaded: SetWithSession }) {
               modifier
             </Button>
           </div>
-          <SetRecord set={set} name={name} />
+          <SetRecord
+            set={set}
+            name={name}
+            youtube={
+              <SetYouTube
+                set={set}
+                open={open === 'broadcast'}
+                onOpen={() => openForm('broadcast')}
+                onClose={() => setOpen(null)}
+                onSaved={(session) => {
+                  showAnswered(session)
+                  setOpen(null)
+                }}
+                onReloaded={(reloaded) => {
+                  setSet(reloaded)
+                  // The live was created all the same.
+                  if (reloaded.youtubeVideo || reloaded.youtubeBroadcast) setOpen(null)
+                }}
+                onRemove={removeBroadcast}
+                removeError={removeError}
+                busy={busy}
+                notTheirs={notTheirs}
+              />
+            }
+          />
         </>
       )}
 
@@ -542,6 +583,7 @@ function SetEditForm({ set, onCancel, onSaved }: { set: SetWithSession; onCancel
       takeover={takeover}
       setId={set.id}
       status={set.status}
+      hasBroadcast={set.youtubeBroadcast !== null}
       submitLabel="enregistrer"
       onCancel={onCancel}
       onSubmit={async (fields) => {
@@ -561,16 +603,8 @@ function SetEditForm({ set, onCancel, onSaved }: { set: SetWithSession; onCancel
   return takeover ? <WithTakeover id={takeover.id}>{form}</WithTakeover> : form(null)
 }
 
-// A set's details, under its `name`.
-function SetRecord({ set, name }: { set: SetWithSession; name: string }) {
-  const recording = (link: { url: string } | null) =>
-    link ? (
-      <a href={link.url} target="_blank" rel="noreferrer">
-        {link.url}
-      </a>
-    ) : (
-      MISSING
-    )
+// A set's details, under its `name`, with what `youtube` shows of its video, or its live.
+function SetRecord({ set, name, youtube }: { set: SetWithSession; name: string; youtube: ReactNode }) {
   // Each application, after its artist, in the order of the performers (see "Applications" in
   // docs/design/server/sessions.md).
   const applications = set.performers.flatMap((performer) =>
@@ -593,9 +627,17 @@ function SetRecord({ set, name }: { set: SetWithSession; name: string }) {
       <dt>Genres</dt>
       <dd>{genreNames(set.genres)}</dd>
       <dt>SoundCloud</dt>
-      <dd>{recording(set.soundcloudTrack)}</dd>
+      <dd>
+        {set.soundcloudTrack ? (
+          <a href={set.soundcloudTrack.url} target="_blank" rel="noreferrer">
+            {set.soundcloudTrack.url}
+          </a>
+        ) : (
+          MISSING
+        )}
+      </dd>
       <dt>YouTube</dt>
-      <dd>{recording(set.youtubeVideo)}</dd>
+      <dd>{youtube}</dd>
       <dt>Décalage de la vidéo</dt>
       <dd>{set.youtubeVideo ? <>{videoOffsetText(set.youtubeVideoOffsetMs) || '0'}&nbsp;s</> : MISSING}</dd>
       <dt>Pochette</dt>
@@ -617,12 +659,14 @@ const Tracks = ({ tracks }: { tracks: string[] }) => (
   </ul>
 )
 
-// What deleting a set deletes, and what stays of what it has: its artists and its applications.
+// What deleting a set deletes, and what stays of what it has: its artists and its applications, and the live created for it
+// on YouTube, which its video isn't yet.
 function deleteText(set: SetWithSession): string {
   // What stays of `count` things, as `one` or `many` of them.
   const of = (count: number, one: string, many: string) => (count === 0 ? [] : [count === 1 ? one : many])
   const stay = [...of(set.performers.length, 'son artiste', 'ses artistes'), ...of(set.applications.length, 'sa candidature', 'ses candidatures')]
-  const deleted = 'Le set sera supprimé pour de bon.'
-  if (stay.length === 0) return deleted
-  return `${deleted} ${capitalized(stay.join(' et '))} ${set.performers.length + set.applications.length > 1 ? 'restent' : 'reste'}.`
+  const sentences = ['Le set sera supprimé pour de bon.']
+  if (stay.length > 0) sentences.push(`${capitalized(stay.join(' et '))} ${set.performers.length + set.applications.length > 1 ? 'restent' : 'reste'}.`)
+  if (set.youtubeBroadcast) sentences.push('Son direct restera sur YouTube\u00a0: supprimez-le dans YouTube Studio.')
+  return sentences.join(' ')
 }

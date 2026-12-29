@@ -8,6 +8,7 @@ import { Button } from './button'
 import { raEventName } from './describe'
 import { failure } from './session-errors'
 import { useEveryRaEvent } from './use-every-ra-event'
+import { Warning } from './warning'
 
 // A session's event on Resident Advisor, on its page, named once it's read from RA (see "A session's page" in
 // docs/design/client/admin/sessions.md). While it has none, it's created by publishing it with the bookmarklet (see
@@ -28,10 +29,7 @@ export function SessionRaEvent({ event, start }: { event: RaEventLink; start: st
         {found ? raEventName(found) : event.url}
       </a>
       {found && start !== null && quebecDay(found.start) !== quebecDay(start) && (
-        <p className="admin-notice admin-warning" role="status">
-          {/* With U+FE0E, so that phones don't draw it as a colored emoji. */}
-          {'\u26a0\ufe0e'} L'événement RA n'a pas lieu le jour de la session.
-        </p>
+        <Warning>L'événement RA n'a pas lieu le jour de la session.</Warning>
       )}
     </>
   )

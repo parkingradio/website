@@ -78,7 +78,8 @@ then shows:
   - "Prestation": its performance types.
   - "Genres": its genres.
   - "SoundCloud" and "YouTube": its track and its video, each linking to it, showing its address, or "-" when it has
-    none.
+    none. While the set has no video, "YouTube" also has the live created for it, or what creates one (see
+    [Creating its live on YouTube](#creating-its-live-on-youtube)).
   - "Décalage de la vidéo": where its track starts in its video, in seconds, e.g. "4,5 s", or "-4,5 s" when the video
     starts after the track (see [Links, in Sessions](../../server/sessions.md#links)), or "-" when it has no video.
   - "Pochette": its cover (see [Covers, in Sessions](../../server/sessions.md#covers)), in 16:9, or "-" when it has
@@ -92,7 +93,8 @@ then shows:
 - "Supprimer": deletes the set for good, after confirming, then shows the list as "← sets" does when the page goes
   through it (see [Going through the list](#going-through-the-list)), or else its session's page, e.g. when it was opened
   from there. Its artists, and the applications it comes from, stay, which the page says of those it has, e.g. « Le set
-  sera supprimé pour de bon. Ses artistes et ses candidatures restent. ».
+  sera supprimé pour de bon. Ses artistes et ses candidatures restent. ». For a set with a live created on YouTube that
+  isn't its video yet, it adds « Son direct restera sur YouTube : supprimez-le dans YouTube Studio. »
 
 Once a change is saved that leaves the set's session with sets that add up to more than it, e.g. a longer set, the page
 warns of it at the top of "Session", above its session (see [Warnings](layout.md#warnings)), naming the session and
@@ -102,11 +104,12 @@ saved.
 
 A resident only changes the sets of the sessions they're assigned to (see
 [Assignees](../../server/sessions.md#assignees)). On the page of another session's set, they can't use its status's
-buttons, "unlisté", "déplacer", "modifier" or « supprimer le set », which say « Les résidents ne peuvent modifier que
-les sessions qui leur sont attribuées. » (see [Controls that can't be used](layout.md#controls-that-cant-be-used)).
+buttons, "unlisté", "déplacer", "modifier", « créer le direct », « retirer » or « supprimer le set », which say « Les
+résidents ne peuvent modifier que les sessions qui leur sont attribuées. » (see [Controls that can't be
+used](layout.md#controls-that-cant-be-used)).
 
-Only one form is open at a time on a set's page, the set's or the panel that moves it: opening one closes the other,
-losing what wasn't saved.
+Only one form is open at a time on a set's page, the set's, the panel that moves it, or the one that creates its live on
+YouTube: opening one closes the other, losing what wasn't saved.
 
 What's in the way of a change is named, and linked to, as [Errors, in Sessions](sessions.md#errors) says, the set's own
 session included, since a set's page isn't its session's.
@@ -133,6 +136,52 @@ Once the set is moved, the page shows it in the session it went to, its title in
 "Session" that says which session it left, linking to it, until a form opens, or another change is saved, and the focus
 goes back to "déplacer".
 
+### Creating its live on YouTube
+
+While a set has no video, its live can be created on YouTube from its page, shortly before it's played, rather than in
+OBS, where it's then picked among the existing ones (see [Broadcasts, in Video](../../server/video.md#broadcasts)). It
+all happens in "YouTube", among the set's details:
+
+- **Without a live**, « créer le direct » follows the "-", and opens a panel under it. It can't be used for a set that
+  isn't "planifié", saying « Seul un set planifié peut avoir un direct. », nor while its session has no date, saying « La
+  session n'a pas de date. » (see [Controls that can't be used](layout.md#controls-that-cant-be-used)).
+- **With one that hasn't started, as far as the server knows**, it links to it, showing its address, followed by
+  « retirer ». Under it, « Pas encore commencé. Dans OBS, choisissez-le sous « Select Existing Broadcast ». Il deviendra
+  la vidéo du set une fois commencé. » For a set that's "annulé" or "joué", a warning is there instead (see
+  [Warnings](layout.md#warnings)). "annulé": « ⚠ Ce direct n'a pas commencé. S'il ne servira pas, supprimez-le dans
+  YouTube Studio, puis retirez-le du set. » "joué": « ⚠ Le site n'a pas vu ce direct commencer. Vérifiez dans YouTube
+  Studio s'il a eu lieu. », since the server may only have been unable to read YouTube meanwhile.
+- **Once it has started**, it's the set's video, and shows as one. A page that was open before shows it once it's loaded
+  again.
+
+The panel loads the title and the description that the server suggests, and says when it can't, « Le direct n'a pas pu
+être préparé : … ». It has:
+
+- « Le direct sera visible sur YouTube dès sa création. Sa pochette se choisit ensuite dans YouTube Studio. »
+- When some of the performers, or the takeover's collective, have no links in their profile, a warning that names them,
+  each linking to their page, in a new tab so that the panel isn't left, e.g. « ⚠ Aucun lien sur le site pour Aurore et
+  Haute Rive. Ajoutez-les à leur profil, puis rouvrez ce formulaire. », or « à son profil » for a single one. Residents
+  can't change profiles, so for them, it ends with « Demandez à l'équipe de les ajouter à leur profil, puis rouvrez ce
+  formulaire. »
+- « Titre », on one line, which gets the focus once it's there, and « Description », both filled in, which can be changed.
+  They're checked as the admin forms are (see [Forms](layout.md#forms)): « Indiquez un titre. », « Le titre dépasse 100
+  caractères. », « La description dépasse 5000 caractères. » and « YouTube n'accepte ni « < » ni « > ». »
+- « créer le direct », which creates it, without confirming, then closes the panel, shows the live, and gives the focus to
+  its link, and "annuler", which closes the panel, and gives the focus back to « créer le direct ».
+
+When it fails, whatever the reason, the page loads the set again first, since the live can have been created all the
+same, e.g. by a first request whose answer was lost. If the set then has a live, or a video, the page shows it as if it
+had just been created. Otherwise the page shows the set as it is then, the panel stays open, with what was typed, and
+says why, « Le direct n'a pas pu être
+créé : … ». Unless it's sure that nothing was created (see
+[`POST /api/admin/sets/:id/youtube-broadcast`](../../server/video.md#post-apiadminsetsidyoutube-broadcast)), it adds « Il
+a peut-être été créé quand même : attendez une minute, puis rechargez la page. S'il n'y est toujours pas, mais qu'il est
+dans YouTube Studio, supprimez-le là-bas avant de réessayer. »
+
+« retirer » takes the live off the set, after confirming: « Retirer ce direct du set ? Il restera sur YouTube : s'il ne
+servira pas, supprimez-le dans YouTube Studio. » The focus then goes to « créer le direct ». When it can't be taken off,
+the page says why under it, « Le direct n'a pas pu être retiré : … ».
+
 ## Going through the list
 
 Above a set's title, "← sets" leads back to the list, and « ← précédente » and « suivante → » go through it (see
@@ -147,6 +196,9 @@ place of « précédente » and « suivante ».
   `PUT /api/admin/sets/:id/unlisted`, `PATCH /api/admin/sets/:id` and `DELETE /api/admin/sets/:id`, for a set's page.
 - `GET /api/admin/sessions`, in the panel that moves the set to another session, each time it opens, and
   `PUT /api/admin/sets/:id/session`, to move it.
+- `GET /api/admin/sets/:id/youtube-broadcast/draft`, each time the panel that creates its live opens,
+  `POST /api/admin/sets/:id/youtube-broadcast`, to create it, then `GET /api/admin/sets/:id` when that fails, and
+  `DELETE /api/admin/sets/:id/youtube-broadcast`, for « retirer ».
 - `GET /api/admin/artists`, `GET /api/admin/applications`, `GET /api/admin/radio/soundcloud-tracks` and
   `GET /api/admin/video/youtube-videos`, in the set's form, and `GET /api/admin/collectives/:id`, for a takeover's set,
   each time the form opens, as on a session's page (see [Endpoints, in Sessions](sessions.md#endpoints)).

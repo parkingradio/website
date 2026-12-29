@@ -332,6 +332,9 @@ export function enumerate(items: string[]): string {
   return items.length > 1 ? `${items.slice(0, -1).join(', ')} et ${items.at(-1)}` : (items[0] ?? '')
 }
 
+// Names one after the other, e.g. "Séjours et Airbnb", or their parts, e.g. for names that are links.
+export const namesFormat = new Intl.ListFormat('fr', { type: 'conjunction' })
+
 // What deleting an artist or a collective named `name` deletes with them: their photo if they have one, and their
 // applications, by how many there are (`count`), unless it's known that there are none, e.g. "Aurore, sa photo et ses
 // candidatures (2)".

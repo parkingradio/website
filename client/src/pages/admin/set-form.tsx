@@ -54,6 +54,9 @@ type SetFormProps = {
   here?: string | null
   // The set's status, which a new one has as planned.
   status?: SessionStatus
+  // Whether the set has a live created on YouTube that isn't its video yet, which giving it a video takes off it (see
+  // "Broadcasts" in docs/design/server/video.md).
+  hasBroadcast?: boolean
   submitLabel: string
   // Sends the set's fields, which `form` has, and returns the error, if it failed.
   onSubmit: (fields: SetFields, form: SetFormValues) => Promise<ReactNode | null>
@@ -70,6 +73,7 @@ export function SetForm({
   setId,
   here = null,
   status = 'planned',
+  hasBroadcast = false,
   submitLabel,
   onSubmit,
   onCancel,
@@ -205,6 +209,8 @@ export function SetForm({
           besideError={shown('videoOffset')}
         />
       )}
+
+      {hasBroadcast && <p className="admin-hint">Choisir une vidéo retirera du set le direct créé, qui restera sur YouTube.</p>}
 
       <TracklistField tracklist={form.tracklist} onChange={(tracklist) => update({ tracklist })} error={shown('tracklist')} onLeave={leave('tracklist')} />
 

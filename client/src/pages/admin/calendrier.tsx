@@ -5,7 +5,7 @@ import { gridDays, monthOf, quebecDayAndTime, shiftMonth } from '../../quebec-ti
 import { Button } from './button'
 import { useTabShownCount } from '../../api/use-tab-shown'
 import { useReportConflicts } from './conflict-count'
-import { ANNOUNCED_LABELS, SESSION_STATUS_LABELS, formatMonth } from './describe'
+import { ANNOUNCED_LABELS, SESSION_STATUS_LABELS, formatMonth, namesFormat } from './describe'
 import { useQueryParams } from './list'
 import { useBroughtIntoView } from './use-brought-into-view'
 import { ChosenDay } from './calendrier/day'
@@ -111,9 +111,6 @@ function useConflicts(version: number) {
     unapprove: async (id: string) => settle(await api.DELETE('/api/admin/calendar/conflicts/{id}/approval', { params: { path: { id } } })),
   }
 }
-
-// The feeds whose read failed, by their names, e.g. « « Séjours » et « Airbnb » ».
-const namesFormat = new Intl.ListFormat('fr', { type: 'conjunction' })
 
 // Whether the feeds are being read again, what screen readers are told about it, and why the request failed, if it did.
 type FeedsRefresh = { reading: boolean; said: string; error: string | null }

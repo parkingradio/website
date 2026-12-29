@@ -1,5 +1,6 @@
 import type { Page } from '@playwright/test'
-import { test, expect, admin, logIn, openAdminMenu, radioPlayer } from './fixtures.ts'
+import { test, expect, admin, logIn, openAdminMenu, own, radioPlayer } from './fixtures.ts'
+import type { Schemas } from './fixtures.ts'
 
 // The lives of the stand-in for YouTube that the server uses (see "YouTube" in the README), which these tests schedule,
 // start and end, once the channel is connected on the Configuration page: « En direct » shows them, and the site plays
@@ -11,9 +12,10 @@ test.describe.configure({ mode: 'serial' })
 
 type Video = { id: string; title: string }
 
-// Has the stand-in schedule, start or end a live, which the server has read once it responds, and gives its video.
-async function standIn(page: Page, method: 'post' | 'delete', what: 'scheduled' | 'live'): Promise<Video | undefined> {
-  const response = await page.request[method](`/api/youtube-stand-in/${what}`)
+// Has the stand-in schedule, start or end a live, which the server has read once it responds, and gives its video: the
+// live it starts can be the one with the video `videoId`.
+async function standIn(page: Page, method: 'post' | 'delete', what: 'scheduled' | 'live', videoId?: string): Promise<Video | undefined> {
+  const response = await page.request[method](`/api/youtube-stand-in/${what}`, { data: videoId === undefined ? undefined : { videoId } })
   expect(response.ok()).toBe(true)
   return ((await response.json()) as { video?: Video }).video
 }
@@ -85,6 +87,45 @@ test('a live the server detects is on the radio, on every page, until it ends', 
   await page.reload()
   // The rotation may be on or off air, depending on the tests that ran before.
   await expect(page.getByRole('region', { name: 'lecteur' }).locator('.player-label')).toHaveText(/^(rediffusion|hors ondes)$/)
+})
+
+test("a set's live, created from its page, becomes its video once it starts, which only then is public", async ({ page }, testInfo) => {
+  const { unique, day } = own(testInfo)
+  await logIn(page, { at: '/admin/sets' })
+  await expect(page.getByRole('heading', { level: 1, name: 'Sets' })).toBeVisible()
+  const performer = `Artiste ${unique}`
+  const { artist } = await (await page.request.post('/api/admin/artists', { multipart: { artist: JSON.stringify({ name: performer }) } })).json()
+  const set = { performers: [{ id: artist.id }], durationMinutes: 60, performanceTypes: [], otherPerformanceType: '', genres: [], soundcloudTrack: null, youtubeVideo: null, applications: [] }
+  const fields = { start: `${day}T20:00-04:00`, durationMinutes: 60, type: 'guest-mixes', takeover: null, application: null, name: '', raEvent: null, description: '', assignees: [], sets: [set] }
+  const { session } = await (await page.request.post('/api/admin/sessions', { multipart: { session: JSON.stringify(fields) } })).json()
+  try {
+    expect((await page.request.put(`/api/admin/sessions/${session.id}/announced`, { data: { announced: true } })).ok()).toBe(true)
+    const setId: string = session.sets[0].id
+    const publicVideo = async () => ((await (await page.request.get(`/api/sets/${setId}`)).json()).set as Schemas['PublicSet']).youtubeVideo
+
+    await page.goto(`/admin/sets/${setId}`)
+    await page.getByRole('button', { name: 'créer le direct' }).click()
+    await expect(page.getByLabel('Titre')).toBeFocused()
+    await expect(page.getByLabel('Titre')).toHaveValue(`${performer.toUpperCase()} | parking.radio | ${day.replaceAll('-', '.')}`)
+    await expect(page.getByRole('textbox', { name: 'Description' })).toHaveValue(/contact@parking\.radio$/)
+    await page.getByRole('button', { name: 'créer le direct' }).click()
+    const link = page.getByRole('link', { name: /^https:\/\/www\.youtube\.com\/watch/ })
+    await expect(link).toBeFocused()
+    await expect(page.getByText(/^Pas encore commencé\./)).toBeVisible()
+    expect(await publicVideo()).toBeNull()
+
+    const address = (await link.getAttribute('href'))!
+    const videoId = new URL(address).searchParams.get('v')!
+    await standIn(page, 'post', 'live', videoId)
+    await page.reload()
+    await expect(link).toHaveAttribute('href', address)
+    await expect(page.getByRole('button', { name: 'retirer' })).toHaveCount(0)
+    expect(await publicVideo()).toEqual({ id: videoId, url: address })
+  } finally {
+    await standIn(page, 'delete', 'live')
+    expect((await page.request.delete(`/api/admin/sessions/${session.id}`)).ok()).toBe(true)
+    expect((await page.request.delete(`/api/admin/artists/${artist.id}`)).ok()).toBe(true)
+  }
 })
 
 test('the live leaves the radio once the YouTube channel is disconnected', async ({ page }) => {
