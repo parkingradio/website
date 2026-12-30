@@ -3,8 +3,8 @@ import { z } from 'zod'
 import { errorMessage, whyUnreachable } from '../api/errors.js'
 
 // A minimal client for Discord's HTTP API (https://discord.com/developers/docs/reference), which checks that a bot can do
-// what the server needs in a channel (see "The Discord credentials" in docs/design/server/chat.md), and posts in it, for
-// the relay (see "The relay" there).
+// what the server needs in a channel (see "The Discord credentials" in docs/design/server/chat.md), and posts in it and reads
+// it, for the relay (see "The relay" there).
 //
 // The token is only ever sent in the `Authorization` header, never in a URL, which errors and logs could include. Discord's
 // messages don't include it either, but it's taken out of every message anyway, and its format is checked before it's sent
@@ -34,6 +34,29 @@ const Application = z.object({
 const Channel = z.object({ type: z.number().int(), name: z.string().nullish() })
 
 const Permissions = z.object({ permissions: z.string().regex(/^\d+$/) })
+
+// A page of the channel's messages, each with its id at least, which says where the next page starts.
+const PAGE_SIZE = 100
+const MessagesPage = z.array(z.looseObject({ id: z.string().regex(/^\d+$/) }))
+// Those that someone wrote, a reply or not, rather than e.g. Discord itself, when someone joins:
+// https://discord.com/developers/docs/resources/message#message-object-message-types.
+const User = z.object({ id: z.string(), username: z.string() })
+const WrittenMessage = z.object({
+  id: z.string(),
+  type: z.literal([0, 19]),
+  content: z.string(),
+  author: User.extend({ bot: z.boolean().default(false) }),
+  mentions: z.array(User).default([]),
+  // Through which it was written, e.g. by WidgetBot.
+  webhook_id: z.string().optional(),
+})
+
+// Discord's ids have when they were made, in milliseconds since 2015, before their last 22 bits, so they're in order:
+// https://discord.com/developers/docs/reference#snowflakes.
+const DISCORD_EPOCH = 1_420_070_400_000
+const madeAt = (id: string) => new Date(Number(BigInt(id) >> 22n) + DISCORD_EPOCH)
+// The last id that can be made at `time`.
+const lastIdAt = (time: number) => (BigInt(time + 1 - DISCORD_EPOCH) << 22n) - 1n
 
 // What Discord answers when a request fails: https://discord.com/developers/docs/topics/opcodes-and-status-codes#json.
 // With `retry_after`, in seconds, when it refuses requests for now.
@@ -102,6 +125,10 @@ const QUIET = { allowed_mentions: { parse: [] }, flags: 1 << 2 }
 // The bot's and the channel's names on Discord.
 export type DiscordNames = { botName: string; channelName: string }
 
+// A message of the channel, with its author's username, when it was sent, and whether a bot wrote it, and which one: the
+// server's own, or another.
+export type ChannelMessage = { author: string; text: string; sentAt: Date; bot: 'own' | 'other' | null }
+
 export type Discord = {
   // Checks that Discord accepts the token, that the bot has the Message Content intent, and that the channel is a text
   // channel where the bot has the permissions it needs, giving their names. Throws a DiscordRefused when one of them isn't
@@ -112,7 +139,31 @@ export type Discord = {
   // can't post in the channel, a MessageRefused, a DiscordBusy, or another error, e.g. when Discord can't be reached, or
   // `signal` cuts the request short.
   post(botToken: string, channelId: string, message: { key: string; text: string }, signal?: AbortSignal): Promise<void>
+  // The next messages that members and bots wrote in the channel, the oldest first, after `since`, and after `cursor`, which
+  // is what this gave last. Mentions and custom emojis are written as names in their texts. Throws a DiscordRefused, a
+  // DiscordBusy, or another error, like `post`.
+  read(botToken: string, channelId: string, from: { cursor?: string; since: number }, signal?: AbortSignal): Promise<{ messages: ChannelMessage[]; cursor: string }>
 }
+
+// The id of the last bot that was asked for, by its token.
+let lastBot: { botToken: string; id: string } | undefined
+
+async function botIdOf(botToken: string, signal?: AbortSignal): Promise<string> {
+  if (lastBot?.botToken !== botToken) {
+    const { bot } = await send(botToken, '/applications/@me', '/applications/@me', Application, { signal })
+    lastBot = { botToken, id: bot.id }
+  }
+  return lastBot.id
+}
+
+// The text of a message as Discord shows it, for what it writes with ids: the members mentioned, by their usernames, and
+// custom emojis. The names of roles and channels would each take another request.
+const withNames = (content: string, mentions: z.infer<typeof User>[]) =>
+  content
+    .replace(/<@!?(\d+)>/g, (_, mentioned) => `@${mentions.find(({ id }) => id === mentioned)?.username ?? 'inconnu'}`)
+    .replace(/<@&\d+>/g, '@rôle')
+    .replace(/<#\d+>/g, '#salon')
+    .replace(/<a?(:\w+:)\d+>/g, '$1')
 
 type SendOptions = { body?: object; signal?: AbortSignal }
 
@@ -196,6 +247,26 @@ export const discord: Discord = {
       if (error.code === MISSING_PERMISSIONS) throw new DiscordRefused("The bot can't write in the channel: give it Send Messages there, on Discord")
       // Without Discord's message, in case it quotes what was posted.
       throw new MessageRefused(`Discord refused the message, with code ${error.code}`)
+    }
+  },
+
+  async read(botToken, channelId, { cursor, since }, signal) {
+    const botId = await botIdOf(botToken, signal)
+    const start = lastIdAt(since)
+    const after = cursor && BigInt(cursor) > start ? cursor : String(start)
+    const query = new URLSearchParams({ after, limit: String(PAGE_SIZE) })
+    const newestFirst = await send(botToken, `/channels/${channelId}/messages?${query}`, '/channels/{channel.id}/messages', MessagesPage, { signal })
+    // Only what was asked for, whatever Discord gives, since what's given twice would be copied twice.
+    const page = newestFirst.filter(({ id }) => BigInt(id) > BigInt(after)).sort((a, b) => (BigInt(a.id) < BigInt(b.id) ? -1 : 1))
+    const written = page.flatMap((message) => WrittenMessage.safeParse(message).data ?? [])
+    return {
+      messages: written.map(({ id, content, author, mentions, webhook_id }) => ({
+        author: author.username,
+        text: withNames(content, mentions),
+        sentAt: madeAt(id),
+        bot: author.id === botId ? 'own' : author.bot || webhook_id ? 'other' : null,
+      })),
+      cursor: page.at(-1)?.id ?? after,
     }
   },
 }

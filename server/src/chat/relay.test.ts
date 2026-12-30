@@ -2,16 +2,19 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { DrizzleQueryError } from 'drizzle-orm'
 import { createLogger } from '../core/logger.js'
 import type { GoogleLogin } from '../video/google-login.js'
-import { GoogleUnavailable, YouTubeRefused, YouTubeTokenRefused } from '../video/google.js'
+import { GoogleBusy, GoogleUnavailable, YouTubeRefused, YouTubeTokenRefused } from '../video/google.js'
+import { ChatMessageRefused } from '../video/youtube.js'
 import type { Live, LiveChatMessage, YouTube } from '../video/youtube.js'
 import type { DiscordCredentials } from './credentials.js'
 import { DiscordBusy, DiscordRefused, MessageRefused } from './discord.js'
-import type { Discord } from './discord.js'
-import { FASTEST_MS, LONGEST_BUSY_MS, LONGEST_WAIT_MS, PAUSE_BELOW, RESUME_FROM, RETRY_MS, SLOWEST_MS, TURN_MS, USED_UP_RETRY_MS, chatRelay } from './relay.js'
+import type { ChannelMessage, Discord } from './discord.js'
+import { FASTEST_MS, LONGEST_BUSY_MS, LONGEST_WAIT_MS, PAUSE_BELOW, RESUME_FROM, RETRY_MS, SLOWEST_MS, TURN_MS, USED_UP_RETRY_MS, WRITE_PAUSE_BELOW, WRITE_RESUME_FROM, chatRelay } from './relay.js'
+import type { Relay } from './relay.js'
 import type { RelaySetting } from './relay-store.js'
 
-// The relay (see "The relay" in docs/design/server/chat.md), with a YouTube, a Discord and a database of its own. The
-// chats of YouTube give their messages page by page, a page's token being how many came before it.
+// The relay (see "The relay" in docs/design/server/chat.md), with a YouTube, a Discord and a database of its own. What it
+// writes on either side is there when it reads it next. The chats of YouTube give their messages page by page, a page's
+// token being how many came before it, and so does #chat, whose cursor is likewise.
 
 const START = Date.parse('2027-01-05T20:00:00Z')
 const RENEWAL = new Date('2027-01-06T08:00:00Z')
@@ -39,32 +42,53 @@ function setUp() {
     pageToken: String(chats[chatId].length),
     waitMs: 0,
   }))
-  const post = vi.fn<Discord['post']>(async () => {})
+  const add = (chat: string, message: Omit<LiveChatMessage, 'id'>) => chats[chat].push({ id: `message-${++written}`, ...message })
+  const writeChat = vi.fn<YouTube['writeChat']>(async (_token, chat, text) => void add(chat, { author: 'Parking Radio', text, sentAt: new Date(), byChannel: true }))
+  const channel: ChannelMessage[] = []
+  const post = vi.fn<Discord['post']>(async (_token, _channel, { text }) => void channel.push({ author: 'parking.chat', text, sentAt: new Date(), bot: 'own' }))
+  const read = vi.fn<Discord['read']>(async (_token, _channel, { cursor = '0', since }) => ({
+    messages: channel.slice(Number(cursor)).filter(({ sentAt }) => sentAt.getTime() > since),
+    cursor: String(channel.length),
+  }))
   const accessToken = vi.fn<GoogleLogin['accessToken']>(async () => ({ token: 'the-access-token', uploadsPlaylistId: 'UU' }))
   const loadSetting = vi.fn(async () => world.setting)
   const lines: string[] = []
-  const relay = chatRelay({
-    youtube: { readChat },
+  // Another one is the server started again.
+  const newRelay = () => chatRelay({
+    youtube: { readChat, writeChat },
     login: { accessToken },
     reads: { live: () => world.live },
     quota: { spare: () => world.spare, renewal: () => RENEWAL },
-    discord: { post },
+    discord: { post, read },
     credentials: { load: async () => world.credentials },
     store: { load: loadSetting },
     log: createLogger({ write: (line: string) => lines.push(line) }),
   })
+  const relay = newRelay()
   return {
     world,
     relay,
+    newRelay,
     readChat,
+    writeChat,
     post,
+    read,
     accessToken,
     loadSetting,
     lines,
     // Has a viewer write `text` now, or at `sentAt`.
     write(text: string, { chat = 'chat-A', byChannel = false, sentAt = Date.now() } = {}) {
-      chats[chat].push({ id: `message-${++written}`, author: 'Léa', text, sentAt: new Date(sentAt), byChannel })
+      add(chat, { author: 'Léa', text, sentAt: new Date(sentAt), byChannel })
     },
+    // Has marc, or a bot, say `text` in #chat now, or at `sentAt`.
+    say(text: string, { author = 'marc', bot = null, sentAt = Date.now() }: { author?: string; bot?: ChannelMessage['bot']; sentAt?: number } = {}) {
+      channel.push({ author, text, sentAt: new Date(sentAt), bot })
+    },
+    // Everything that's in #chat, and in a live's chat.
+    inDiscord: () => channel.map(({ text }) => text),
+    inYouTube: (chat = 'chat-A') => chats[chat].map(({ text }) => text),
+    // The texts that the relay tried to write in the live's chats, without marc's name, in order.
+    tried: () => writeChat.mock.calls.map(([, , text]) => text.replace('[Discord] marc : ', '')),
     // The texts that Discord took, without their author, in order.
     copied: () => post.mock.calls.flatMap(([, , { text }], call) => (post.mock.settledResults[call]?.type === 'fulfilled' ? [text.replace('**[YouTube] Léa** : ', '')] : [])),
     status: () => relay.status(world.setting, world.credentials),
@@ -77,14 +101,18 @@ const pass = (ms: number) => vi.advanceTimersByTimeAsync(ms)
 describe('the relay', () => {
   let stop: (() => Promise<void>) | undefined
 
-  // Starts the relay, which the test's end stops.
+  // Starts a relay, which the test's end stops.
+  function run(relay: Relay) {
+    relay.start()
+    stop = async () => {
+      relay.stop()
+      await relay.stopped()
+    }
+  }
+
   function started() {
     const set = setUp()
-    set.relay.start()
-    stop = async () => {
-      set.relay.stop()
-      await set.relay.stopped()
-    }
+    run(set.relay)
     return set
   }
 
@@ -109,10 +137,11 @@ describe('the relay', () => {
   })
 
   it('waits for a live, without asking anything of YouTube, Discord or the database', async () => {
-    const { status, readChat, post, accessToken, loadSetting } = started()
+    const { status, readChat, writeChat, post, read, accessToken, loadSetting, say } = started()
+    say('Allo')
     await pass(HOUR)
     expect(status()).toEqual({ state: 'waiting', pausedUntil: null, error: null })
-    for (const asked of [readChat, post, accessToken, loadSetting]) expect(asked).not.toHaveBeenCalled()
+    for (const asked of [readChat, writeChat, post, read, accessToken, loadSetting]) expect(asked).not.toHaveBeenCalled()
   })
 
   it('copies the messages of a live, in order, those already in its chat first, and each one once', async () => {
@@ -132,7 +161,7 @@ describe('the relay', () => {
     expect(post.mock.calls[2]).toEqual(['the-token', '123', expect.objectContaining({ key: 'message-3', text: '**[YouTube] Léa** : Allo' }), expect.any(AbortSignal)])
   })
 
-  it("skips parking.relay's copies of #chat, but not what else the channel writes, and what has no text to show", async () => {
+  it('skips the copies of #chat, but not what else the channel writes, and what has no text to show', async () => {
     const { write, copied } = await duringALive()
     write('[Discord] marc : Salut', { byChannel: true })
     write('Merci!', { byChannel: true })
@@ -376,6 +405,63 @@ describe('the relay', () => {
   })
 
   describe('the quota', () => {
+    const WRITING_PAUSED = "Writing in the live's chat is paused, since little is left of the YouTube quota"
+
+    it("stops writing in the live's chat long before it pauses, until enough is left, and never copies what was said meanwhile", async () => {
+      const { world, write, say, copied, tried, read, status, logged } = await duringALive()
+      world.spare = WRITE_PAUSE_BELOW
+      say('Avant')
+      await pass(TURN_MS)
+      world.spare = WRITE_PAUSE_BELOW - 1
+      say('Pendant')
+      write('Allo')
+      await pass(TURN_MS)
+      const reads = read.mock.calls.length
+      await pass(MINUTE)
+      expect(status()).toEqual({ state: 'limited', pausedUntil: null, error: null })
+      expect(copied()).toEqual(['Allo'])
+      world.spare = WRITE_RESUME_FROM - 1
+      await pass(MINUTE)
+      expect(status().state).toBe('limited')
+      expect(read).toHaveBeenCalledTimes(reads)
+
+      say('Juste avant')
+      await pass(TURN_MS)
+      world.spare = WRITE_RESUME_FROM
+      await pass(TURN_MS)
+      expect(status().state).toBe('active')
+      say('Après')
+      await pass(MINUTE)
+      expect(tried()).toEqual(['Avant', 'Après'])
+      expect(logged(40)).toEqual([WRITING_PAUSED])
+    })
+
+    it("goes on copying YouTube's messages for an hour and a half more while #chat is flooded", async () => {
+      const { world, write, say, copied, status, readChat, writeChat } = await duringALive()
+      world.spare = 700
+      const [reading, writing] = [readChat.getMockImplementation()!, writeChat.getMockImplementation()!]
+      readChat.mockImplementation((...args) => ((world.spare -= 5), reading(...args)))
+      writeChat.mockImplementation((...args) => ((world.spare -= 20), writing(...args)))
+      // Every 2 seconds, someone writes in #chat, and every 5 minutes, on YouTube.
+      const spam = async (minutes: number) => {
+        for (let second = 0; second < minutes * 60; second += 2) {
+          say(`Spam ${second}`)
+          if (second % 300 === 0) write(`Public ${second}`)
+          await pass(2_000)
+        }
+      }
+      await spam(5)
+      const written = writeChat.mock.calls.length
+      expect(written).toBeGreaterThan(5)
+      expect(status().state).toBe('limited')
+      await spam(90)
+      expect(writeChat).toHaveBeenCalledTimes(written)
+      expect(status().state).toBe('limited')
+      expect(copied()).toHaveLength(19)
+      await spam(10)
+      expect(status().state).toBe('paused')
+    })
+
     it('pauses when little is left, until enough is, and never copies what was said meanwhile', async () => {
       const { world, write, copied, readChat, status, logged } = await duringALive()
       world.spare = PAUSE_BELOW - 1
@@ -389,16 +475,16 @@ describe('the relay', () => {
 
       world.spare = RESUME_FROM
       await pass(TURN_MS)
-      expect(status().state).toBe('active')
+      expect(status().state).toBe('limited')
       write('Après')
       await pass(SLOWEST_MS + TURN_MS)
       expect(copied()).toEqual(['Après'])
-      expect(logged(40)).toEqual(['The chat relay is paused, since little is left of the YouTube quota'])
+      expect(logged(40)).toEqual(['The chat relay is paused, since little is left of the YouTube quota', WRITING_PAUSED])
       expect(logged(30)).toEqual([
-        'Copying the chat of a YouTube live to Discord',
-        'Stopped copying the chat of a YouTube live to Discord',
+        'Copying messages between the chat of a YouTube live and Discord',
+        'Stopped copying messages between the chat of a YouTube live and Discord',
         'The chat relay is no longer paused for the YouTube quota',
-        'Copying the chat of a YouTube live to Discord',
+        'Copying messages between the chat of a YouTube live and Discord',
       ])
     })
 
@@ -415,7 +501,7 @@ describe('the relay', () => {
       expect(status()).toEqual({ state: 'active', pausedUntil: null, error: null })
     })
 
-    const USED_UP = new GoogleUnavailable('Google refuses requests for now: quotaExceeded', true)
+    const USED_UP = new GoogleBusy('Google refuses requests for now: quotaExceeded', true)
 
     it('pauses for an hour when YouTube says that it is used up, whatever the count, e.g. right after the renewal', async () => {
       const { readChat, status } = await duringALive()
@@ -579,6 +665,300 @@ describe('the relay', () => {
     })
   })
 
+  describe('copying #chat to the live', () => {
+    it('writes what members and bots say, in order, by their usernames, and each message once', async () => {
+      const { say, inYouTube, writeChat, status } = await duringALive()
+      say('Salut!')
+      say('Bonsoir de la page d’accueil', { author: 'Visiteur', bot: 'other' })
+      await pass(TURN_MS)
+      say('Encore')
+      await pass(10 * MINUTE)
+      expect(inYouTube()).toEqual(['[Discord] marc : Salut!', '[Discord] Visiteur : Bonsoir de la page d’accueil', '[Discord] marc : Encore'])
+      expect(writeChat.mock.calls[0]).toEqual(['the-access-token', 'chat-A', '[Discord] marc : Salut!', expect.any(AbortSignal)])
+      expect(status()).toEqual({ state: 'active', pausedUntil: null, error: null })
+    })
+
+    it('never copies a copy, either way', async () => {
+      const { write, say, inYouTube, inDiscord } = await duringALive()
+      write('Allo')
+      say('Salut')
+      // parking.relay's.
+      write('[Discord] marc : Ancien', { byChannel: true })
+      say('**[YouTube] Léa** : Ancien', { author: 'parking.relay', bot: 'other' })
+      // The server's own, whatever it says.
+      say('Autre chose', { bot: 'own' })
+      await pass(10 * MINUTE)
+      expect(inYouTube()).toEqual(['Allo', '[Discord] marc : Ancien', '[Discord] marc : Salut'])
+      expect(inDiscord()).toEqual(['Salut', '**[YouTube] Léa** : Ancien', 'Autre chose', '**[YouTube] Léa** : Allo'])
+    })
+
+    it("copies what only looks like a copy, since someone wrote it, and skips what has no text to show", async () => {
+      const { say, inYouTube } = await duringALive()
+      say('**[YouTube] Léa** : pour rire')
+      say('\u200b')
+      await pass(MINUTE)
+      expect(inYouTube()).toEqual(['[Discord] marc : **[YouTube] Léa** : pour rire'])
+    })
+
+    it.each<[string, (set: ReturnType<typeof setUp>) => void]>([
+      ['it is disconnected', ({ world }) => (world.setting = { ...world.setting!, connected: false, updatedAt: new Date() })],
+      ['no live is on', ({ world }) => (world.live = null)],
+      ['the live has no chat', ({ world }) => (world.live = { ...LIVE_A, chatId: undefined })],
+      ['the quota runs low', ({ world }) => (world.spare = PAUSE_BELOW - 1)],
+      ["the live's chat can't be read", ({ readChat }) => readChat.mockRejectedValue(new GoogleUnavailable('Google cannot be reached: ETIMEDOUT'))],
+      ["the live's chat has ended", ({ readChat }) => readChat.mockRejectedValue(refusal('liveChatEnded'))],
+    ])("neither reads #chat nor writes while %s", async (_, change) => {
+      const set = await duringALive()
+      const { read, writeChat, say } = set
+      change(set)
+      await pass(FASTEST_MS + TURN_MS)
+      const reads = read.mock.calls.length
+      say('Allo')
+      await pass(HOUR)
+      expect(read).toHaveBeenCalledTimes(reads)
+      expect(writeChat).not.toHaveBeenCalled()
+    })
+
+    it("doesn't read #chat until the live's chat was read", async () => {
+      const { world, readChat, read } = started()
+      readChat.mockRejectedValueOnce(new GoogleUnavailable('Google cannot be reached: ETIMEDOUT'))
+      world.live = LIVE_A
+      await pass(RETRY_MS)
+      expect(read).not.toHaveBeenCalled()
+      await pass(TURN_MS)
+      expect(read).toHaveBeenCalled()
+    })
+
+    it('reads #chat every 3 seconds, however much it does the other way', async () => {
+      const { write, read, copied } = await duringALive()
+      for (let i = 0; i < 50; i++) write(`${i}`)
+      const reads = read.mock.calls.length
+      await pass(MINUTE)
+      expect(copied()).toHaveLength(50)
+      expect(read.mock.calls.length - reads).toBeLessThanOrEqual(MINUTE / TURN_MS + 1)
+    })
+
+    it("only copies what's said since the live started", async () => {
+      const { world, say, inYouTube } = started()
+      const startedAt = new Date(START + HOUR)
+      say('Avant', { sentAt: startedAt.getTime() })
+      say('Après', { sentAt: startedAt.getTime() + 1 })
+      await pass(HOUR + MINUTE)
+      world.live = { ...LIVE_A, startedAt }
+      await pass(MINUTE)
+      expect(inYouTube()).toEqual(['[Discord] marc : Après'])
+    })
+
+    it("only copies what's said in the last 5 minutes, e.g. once the live's chat can be read again", async () => {
+      const { say, inYouTube, readChat } = await duringALive()
+      readChat.mockRejectedValue(new GoogleUnavailable('Google cannot be reached: ETIMEDOUT'))
+      await pass(FASTEST_MS)
+      say('Un')
+      await pass(HOUR)
+      say('Deux')
+      readChat.mockResolvedValue({ messages: [], pageToken: '0', waitMs: 0 })
+      await pass(MINUTE)
+      expect(inYouTube()).toEqual(['[Discord] marc : Deux'])
+    })
+
+    it('stops between two messages once disconnected, and only copies what is said since it was connected again', async () => {
+      const { world, say, tried, writeChat } = await duringALive()
+      for (const text of ['Un', 'Deux', 'Trois']) say(text)
+      writeChat.mockImplementationOnce(async () => void (world.setting = { ...world.setting!, connected: false, updatedAt: new Date() }))
+      await pass(MINUTE)
+      say('Pendant')
+      world.setting = { ...world.setting!, connected: true, updatedAt: new Date() }
+      await pass(1)
+      say('Après')
+      await pass(MINUTE)
+      expect(tried()).toEqual(['Un', 'Après'])
+    })
+
+    it('reads the new channel once the credentials change, and only copies what is said there since', async () => {
+      const { world, say, read, tried } = await duringALive()
+      say('Avant')
+      world.credentials = { ...world.credentials!, botToken: 'new-token', channelId: '456', updatedAt: new Date() }
+      await pass(1)
+      say('Après')
+      await pass(MINUTE)
+      expect(read.mock.lastCall!.slice(0, 2)).toEqual(['new-token', '456'])
+      expect(tried()).toEqual(['Après'])
+    })
+
+    it('copies nothing again once the server starts again, whether or not it was cut short while writing', async () => {
+      const { relay, newRelay, say, tried, writeChat } = await duringALive()
+      say('Un')
+      await pass(TURN_MS)
+      say('Deux')
+      writeChat.mockImplementationOnce((_token, _chat, _text, signal) => new Promise((_resolve, reject) => signal!.addEventListener('abort', () => reject(new GoogleUnavailable('aborted')))))
+      await pass(TURN_MS)
+      relay.stop()
+      await relay.stopped()
+      await pass(1)
+
+      run(newRelay())
+      await pass(1)
+      say('Trois')
+      await pass(MINUTE)
+      expect(tried()).toEqual(['Un', 'Deux', 'Trois'])
+    })
+
+    it('writes each message in one live only, when one follows another, and when the first is on again', async () => {
+      const { world, say, inYouTube } = await duringALive()
+      say('Un')
+      await pass(TURN_MS)
+      // On since before it was said, e.g. as they overlap.
+      world.live = { ...LIVE_B, startedAt: LIVE_A.startedAt }
+      await pass(TURN_MS)
+      say('Deux')
+      await pass(TURN_MS)
+      world.live = LIVE_A
+      await pass(MINUTE)
+      expect(inYouTube()).toEqual(['[Discord] marc : Un'])
+      expect(inYouTube('chat-B')).toEqual(['[Discord] marc : Deux'])
+    })
+
+    it.each([
+      ['YouTube did not answer in time', new GoogleUnavailable('Google cannot be reached: The operation was aborted due to timeout')],
+      ['YouTube failed', new GoogleUnavailable('Google refuses requests for now: 503')],
+      ['YouTube refuses it for something else', refusal('forbidden')],
+    ])("never writes a message again when %s, and goes on with the next ones 30 seconds later", async (_, error) => {
+      const { say, tried, writeChat, status, logged } = await duringALive()
+      writeChat.mockRejectedValueOnce(error)
+      say('Un')
+      say('Deux')
+      await pass(TURN_MS)
+      expect(status()).toEqual({ state: 'failing', pausedUntil: null, error: `Messages can't be written in the live's chat: ${error.message}` })
+      await pass(RETRY_MS - TURN_MS)
+      expect(tried()).toEqual(['Un'])
+      await pass(MINUTE)
+      expect(tried()).toEqual(['Un', 'Deux'])
+      expect(status().state).toBe('active')
+      expect(logged(40)).toEqual(["Failed to write a message of Discord in the chat of the YouTube channel's live"])
+    })
+
+    it('no longer says that it fails 30 seconds after a message was lost, when none waits', async () => {
+      const { say, writeChat, status } = await duringALive()
+      writeChat.mockRejectedValueOnce(new GoogleUnavailable('Google cannot be reached: ETIMEDOUT'))
+      say('Un')
+      await pass(TURN_MS)
+      expect(status().state).toBe('failing')
+      await pass(RETRY_MS)
+      expect(status().state).toBe('active')
+    })
+
+    it.each([
+      ['refuses requests for now', new GoogleBusy('Google refuses requests for now: rateLimitExceeded')],
+      ['refuses the access token', new YouTubeTokenRefused('YouTube refused the access token')],
+    ])('writes a message once more when YouTube %s, and no more, then goes on with the next ones', async (_, error) => {
+      const { say, tried, writeChat, status, accessToken } = await duringALive()
+      writeChat.mockRejectedValueOnce(error).mockRejectedValueOnce(error)
+      say('Un')
+      say('Deux')
+      await pass(TURN_MS)
+      expect(status().state).toBe('failing')
+      await pass(RETRY_MS)
+      expect(tried()).toEqual(['Un', 'Un'])
+      if (error instanceof YouTubeTokenRefused) expect(accessToken.mock.lastCall![0]).toBe('the-access-token')
+      await pass(10 * MINUTE)
+      expect(tried()).toEqual(['Un', 'Un', 'Deux'])
+    })
+
+    it('never writes a message again once it was written after a refusal', async () => {
+      const { say, inYouTube, tried, writeChat } = await duringALive()
+      writeChat.mockRejectedValueOnce(new GoogleBusy('Google refuses requests for now: rateLimitExceeded'))
+      say('Un')
+      await pass(10 * MINUTE)
+      expect(tried()).toEqual(['Un', 'Un'])
+      expect(inYouTube()).toEqual(['[Discord] marc : Un'])
+    })
+
+    it('goes on with the next message right away when YouTube refuses one for what it is, which is not a failure', async () => {
+      const { say, tried, writeChat, status, logged } = await duringALive()
+      writeChat.mockRejectedValueOnce(new ChatMessageRefused('Google refused: INVALID_REQUEST_METADATA'))
+      say('Un')
+      say('Deux')
+      await pass(TURN_MS)
+      expect(tried()).toEqual(['Un', 'Deux'])
+      expect(status().state).toBe('active')
+      expect(logged(40)).toEqual(["YouTube refused a message of Discord, which isn't copied"])
+    })
+
+    it("doesn't call the chat having ended a failure, and writes nothing more until it can be read", async () => {
+      const { say, tried, writeChat, readChat, status, logged } = await duringALive()
+      writeChat.mockRejectedValueOnce(refusal('liveChatEnded'))
+      readChat.mockRejectedValueOnce(refusal('liveChatEnded'))
+      say('Un')
+      say('Deux')
+      await pass(FASTEST_MS + TURN_MS)
+      expect(tried()).toEqual(['Un'])
+      expect(status()).toEqual({ state: 'active', pausedUntil: null, error: null })
+      expect(logged(40)).toEqual([])
+      await pass(RETRY_MS)
+      expect(tried()).toEqual(['Un', 'Deux'])
+    })
+
+    it('keeps a message while Google gives no access token, since nothing was sent', async () => {
+      const { say, tried, accessToken, status } = await duringALive()
+      const failure = new GoogleUnavailable('Google cannot be reached: ETIMEDOUT')
+      accessToken.mockRejectedValueOnce(failure)
+      say('Un')
+      await pass(TURN_MS)
+      expect(tried()).toEqual([])
+      expect(status()).toMatchObject({ state: 'failing', error: "Messages can't be written in the live's chat: Google cannot be reached: ETIMEDOUT" })
+      await pass(RETRY_MS)
+      expect(tried()).toEqual(['Un'])
+    })
+
+    it('pauses when YouTube says that the quota is used up, and drops what waited', async () => {
+      const { say, tried, writeChat, status } = await duringALive()
+      writeChat.mockRejectedValueOnce(new GoogleBusy('Google refuses requests for now: quotaExceeded', true))
+      say('Un')
+      say('Deux')
+      await pass(TURN_MS)
+      expect(status()).toEqual({ state: 'paused', pausedUntil: RENEWAL, error: null })
+      await pass(USED_UP_RETRY_MS + MINUTE)
+      expect(status().state).toBe('active')
+      expect(tried()).toEqual(['Un'])
+    })
+
+    it('reads #chat again from where it was after a failure, which it says, and logs once', async () => {
+      const { say, tried, read, status, logged } = await duringALive()
+      const error = new DiscordRefused('Discord finds no channel with this id that the bot can see')
+      read.mockRejectedValueOnce(error).mockRejectedValueOnce(error)
+      say('Un')
+      await pass(TURN_MS)
+      expect(status()).toEqual({ state: 'failing', pausedUntil: null, error: `Discord's channel can't be read: ${error.message}` })
+      await pass(2 * RETRY_MS)
+      expect(tried()).toEqual(['Un'])
+      expect(status().state).toBe('active')
+      expect(logged(50)).toEqual(["Failed to read Discord's channel"])
+    })
+
+    it('waits as long as Discord asks before reading #chat again, which is not a failure', async () => {
+      const { read, status } = await duringALive()
+      read.mockRejectedValueOnce(new DiscordBusy('Discord refuses requests for now', 7_000))
+      await pass(TURN_MS)
+      const reads = read.mock.calls.length
+      expect(status().state).toBe('active')
+      await pass(6_000)
+      expect(read).toHaveBeenCalledTimes(reads)
+      await pass(TURN_MS)
+      expect(read.mock.calls.length).toBeGreaterThan(reads)
+    })
+
+    it('goes on while messages cannot be posted in #chat', async () => {
+      const { write, say, post, tried, status } = await duringALive()
+      post.mockRejectedValue(new DiscordRefused("The bot can't write in the channel"))
+      write('Allo')
+      await pass(FASTEST_MS)
+      expect(status().state).toBe('failing')
+      say('Un')
+      await pass(TURN_MS)
+      expect(tried()).toEqual(['Un'])
+    })
+  })
+
   it('says that it needs the bot, live or not', async () => {
     const { world, status } = started()
     world.credentials = null
@@ -611,16 +991,18 @@ describe('the relay', () => {
   })
 
   it('logs when it starts copying the chat of a live, and when it stops, with how many messages, but never the messages', async () => {
-    const { world, write, lines, post } = await duringALive()
+    const { world, write, say, lines, post, writeChat } = await duringALive()
     write('Un secret')
     write('Deux')
     post.mockRejectedValueOnce(new MessageRefused('Discord refused the message, with code 50035'))
+    for (const text of ['Trois secrets', 'Quatre', 'Cinq']) say(text)
+    writeChat.mockRejectedValueOnce(new ChatMessageRefused('Google refused: INVALID_REQUEST_METADATA'))
     await pass(FASTEST_MS)
     world.live = null
     await pass(TURN_MS)
     const logged = lines.map((line) => JSON.parse(line) as Record<string, unknown>)
-    expect(logged[0]).toMatchObject({ level: 30, videoId: LIVE_A.id, msg: 'Copying the chat of a YouTube live to Discord' })
-    expect(logged.at(-1)).toMatchObject({ level: 30, videoId: LIVE_A.id, copied: 1, msg: 'Stopped copying the chat of a YouTube live to Discord' })
-    expect(lines.join('')).not.toMatch(/secret|Deux|Léa/)
+    expect(logged[0]).toMatchObject({ level: 30, videoId: LIVE_A.id, msg: 'Copying messages between the chat of a YouTube live and Discord' })
+    expect(logged.at(-1)).toMatchObject({ level: 30, videoId: LIVE_A.id, toDiscord: 1, toYouTube: 2, msg: 'Stopped copying messages between the chat of a YouTube live and Discord' })
+    expect(lines.join('')).not.toMatch(/secret|Deux|Quatre|Cinq|Léa|marc/)
   })
 })

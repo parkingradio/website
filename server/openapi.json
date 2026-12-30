@@ -1599,10 +1599,11 @@
               "disconnected",
               "waiting",
               "active",
+              "limited",
               "paused",
               "failing"
             ],
-            "description": "What it is doing: disconnected, waiting for a live, copying the chat of one (active), paused for the quota of YouTube, or failing"
+            "description": "What it is doing: disconnected, waiting for a live, copying messages both ways (active), only to Discord (limited) or not at all (paused) for the quota of YouTube, or failing"
           },
           "pausedUntil": {
             "anyOf": [

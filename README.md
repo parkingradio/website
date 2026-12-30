@@ -110,6 +110,13 @@ below):
 curl http://localhost:3000/api/chat-stand-in/messages
 ```
 
+A member writes in #chat, or a bot, e.g. WidgetBot, with `"bot":true`, which the relay copies to the chat of the live
+under way within about 5 seconds:
+
+```sh
+curl http://localhost:3000/api/chat-stand-in/messages -H 'Content-Type: application/json' -d '{"author":"marc","text":"Salut"}'
+```
+
 The integration and browser tests use it too. To check credentials with Discord itself, e.g. with a bot on a test server
 of your own, remove it from `.env` (see "Discord" in [docs/deployment.md](docs/deployment.md#discord)).
 
@@ -157,10 +164,12 @@ video's id, the site can play the live:
 curl -X POST http://localhost:3000/api/youtube-stand-in/live -H 'Content-Type: application/json' -d '{"videoId":"…"}'
 ```
 
-A viewer writes in the chat of the live under way, which the relay copies within about 10 seconds:
+A viewer writes in the chat of the live under way, which the relay copies within about 10 seconds, and what's in that
+chat, the relay's copies included:
 
 ```sh
 curl http://localhost:3000/api/youtube-stand-in/chat -H 'Content-Type: application/json' -d '{"author":"Léa","text":"Allo"}'
+curl http://localhost:3000/api/youtube-stand-in/chat
 ```
 
 It also stands in for Google, for the channel's login: it accepts any OAuth client whose ID is in the right format, e.g.

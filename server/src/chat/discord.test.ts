@@ -236,6 +236,87 @@ describe('discord', () => {
     expect(fetchMock).not.toHaveBeenCalled()
   })
 
+  describe('read', () => {
+    const at = (time: string, sequence = 0) => String((BigInt(Date.parse(time) - 1_420_070_400_000) << 22n) + BigInt(sequence))
+    const SINCE = Date.parse('2027-01-05T20:00:00Z')
+    const message = (id: string, content: string, fields: object = {}) => ({ id, type: 0, content, author: { id: '42', username: 'marc', global_name: 'Marc T.' }, mentions: [], ...fields })
+    const read = (page: unknown[], { cursor, token = TOKEN }: { cursor?: string; token?: string } = {}) => {
+      fetchMock.mockImplementation(async (url) => Response.json(url.endsWith('/applications/@me') ? APPLICATION : page))
+      return discord.read(token, CHANNEL_ID, { cursor, since: SINCE })
+    }
+    const texts = async (...messages: object[]) => (await read(messages)).messages.map(({ text }) => text)
+    const queries = () => fetchMock.mock.calls.map(([url]) => new globalThis.URL(url)).filter(({ pathname }) => pathname.endsWith('/messages')).map(({ searchParams }) => Object.fromEntries(searchParams))
+
+    it('gives the messages from the oldest to the newest, by username, with when they were sent, and where to go on', async () => {
+      const [first, second] = [at('2027-01-05T20:00:01.500Z'), at('2027-01-05T20:00:02Z', 5)]
+      expect(await read([message(second, 'Deux'), message(first, 'Un')])).toEqual({
+        messages: [
+          { author: 'marc', text: 'Un', sentAt: new Date('2027-01-05T20:00:01.500Z'), bot: null },
+          { author: 'marc', text: 'Deux', sentAt: new Date('2027-01-05T20:00:02Z'), bot: null },
+        ],
+        cursor: second,
+      })
+      expect(new globalThis.URL(fetchMock.mock.lastCall![0]).pathname).toBe(`/api/v10/channels/${CHANNEL_ID}/messages`)
+      expect(fetchMock.mock.lastCall![1].method).toBeUndefined()
+    })
+
+    it('asks for what comes after the time given, and after the cursor once that is later, which never goes back', async () => {
+      const last = String(BigInt(at('2027-01-05T20:00:00.001Z')) - 1n)
+      expect((await read([])).cursor).toBe(last)
+      const later = at('2027-01-05T20:01:00Z')
+      expect((await read([], { cursor: later })).cursor).toBe(later)
+      expect((await read([], { cursor: at('2027-01-05T19:00:00Z') })).cursor).toBe(last)
+      expect(queries()).toEqual([last, later, last].map((after) => ({ after, limit: '100' })))
+    })
+
+    it('leaves out what was already read, or sent before the time given, even if Discord gives it', async () => {
+      const cursor = at('2027-01-05T20:01:00Z')
+      const page = [message(at('2027-01-05T20:02:00Z'), 'Nouveau'), message(cursor, 'Lu'), message(at('2027-01-05T19:00:00Z'), 'Vieux')]
+      expect((await read(page, { cursor })).messages.map(({ text }) => text)).toEqual(['Nouveau'])
+      expect(await read(page.slice(1), { cursor })).toEqual({ messages: [], cursor })
+    })
+
+    it('tells the server’s own bot from the others, webhooks included, and from members', async () => {
+      const page = [
+        message(at('2027-01-05T20:01:00Z'), 'own', { author: { id: BOT_ID, username: 'parking.radio', bot: true } }),
+        message(at('2027-01-05T20:02:00Z'), 'bot', { author: { id: '7', username: 'parking.relay', bot: true } }),
+        message(at('2027-01-05T20:03:00Z'), 'webhook', { author: { id: '8', username: 'Visiteur' }, webhook_id: '8' }),
+        message(at('2027-01-05T20:04:00Z'), 'member'),
+      ]
+      expect((await read(page)).messages.map(({ bot }) => bot)).toEqual(['own', 'other', 'other', null])
+    })
+
+    it('asks for the id of the bot once, until the token changes', async () => {
+      const asked = () => fetchMock.mock.calls.filter(([url]) => url.endsWith('/applications/@me')).length
+      await read([], { token: 'first-token' })
+      await read([], { token: 'first-token' })
+      expect(asked()).toBe(1)
+      await read([], { token: 'second-token' })
+      expect(asked()).toBe(2)
+    })
+
+    it('gives messages and replies, but neither what Discord writes itself, nor what it can’t read, and goes on after them', async () => {
+      const id = (minute: number) => at(`2027-01-05T20:0${minute}:00Z`)
+      const page = [message(id(1), 'Allo'), message(id(2), 'Réponse', { type: 19 }), message(id(3), '', { type: 7 }), message(id(4), '/commande', { type: 20 }), { id: id(5) }]
+      expect(await read(page)).toMatchObject({ messages: [{ text: 'Allo' }, { text: 'Réponse' }], cursor: id(5) })
+    })
+
+    it('writes mentions and custom emojis as names', async () => {
+      const mentions = [{ id: '42', username: 'marc', global_name: 'Marc T.' }, { id: '43', username: 'lea.b' }]
+      const content = '<@42> <@!43> <@44> <@&5> <#6> <:parking:7> <a:danse:8> <3 https://parking.radio @everyone'
+      expect(await texts(message(at('2027-01-05T20:01:00Z'), content, { mentions }))).toEqual(['@marc @lea.b @inconnu @rôle #salon :parking: :danse: <3 https://parking.radio @everyone'])
+    })
+
+    it.each([
+      ['the token', failure(401, 0, '401: Unauthorized'), DiscordRefused],
+      ['the channel', failure(403, 50001, 'Missing Access'), DiscordRefused],
+      ['requests for now', () => Response.json({ message: 'You are being rate limited.', retry_after: 1.25 }, { status: 429 }), DiscordBusy],
+    ])('fails like posting does when Discord refuses %s', async (_, answer, type) => {
+      fetchMock.mockImplementation(async () => answer())
+      await expect(discord.read(TOKEN, CHANNEL_ID, { since: SINCE })).rejects.toBeInstanceOf(type)
+    })
+  })
+
   describe('post', () => {
     const post = (key = 'youtube-id', signal?: AbortSignal) => discord.post(TOKEN, CHANNEL_ID, { key, text: '**[YouTube] Léa** : Allo @everyone' }, signal)
     const answers = (answer: () => Response) => fetchMock.mockImplementation(async () => answer())

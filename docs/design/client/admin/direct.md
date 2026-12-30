@@ -26,17 +26,18 @@ says why.
 
 ## Relais du chat
 
-The relay copies the messages of the live's chat to #chat, on Discord (see
-[The relay, in Chat](../../server/chat.md#the-relay)). Next to the title, a chip says what it's doing, with a sentence
-under them when there's something to explain:
+The relay copies the messages of the live's chat to #chat, on Discord, and those of #chat to the live's chat, which the
+page says (see [The relay, in Chat](../../server/chat.md#the-relay)). Next to the title, a chip says what it's doing,
+with a sentence under them when there's something to explain:
 
 | Chip | Color | Sentence |
 |---|---|---|
 | « déconnecté » | grey | |
 | « en attente » | white, with a black outline | « Il copiera les messages dès le prochain direct. » |
 | « actif » | green | |
+| « actif en partie » | the brown of [warnings](layout.md#warnings) | That only YouTube's messages are copied for now, since too little is left of YouTube's quota for the day to write those of #chat there |
 | « en pause » | the brown of [warnings](layout.md#warnings) | That almost none of YouTube's quota is left for the day, that it resumes on its own, when that is at the latest, and that the messages written until then won't be copied |
-| « en erreur » | red | That it can't copy the messages, and tries again on its own, and why, as an error |
+| « en erreur » | red | That it doesn't copy every message, since one way can still work, and tries again on its own, and why, as an error |
 
 The chip is rounded, unlike the buttons, since it can't be clicked. Screen readers read it as a sentence, e.g. « Le
 relais est en attente », and announce it when it changes, but not each time the page asks again.

@@ -27,7 +27,7 @@ describe('The Discord bot', () => {
     expect(botToken()).toHaveValue('')
     expect(botToken()).toHaveAttribute('type', 'password')
     expect(botToken()).toHaveAttribute('placeholder', '•'.repeat(32))
-    expect(screen.getByText(/y copie le chat des directs YouTube quand le relais est connecté.*La page d'accueil, elle, montre le chat par WidgetBot/)).toBeInTheDocument()
+    expect(screen.getByText(/y copie le chat des directs YouTube, et y lit les messages à copier dans le leur, quand le relais est connecté.*La page d'accueil, elle, montre le chat par WidgetBot/)).toBeInTheDocument()
     expect(screen.getByText(/discord\.com\/channels\/<ID du serveur>\/<ID du salon>/)).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'portail des développeurs' })).toHaveAttribute('href', 'https://discord.com/developers/applications')
   })

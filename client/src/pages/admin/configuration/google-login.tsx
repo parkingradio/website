@@ -71,8 +71,8 @@ function LoadedLogin({ loaded }: { loaded: Login }) {
         }
       >
         <p>
-          Cette connexion Google permet au site de lire la chaîne YouTube de Parking Radio et d'y créer les directs des
-          sets. Elle passe par un client OAuth de type «&nbsp;Application Web&nbsp;», créé dans les{' '}
+          Cette connexion Google permet au site de lire la chaîne YouTube de Parking Radio, d'y créer les directs des sets,
+          et d'écrire dans le chat des directs. Elle passe par un client OAuth de type «&nbsp;Application Web&nbsp;», créé dans les{' '}
           <a href="https://console.cloud.google.com/apis/credentials" target="_blank" rel="noreferrer">
             identifiants
           </a>{' '}

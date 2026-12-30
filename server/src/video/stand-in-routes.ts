@@ -38,4 +38,11 @@ export async function youTubeStandInRoutes(app: FastifyInstance, { standIn, read
     if (!standIn.writeInChat(request.body)) return reply.status(409).send({ ok: false, error: 'There is no live to write in the chat of' })
     return { ok: true as const }
   })
+
+  const chat = z.object({ ok: z.literal(true), messages: z.array(message) })
+  api.get('/api/youtube-stand-in/chat', { schema: { response: { 200: chat, 409: ApiError } } }, async (_request, reply) => {
+    const messages = standIn.chat()
+    if (!messages) return reply.status(409).send({ ok: false, error: 'There is no live to read the chat of' })
+    return { ok: true as const, messages: messages.map(({ author, text }) => ({ author, text })) }
+  })
 }

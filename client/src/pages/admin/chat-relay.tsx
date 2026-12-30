@@ -6,7 +6,7 @@ import { Button } from './button'
 import { byWhom, formatDateTime } from './describe'
 import { ErrorMessage } from './error-message'
 
-// The relay of the YouTube live's chat to Discord, on « En direct », which the team connects and disconnects (see
+// The relay between the YouTube live's chat and Discord, on « En direct », which the team connects and disconnects (see
 // "Relais du chat" in docs/design/client/admin/direct.md).
 
 type Relay = Schema<'ChatRelay'>
@@ -16,6 +16,7 @@ const STATES: Record<Relay['state'], string> = {
   disconnected: 'déconnecté',
   waiting: 'en attente',
   active: 'actif',
+  limited: 'actif en partie',
   paused: 'en pause',
   failing: 'en erreur',
 }
@@ -48,7 +49,10 @@ export function ChatRelay({ pollMs }: { pollMs: number }) {
         )}
       </div>
       {relay && <Explanation relay={relay} />}
-      <p>Pendant un direct, le site copie les messages du chat YouTube dans #chat, sur Discord.</p>
+      <p>
+        Pendant un direct, le site copie les messages du chat YouTube dans #chat, sur Discord, et ceux de #chat dans le chat
+        YouTube.
+      </p>
       {relay && (
         <>
           <Button busy={busy} onClick={() => change(!relay.connected)}>
@@ -66,6 +70,14 @@ export function ChatRelay({ pollMs }: { pollMs: number }) {
 // What there is to explain of the relay's state, if anything.
 function Explanation({ relay: { state, pausedUntil, error } }: { relay: Relay }) {
   if (state === 'waiting') return <p>Il copiera les messages dès le prochain direct.</p>
+  if (state === 'limited') {
+    return (
+      <p>
+        Seuls les messages de YouTube sont copiés pour l'instant, puisqu'il ne reste plus assez de quota YouTube aujourd'hui
+        pour y écrire ceux de #chat.
+      </p>
+    )
+  }
   if (state === 'paused') {
     return (
       <p>
@@ -74,6 +86,6 @@ function Explanation({ relay: { state, pausedUntil, error } }: { relay: Relay })
       </p>
     )
   }
-  if (state === 'failing') return <p className="admin-error">Le relais n'arrive pas à copier les messages, et réessaie tout seul&nbsp;: {error}</p>
+  if (state === 'failing') return <p className="admin-error">Le relais ne copie pas tous les messages, et réessaie tout seul&nbsp;: {error}</p>
   return null
 }

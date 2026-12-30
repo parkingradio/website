@@ -36,7 +36,8 @@ export function DiscordCredentials() {
     >
       <p>
         Le site joint le salon #chat du serveur Discord de Parking Radio avec un bot à lui, qui y copie le chat des directs
-        YouTube quand le relais est connecté, dans «&nbsp;En direct&nbsp;». La page d'accueil, elle, montre le chat par WidgetBot.
+        YouTube, et y lit les messages à copier dans le leur, quand le relais est connecté, dans «&nbsp;En direct&nbsp;». La
+        page d'accueil, elle, montre le chat par WidgetBot.
         Le token du bot se trouve dans la page «&nbsp;Bot&nbsp;» de son application, sur le{' '}
         <a href="https://discord.com/developers/applications" target="_blank" rel="noreferrer">
           portail des développeurs

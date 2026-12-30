@@ -17,7 +17,7 @@ const ChatRelay = z
     connected: z.boolean().meta({ description: 'Whether the team has it connected' }),
     updatedBy: z.string().nullable().meta({ description: 'Who last connected or disconnected it, or null until someone does' }),
     updatedAt: Timestamp.nullable(),
-    state: z.enum(RELAY_STATES).meta({ description: 'What it is doing: disconnected, waiting for a live, copying the chat of one (active), paused for the quota of YouTube, or failing' }),
+    state: z.enum(RELAY_STATES).meta({ description: 'What it is doing: disconnected, waiting for a live, copying messages both ways (active), only to Discord (limited) or not at all (paused) for the quota of YouTube, or failing' }),
     pausedUntil: Timestamp.nullable().meta({ description: 'When it resumes at the latest, while it is paused, or null' }),
     error: z.string().nullable().meta({ description: "Why it doesn't copy messages, while it is failing, or null" }),
   })

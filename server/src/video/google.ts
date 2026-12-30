@@ -107,9 +107,12 @@ export class YouTubeRefused extends Error {
 // It's the access token that YouTube refused, which has to be replaced.
 export class YouTubeTokenRefused extends YouTubeRefused {}
 
-// Google can't be reached, refuses requests for now, e.g. because the day's quota is used up (`quotaUsedUp`), or answered
-// something unexpected, which says nothing of what it was sent.
-export class GoogleUnavailable extends Error {
+// Google can't be reached, refuses requests for now, or answered something unexpected, which says nothing of what it was
+// sent, nor whether it did what it was asked.
+export class GoogleUnavailable extends Error {}
+
+// Google refuses requests for now, e.g. because the day's quota is used up (`quotaUsedUp`), so it didn't do what it was asked.
+export class GoogleBusy extends GoogleUnavailable {
   constructor(
     message: string,
     readonly quotaUsedUp = false,
@@ -171,9 +174,9 @@ async function send<T>(url: string, { accessToken, signal, timeoutMs = REQUEST_T
   const answer = parsedJson(await response.text().catch(unreachable))
   if (!response.ok) {
     const code = ErrorCode.safeParse(answer).data
-    if (status === 429 || status >= 500 || (code && QUOTA_CODES.has(code))) {
-      throw new GoogleUnavailable(`Google refuses requests for now: ${code ?? status}`, code !== undefined && USED_UP_CODES.has(code))
-    }
+    const why = `Google refuses requests for now: ${code ?? status}`
+    if (status === 429 || (code && QUOTA_CODES.has(code))) throw new GoogleBusy(why, code !== undefined && USED_UP_CODES.has(code))
+    if (status >= 500) throw new GoogleUnavailable(why)
     if (!code) throw new GoogleUnavailable(`Google answered with ${status}, without an error code`)
     const Refused = accessToken ? YouTubeRefused : GoogleRefused
     throw new Refused({ ...REASONS, ...reasons }[code] ?? `Google refused: ${code}`, code)

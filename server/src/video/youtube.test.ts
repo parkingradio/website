@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { GoogleUnavailable, YouTubeRefused } from './google.js'
-import { youtubeApi } from './youtube.js'
+import { GoogleBusy, GoogleUnavailable, YouTubeRefused, YouTubeTokenRefused } from './google.js'
+import { ChatMessageRefused, youtubeApi } from './youtube.js'
 
 const TOKEN = 'the-access-token'
 const UPLOADS = 'UUvMw4qUIPPwkcZmBRRS0vNA'
@@ -476,8 +476,52 @@ describe('youtube', () => {
     ])("tells the day's quota being used up from too many requests at once: %s", async (reason, quotaUsedUp) => {
       youtubeAnswers(() => Response.json({ error: { code: 403, errors: [{ reason }] } }, { status: 403 }))
       const failure = youtube.readChat(TOKEN, 'the-chat')
-      await expect(failure).rejects.toBeInstanceOf(GoogleUnavailable)
+      await expect(failure).rejects.toBeInstanceOf(GoogleBusy)
       await expect(failure).rejects.toMatchObject({ quotaUsedUp })
+    })
+  })
+
+  describe('writeChat', () => {
+    const write = (signal?: AbortSignal) => youtube.writeChat(TOKEN, 'the-chat', '[Discord] marc : Allo', signal)
+    const refuses = (status: number, reason: string) => youtubeAnswers(() => Response.json({ error: { code: status, errors: [{ reason }] } }, { status }))
+
+    it('writes in the chat, for 20 units, whatever YouTube answers once it has taken it', async () => {
+      for (const answer of [() => Response.json({ id: 'm1' }), () => new Response('')]) {
+        youtubeAnswers(answer)
+        await write()
+      }
+      const [url, init] = fetchMock.mock.calls[0]
+      expect(new URL(url).pathname).toBe('/youtube/v3/liveChat/messages')
+      expect(new URL(url).searchParams.get('part')).toBe('snippet')
+      expect(init.method).toBe('POST')
+      expect(JSON.parse(init.body as string)).toEqual({ snippet: { liveChatId: 'the-chat', type: 'textMessageEvent', textMessageDetails: { messageText: '[Discord] marc : Allo' } } })
+      expect(count.mock.calls).toEqual([[20], [20]])
+    })
+
+    // The relay writes again what YouTube surely didn't take, so what leaves a doubt can't pass for it.
+    it.each([
+      ['refuses the message', 400, 'INVALID_REQUEST_METADATA', ChatMessageRefused],
+      ['refuses it for something else', 403, 'forbidden', YouTubeRefused],
+      ['refuses the token', 401, 'authError', YouTubeTokenRefused],
+      ['refuses requests for now', 403, 'rateLimitExceeded', GoogleBusy],
+    ])('says that YouTube surely has no message when it %s', async (_, status, reason, type) => {
+      refuses(status, reason)
+      const error = await write().catch((error: unknown) => error)
+      expect(error).toBeInstanceOf(type)
+      expect(error instanceof ChatMessageRefused).toBe(type === ChatMessageRefused)
+    })
+
+    it.each<[string, () => void]>([
+      ['fails', () => refuses(500, 'internalError')],
+      ['fails without a code', () => youtubeAnswers(() => new Response('Bad gateway', { status: 502 }))],
+      ['answers without a code', () => youtubeAnswers(() => new Response('Not found', { status: 404 }))],
+      ["doesn't answer in time", () => fetchMock.mockRejectedValue(new DOMException('The operation was aborted due to timeout', 'TimeoutError'))],
+      ['is cut off while it answers', () => youtubeAnswers(() => new Response(new ReadableStream({ start: (body) => body.error(new Error('terminated')) })))],
+    ])("doesn't say so when YouTube %s", async (_, arrange) => {
+      arrange()
+      const error = await write().catch((error: unknown) => error)
+      expect(error).toBeInstanceOf(GoogleUnavailable)
+      expect(error).not.toBeInstanceOf(GoogleBusy)
     })
   })
 
