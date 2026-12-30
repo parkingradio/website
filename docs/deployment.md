@@ -198,13 +198,17 @@ Each environment has CloudWatch alarms, `parking-radio-<environment>-<alarm>`, s
 - `errors`: the server logged an error, other than SoundCloud's below, or nginx couldn't reach it (502 or 504).
 - `soundcloud`: SoundCloud failed to give a track's stream, e.g. past its daily limit. The line's `error` says why, and
   for a 429, `rateLimit` says which limit was reached, and until when, if SoundCloud does.
-- `youtube`: the server has failed to read YouTube for 10 minutes, e.g. past its daily quota, or because the channel's
-  Google login doesn't work anymore. The latter also sets off `errors`, as soon as it's found.
+- `youtube`: the server has failed to read YouTube for 10 minutes, e.g. because it can't be reached, or because the
+  channel's Google login doesn't work anymore. The latter also sets off `errors`, as soon as it's found.
+- `youtube-quota-low`: little is left of YouTube's daily quota for the chat's relay, which doesn't copy #chat to the
+  live's chat anymore, and may pause altogether, or already have (see [The quota](design/server/video.md#the-quota)).
+- `youtube-quota-used-up`: YouTube's daily quota is used up, so the server can't use YouTube's API until it's renewed,
+  usually at 3:00 in Québec. It goes off at the first read of the lives that fails for that, rather than `youtube`.
 
 An alarm notifies when it goes into alarm, and `site-down` also when it's back to OK. The others then stay in alarm for
-a while after the last line, without notifying again. They notify the SNS topic `parking-radio-<environment>-alerts`,
-which emails the addresses in `ALERT_EMAILS`, if any. AWS asks each address to confirm, and again whenever the topic is
-created anew.
+a while after the last line, without notifying again: about 6 hours for the quota's, so that they usually notify once a
+day. They notify the SNS topic `parking-radio-<environment>-alerts`, which emails the addresses in `ALERT_EMAILS`, if
+any. AWS asks each address to confirm, and again whenever the topic is created anew.
 
 ## Database migrations
 

@@ -405,7 +405,8 @@ describe('the relay', () => {
   })
 
   describe('the quota', () => {
-    const WRITING_PAUSED = "Writing in the live's chat is paused, since little is left of the YouTube quota"
+    // The deployments' alarms count this message (see deployment/main/alerts.tf).
+    const WRITING_PAUSED = 'Writing in the YouTube chat is paused, since little is left of the YouTube quota'
 
     it("stops writing in the live's chat long before it pauses, until enough is left, and never copies what was said meanwhile", async () => {
       const { world, write, say, copied, tried, read, status, logged } = await duringALive()
@@ -504,7 +505,7 @@ describe('the relay', () => {
     const USED_UP = new GoogleBusy('Google refuses requests for now: quotaExceeded', true)
 
     it('pauses for an hour when YouTube says that it is used up, whatever the count, e.g. right after the renewal', async () => {
-      const { readChat, status } = await duringALive()
+      const { readChat, status, logged } = await duringALive()
       readChat.mockRejectedValueOnce(USED_UP)
       await pass(FASTEST_MS)
       expect(readChat).toHaveBeenCalledTimes(2)
@@ -514,6 +515,12 @@ describe('the relay', () => {
       await pass(2 * TURN_MS)
       expect(readChat).toHaveBeenCalledTimes(3)
       expect(status().state).toBe('active')
+      // Not that little is left, which has an alarm of its own.
+      expect(logged(40)).toEqual([
+        "Failed to read the chat of the YouTube channel's live",
+        'Writing in the YouTube chat is paused, since the YouTube quota is used up',
+        'The chat relay is paused, since the YouTube quota is used up',
+      ])
     })
 
     it('pauses until the renewal when that is sooner', async () => {
@@ -911,12 +918,13 @@ describe('the relay', () => {
     })
 
     it('pauses when YouTube says that the quota is used up, and drops what waited', async () => {
-      const { say, tried, writeChat, status } = await duringALive()
+      const { say, tried, writeChat, status, logged } = await duringALive()
       writeChat.mockRejectedValueOnce(new GoogleBusy('Google refuses requests for now: quotaExceeded', true))
       say('Un')
       say('Deux')
       await pass(TURN_MS)
       expect(status()).toEqual({ state: 'paused', pausedUntil: RENEWAL, error: null })
+      expect(logged(40)).toContain('Writing in the YouTube chat is paused, since the YouTube quota is used up')
       await pass(USED_UP_RETRY_MS + MINUTE)
       expect(status().state).toBe('active')
       expect(tried()).toEqual(['Un'])

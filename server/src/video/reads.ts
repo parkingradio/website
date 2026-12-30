@@ -4,7 +4,7 @@ import { errorMessage, withoutValues } from '../api/errors.js'
 import { pause } from '../core/pause.js'
 import { turns } from '../core/turns.js'
 import type { GoogleLogin } from './google-login.js'
-import { GoogleRefused, YouTubeTokenRefused } from './google.js'
+import { GoogleRefused, YouTubeTokenRefused, isQuotaUsedUp } from './google.js'
 import type { SessionsStore } from '../sessions/store.js'
 import { MAX_PENDING } from './youtube.js'
 import type { Live, ScheduledLive, YouTube } from './youtube.js'
@@ -110,9 +110,9 @@ export function videoReads({ youtube, login, sessions, log }: Options): VideoRea
         log.error(error, "The YouTube channel's Google login doesn't work anymore")
         logged = why
       }
-      // A warning: it's read again 30 seconds later. The deployments' alarms count this message, when it lasts (see
+      // A warning: it's read again 30 seconds later. The deployments' alarms count these messages (see
       // deployment/main/alerts.tf).
-      log.warn({ err: withoutValues(error) }, 'Failed to read YouTube')
+      log.warn({ err: withoutValues(error) }, isQuotaUsedUp(error) ? 'The YouTube quota is used up, so the lives cannot be read' : 'Failed to read YouTube')
       const live = startedAt - succeededAt >= LIVE_KEPT_FOR_MS ? null : (last?.live ?? null)
       keep({ live, scheduled: last?.scheduled ?? [], error: why })
     }

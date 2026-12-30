@@ -348,9 +348,12 @@ these are set aside: 240 units for each hour until the renewal, which is what th
 frequent, and 500 units for the rest, e.g. listing the channel's videos. It stops writing in the live's chat when fewer
 than 500 units are left, which is enough to go on reading it for about an hour and a half, and writes again once 800 are.
 It pauses altogether when fewer than 25 are left, and resumes once 300 are. More units are left e.g. at the renewal, or
-as fewer hours are left until then while no live is on. When YouTube says that the quota is used up, e.g. because
-something else uses the project, or because YouTube renews it a little late, the relay pauses for an hour, or until the
-renewal if that's sooner. Nothing else is limited.
+as fewer hours are left until then while no live is on. When YouTube refuses one of the relay's requests because the
+quota is used up, e.g. because something else uses the project, or because YouTube renews it a little late, the relay
+pauses for an hour, or until the renewal if that's sooner. Nothing else is limited.
+
+The server logs, as warnings, when writing or the relay pauses, and why, and when the lives can't be read because the
+quota is used up, so that the team is alerted (see [Alerts](../../deployment.md#alerts)).
 
 The server logs a day's total once that day is over, with its next request, to be compared with what Google Cloud shows
 for the project, which also has what others use of it, e.g. another program with a client of the same project.

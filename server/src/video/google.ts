@@ -121,6 +121,11 @@ export class GoogleBusy extends GoogleUnavailable {
   }
 }
 
+// Whether a request failed because the day's quota is used up.
+export function isQuotaUsedUp(error: unknown): boolean {
+  return error instanceof GoogleBusy && error.quotaUsedUp
+}
+
 export type GoogleClient = { clientId: string; clientSecret: string }
 
 // An access token, with when it expires, in milliseconds since the epoch.
