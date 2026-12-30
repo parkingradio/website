@@ -176,10 +176,15 @@ async function send<T>(url: string, { accessToken, signal, timeoutMs = REQUEST_T
   return parsed.data
 }
 
+// Counts a request to the YouTube Data API that's about to be sent (see video/quota.ts). It mustn't throw.
+export type CountRequest = () => void
+
 // Gets a resource of the YouTube Data API (https://developers.google.com/youtube/v3/docs), or, with `insert`, adds it, or
 // deletes it, and gives YouTube's answer, as `schema` reads it, undefined when it's empty, as a deletion's is. Throws a
-// YouTubeRefused or a GoogleUnavailable.
+// YouTubeRefused or a GoogleUnavailable. Every request to that API is sent here, so that it's counted, whatever happens to
+// it, since those that YouTube refuses cost some of the quota too.
 export function sendToYouTube<T>(
+  count: CountRequest,
   accessToken: string,
   resource: string,
   query: Record<string, string>,
@@ -187,6 +192,7 @@ export function sendToYouTube<T>(
   { insert, ...options }: { insert?: object; method?: 'DELETE'; signal?: AbortSignal; timeoutMs?: number } = {},
 ): Promise<T> {
   const body = insert && { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(insert) }
+  count()
   return send(`${YOUTUBE_API}/${resource}?${new URLSearchParams(query)}`, { accessToken, ...body, ...options }, schema)
 }
 
@@ -197,7 +203,14 @@ function tokens({ clientId, clientSecret }: GoogleClient, grant: Record<string, 
 
 const accessTokenOf = ({ access_token, expires_in }: z.infer<typeof Tokens>): AccessToken => ({ value: access_token, expiresAt: Date.now() + expires_in * 1000 })
 
-export const google: Google = {
+// A new access token.
+async function refresh(client: GoogleClient, refreshToken: string, signal?: AbortSignal): Promise<AccessToken> {
+  const grant = { grant_type: 'refresh_token', refresh_token: refreshToken }
+  const reasons = { invalid_grant: 'Google ended the login, e.g. because its access was removed in the Google account' }
+  return accessTokenOf(await tokens(client, grant, reasons, signal))
+}
+
+export const googleApi = (count: CountRequest): Google => ({
   authorizationAddress({ clientId, redirectAddress, state, verifier }) {
     const query = new URLSearchParams({
       client_id: clientId,
@@ -216,7 +229,7 @@ export const google: Google = {
 
   async checkClient(client) {
     try {
-      await google.refresh(client, MADE_UP_TOKEN)
+      await refresh(client, MADE_UP_TOKEN)
     } catch (error) {
       if (!(error instanceof GoogleRefused && error.code === REFUSES_THE_TOKEN)) throw error
     }
@@ -230,11 +243,7 @@ export const google: Google = {
     return { accessToken: accessTokenOf(answer), refreshToken: answer.refresh_token }
   },
 
-  async refresh(client, refreshToken, signal) {
-    const grant = { grant_type: 'refresh_token', refresh_token: refreshToken }
-    const reasons = { invalid_grant: 'Google ended the login, e.g. because its access was removed in the Google account' }
-    return accessTokenOf(await tokens(client, grant, reasons, signal))
-  },
+  refresh,
 
   async revoke(refreshToken) {
     try {
@@ -246,8 +255,8 @@ export const google: Google = {
 
   async channel(accessToken) {
     const query = { part: 'snippet,contentDetails', mine: 'true', fields: 'items(id,snippet/customUrl,contentDetails/relatedPlaylists/uploads)' }
-    const { items } = await sendToYouTube(accessToken, 'channels', query, OwnChannels)
+    const { items } = await sendToYouTube(count, accessToken, 'channels', query, OwnChannels)
     const channel = items?.[0]
     return channel ? { id: channel.id, handle: handleOf(channel.snippet?.customUrl), uploadsPlaylistId: channel.contentDetails.relatedPlaylists.uploads } : null
   },
-}
+})

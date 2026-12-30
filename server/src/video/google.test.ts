@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { GoogleRefused, GoogleUnavailable, YouTubeRefused, YouTubeTokenRefused, google } from './google.js'
+import { GoogleRefused, GoogleUnavailable, YouTubeRefused, YouTubeTokenRefused, googleApi } from './google.js'
 
 const NOW = Date.parse('2026-12-27T12:00:00Z')
 const CLIENT = { clientId: '123-abc.apps.googleusercontent.com', clientSecret: 'the-client-secret' }
@@ -11,6 +11,9 @@ const TOKENS = { access_token: 'the-access-token', expires_in: 3599, refresh_tok
 const SECRETS = /the-(client-secret|code|verifier|access-token|refresh-token)/
 
 const fetchMock = vi.fn<(url: string, init: RequestInit) => Promise<Response>>()
+
+const count = vi.fn()
+const google = googleApi(count)
 
 const answers = (body: unknown, status = 200) => fetchMock.mockImplementation(async () => Response.json(body, { status }))
 const sent = () => {
@@ -34,6 +37,7 @@ describe('google', () => {
     vi.useFakeTimers({ toFake: ['Date'], now: NOW })
     vi.stubGlobal('fetch', fetchMock)
     fetchMock.mockReset()
+    count.mockReset()
   })
 
   afterEach(() => {
@@ -213,6 +217,22 @@ describe('google', () => {
       answers({ items: [{ id: 'UC_made-up-channel-01234', snippet: { customUrl }, ...UPLOADS }] })
 
       expect(await google.channel('the-access-token')).toMatchObject({ handle })
+    })
+
+    it('is counted before its request is sent, even one that fails, unlike the requests to Google for the login', async () => {
+      fetchMock.mockImplementation(async () => {
+        expect(count).toHaveBeenCalledOnce()
+        throw new TypeError('fetch failed')
+      })
+
+      expect((await failure(google.channel('the-access-token'))).message).toBe('Google cannot be reached: fetch failed')
+
+      answers(TOKENS)
+      await google.refresh(CLIENT, 'the-refresh-token')
+      await google.exchange(CLIENT, LOGIN)
+      await google.checkClient(CLIENT)
+      await google.revoke('the-refresh-token')
+      expect(count).toHaveBeenCalledOnce()
     })
 
     it('is null for an account without one', async () => {

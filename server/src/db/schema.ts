@@ -106,6 +106,18 @@ export const youtubeLogin = pgTable(
   (table) => [check('youtube_login_single_row', sql`${table.id} = 1`)],
 )
 
+// The units of the YouTube Data API's daily quota that the server's requests have cost (see video/quota.ts), on the last
+// day that it sent any. There is only ever one row, and none until then.
+export const youtubeQuota = pgTable(
+  'youtube_quota',
+  {
+    id: smallint('id').primaryKey().default(1),
+    day: date('day').notNull(), // the day in Pacific Time, whose midnight renews the quota
+    used: integer('used').notNull(),
+  },
+  (table) => [check('youtube_quota_single_row', sql`${table.id} = 1`)],
+)
+
 // The token of the Discord bot the server reaches the chat through, and the channel it reaches, as entered on the admin
 // pages. There is only ever one row, and none until they've been entered.
 export const discordCredentials = pgTable(

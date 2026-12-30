@@ -17,12 +17,13 @@ import { soundCloudApp } from './radio/soundcloud-app.js'
 import { soundCloudCredentialsStore } from './radio/soundcloud-credentials.js'
 import { rotationStore } from './radio/rotation-store.js'
 import { trackReads } from './radio/track-reads.js'
-import { google } from './video/google.js'
+import { googleApi } from './video/google.js'
 import { googleLogin } from './video/google-login.js'
 import { googleLoginStore } from './video/google-login-store.js'
 import { googleStandIn } from './video/google-stand-in.js'
+import { youtubeQuota, youtubeQuotaStore } from './video/quota.js'
 import { videoReads } from './video/reads.js'
-import { youtube } from './video/youtube.js'
+import { youtubeApi } from './video/youtube.js'
 import { youTubeStandIn } from './video/youtube-stand-in.js'
 import { youTubeStandInRoutes } from './video/stand-in-routes.js'
 import { artistsStore } from './artists/store.js'
@@ -72,12 +73,15 @@ const calendarFeedReads = calendarReads({ feeds: calendarFeeds, log: app.log, re
 const soundcloud = soundCloudApp(config.soundcloudStandIn ? () => soundCloudStandIn : soundCloudClient, soundCloudCredentialsStore(db))
 const rotation = rotationStore(db)
 const rotationTrackReads = trackReads({ store: rotation, soundcloud, log: app.log })
+// The count of the quota that requests to YouTube cost, whoever sends them, which goes on from what was saved, once the
+// database is migrated, below. Its stand-in costs none.
+const quota = youtubeQuota({ store: youtubeQuotaStore(db), log: app.log })
 // And for the reads of YouTube, or its stand-in (see video/youtube-stand-in.ts), for the lives.
 const youtubeStandIn = config.youtubeStandIn ? youTubeStandIn() : null
-const youtubeClient = youtubeStandIn ?? youtube
+const youtubeClient = youtubeStandIn ?? youtubeApi(quota.count)
 // The channel's Google login, with which it's read, and sets' lives are created, with Google, or its stand-in.
 const youtubeLogin = googleLogin({
-  google: config.youtubeStandIn ? googleStandIn : google,
+  google: config.youtubeStandIn ? googleStandIn : googleApi(quota.count),
   store: googleLoginStore(db),
   siteOrigin: config.siteOrigin,
   log: app.log,
@@ -94,6 +98,8 @@ app.addHook('onClose', () => db.$client.end())
 // the photos or the feeds.
 app.addHook('onClose', async () => {
   await Promise.all(backgroundTasks.map((task) => task.stopped()))
+  // Once nothing asks YouTube for anything anymore.
+  await quota.saved()
 })
 
 const verifyTurnstile = config.turnstileStandIn ? turnstileStandIn : turnstileVerifier(config.turnstileSecretKey)
@@ -107,6 +113,7 @@ if (config.turnstileStandIn) app.log.info('Using the stand-in for Turnstile (TUR
 
 try {
   await migrateDatabase(db)
+  await quota.load()
 } catch (error) {
   app.log.error(error)
   process.exit(1)
