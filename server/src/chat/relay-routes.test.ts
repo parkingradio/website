@@ -26,7 +26,7 @@ async function send(method: 'GET' | 'PUT', body?: object) {
   useZodSchemas(app)
   await app.register(fastifyCookie)
   acceptSessions(app)
-  await app.register(relayRoutes, { relay: { status }, store: { load: async () => setting, save }, credentials: { load: async () => credentials }, discord: { check } })
+  await app.register(relayRoutes, { relay: { status }, store: { load: async () => setting, save }, credentials: { load: async () => credentials }, discord: { check, pageOf: (serverId, channelId) => `https://chat.example.test/${serverId}/${channelId}` } })
   const response = await app.inject({ method, url: URL, payload: body, cookies: await sessionCookies() })
   return { status: response.statusCode, body: response.json() }
 }
@@ -49,7 +49,7 @@ describe("the chat relay's endpoints", () => {
 
   it('say that it is disconnected, and that no one changed it, until it is first connected', async () => {
     status.mockReturnValue({ state: 'disconnected', pausedUntil: null, error: null })
-    expect(await send('GET')).toEqual({ status: 200, body: { ok: true, connected: false, updatedBy: null, updatedAt: null, state: 'disconnected', pausedUntil: null, error: null } })
+    expect(await send('GET')).toEqual({ status: 200, body: { ok: true, connected: false, updatedBy: null, updatedAt: null, state: 'disconnected', pausedUntil: null, error: null, chatAddress: 'https://chat.example.test/111/123' } })
     expect(status).toHaveBeenCalledExactlyOnceWith(null, CREDENTIALS)
   })
 
@@ -64,7 +64,13 @@ describe("the chat relay's endpoints", () => {
       state: 'paused',
       pausedUntil: '2027-01-06T03:00:00-05:00',
       error: null,
+      chatAddress: 'https://chat.example.test/111/123',
     })
+  })
+
+  it('give no page of the channel until there are credentials', async () => {
+    credentials = null
+    expect((await send('GET')).body).toMatchObject({ chatAddress: null })
   })
 
   it('connect it once the bot passes the check with Discord, in the name of the team member', async () => {

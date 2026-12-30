@@ -1,5 +1,6 @@
 import { RotationBanner } from './home/rotation-banner'
-import { ChatFrame } from './home/chat'
+import { DiscordFrame } from '../chat-frame'
+import { useChatAddress } from '../config-context'
 import { RadioPicture } from '../video/radio-picture'
 import './home-legacy.css'
 
@@ -15,7 +16,7 @@ export function HomeLegacy() {
       <RadioPicture />
       <div className="home-legacy-spacer" />
       <div className="home-legacy-chat">
-        <ChatFrame />
+        <DiscordFrame address={useChatAddress()} />
       </div>
     </>
   )

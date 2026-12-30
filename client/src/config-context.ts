@@ -42,8 +42,8 @@ export function useTurnstileSiteKey(): string | undefined {
 }
 
 /**
- * The address of the page that shows the chat, to embed: undefined until that's known, and null when there's none, or when
- * the configuration can't be fetched.
+ * The address of the page that shows the chat, for Home to embed: undefined until that's known, and null when there's
+ * none, or when the configuration can't be fetched.
  */
 export function useChatAddress(): string | null | undefined {
   const state = use(ConfigContext)

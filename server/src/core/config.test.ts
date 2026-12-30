@@ -139,6 +139,17 @@ describe('config', () => {
     })
   })
 
+  describe('standInMessages', () => {
+    it('is on unless STAND_IN_MESSAGES is false', () => {
+      delete process.env.STAND_IN_MESSAGES
+      expect(config.standInMessages).toBe(true)
+      process.env.STAND_IN_MESSAGES = 'true'
+      expect(config.standInMessages).toBe(true)
+      process.env.STAND_IN_MESSAGES = 'false'
+      expect(config.standInMessages).toBe(false)
+    })
+  })
+
   describe('the stand-ins in a deployment', () => {
     it.each([
       ['CHAT_STAND_IN', () => config.chatStandIn],

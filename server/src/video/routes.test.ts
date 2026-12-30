@@ -20,7 +20,7 @@ const uploads = vi.fn<YouTube['uploads']>()
 const accessToken = vi.fn<GoogleLogin['accessToken']>()
 
 const LIVE = { id: 'liveVideo01', title: 'NUIT EN DIRECT', startedAt: new Date('2026-10-01T11:55:00Z'), chatId: 'the-chat' }
-const LIVE_NOW = { id: LIVE.id, title: LIVE.title, startedAt: '2026-10-01T07:55:00-04:00' }
+const LIVE_NOW = { id: LIVE.id, title: LIVE.title, startedAt: '2026-10-01T07:55:00-04:00', chatPage: 'https://chat.example.test/liveVideo01' }
 
 // The routes, with what they read from YouTube, which, unlike the server, only reads when it's asked to. With `standIn`,
 // through the stand-in for YouTube, rather than `uploads`.
@@ -31,7 +31,7 @@ async function buildApp({ standIn = false } = {}) {
   acceptSessions(app)
   const youtubeStandIn = standIn ? youTubeStandIn(() => new Date(NOW)) : null
   const reads = videoReads({ youtube: youtubeStandIn ?? { uploads }, login: { accessToken }, sessions: { pendingBroadcasts: async () => [], startBroadcasts: async () => [] }, log: app.log as FastifyBaseLogger })
-  await app.register(videoRoutes, { reads })
+  await app.register(videoRoutes, { reads, youtube: youtubeStandIn ?? { chatPageOf: (videoId) => `https://chat.example.test/${videoId}` } })
   if (youtubeStandIn) await app.register(youTubeStandInRoutes, { standIn: youtubeStandIn, reads })
   return app
 }
@@ -74,6 +74,11 @@ describe('video routes', () => {
           error: null,
         },
       })
+    })
+
+    it('gives no page of the chat of a live that has none', async () => {
+      uploads.mockResolvedValue({ lives: [{ ...LIVE, chatId: undefined }], scheduled: [], started: [] })
+      expect((await liveNow(await buildApp())).body.live).toEqual({ ...LIVE_NOW, chatPage: null })
     })
 
     it('says that none is detected, and why the last read failed, if it did', async () => {
@@ -130,6 +135,20 @@ describe('video routes', () => {
       expect((await start({ videoId: 'jfKfPfyJRdk' })).json()).toEqual({ ok: true, video: { id: 'jfKfPfyJRdk', title: expect.any(String) } })
       expect((await liveNow(app)).body.live).toMatchObject({ id: 'jfKfPfyJRdk' })
       expect((await start({ videoId: 'not a video' })).statusCode).toBe(400)
+    })
+
+    it("serves the page that the site embeds, with the chat of the live under way, or no message", async () => {
+      const app = await buildApp({ standIn: true })
+      await liveNow(app)
+      await standIn(app, 'POST', 'live')
+      const { chatPage } = (await liveNow(app)).body.live
+      const page = async () => (await app.inject({ method: 'GET', url: `${chatPage}?embed_domain=localhost` })).body
+      const write = (text: string) => app.inject({ method: 'POST', url: '/api/youtube-stand-in/chat', payload: { author: 'Léa', text } })
+
+      expect((await write('Allo')).statusCode).toBe(200)
+      expect(await page()).toContain('<h1>Chat YouTube simulé</h1>\n<ul><li><b>Léa</b> Allo</li></ul>')
+      await standIn(app, 'DELETE', 'live')
+      expect(await page()).toContain('<ul></ul>')
     })
 
     it("doesn't exist without the stand-in", async () => {

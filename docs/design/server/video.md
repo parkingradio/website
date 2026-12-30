@@ -197,9 +197,14 @@ Whether the channel is live, and its scheduled lives, as the server last read th
 |---|---|---|
 | `ok` | `true` | |
 | `connected` | boolean | Whether the channel is connected. Also `true` when the database couldn't be read to tell, which `error` then says |
-| `live` | object or null | The live, with its video's `id` and `title` on YouTube, and `startedAt`, when YouTube says it started, as [`GET /api/on-air`](radio.md#get-apion-air) gives it. Null when none is detected, e.g. while no read has succeeded, or once one has failed 5 minutes or more after the last that did (see [Reading YouTube](#reading-youtube)) |
+| `live` | object or null | The live, with its video's `id` and `title` on YouTube, and `startedAt`, when YouTube says it started, as [`GET /api/on-air`](radio.md#get-apion-air) gives it, and `chatPage`, which it doesn't give, described below. Null when none is detected, e.g. while no read has succeeded, or once one has failed 5 minutes or more after the last that did (see [Reading YouTube](#reading-youtube)) |
 | `scheduled` | list of objects | The scheduled lives, each with its video's `id` and `title`, and `scheduledStart`, when it's scheduled to start, the soonest first. Empty when there are none |
 | `error` | string or null | Why the last read of the lives failed, or null when it succeeded, or while the channel isn't connected (see [Reading YouTube](#reading-youtube)). Only kept in memory, like the rest |
+
+The live's `chatPage` is the page that shows its chat, `https://www.youtube.com/live_chat?v=<id>`, or with the stand-in,
+its path on the site, or null when the live has no chat, which it also loses as it ends. To embed YouTube's page, its
+address needs the host of the page that embeds it too, as `embed_domain`, or the chat doesn't open. YouTube doesn't show
+it embedded in phones' browsers.
 
 ## `GET /api/admin/video/youtube-videos`
 
@@ -328,9 +333,11 @@ login not working: if it refused the access token, the reads of the lives have i
 about a minute while a live is expected.
 
 In development and in tests, `YOUTUBE_STAND_IN` has the server use stand-ins for YouTube and Google instead, so that
-nothing reaches them (see "YouTube" in the [README](../../../README.md#youtube)). Lives are then simulated, through
+nothing reaches their APIs, though browsers still load the lives' videos from YouTube (see "YouTube" in the
+[README](../../../README.md#youtube)). Lives are then simulated, through
 endpoints that only exist with the stand-in, and a broadcast that's created is one of the scheduled lives, whatever its
-privacy.
+privacy. The stand-in also serves the page that shows the chat of the live under way, where made-up messages can come on
+their own (see [Chat](chat.md)).
 
 ## The quota
 

@@ -525,6 +525,11 @@ describe('youtube', () => {
     })
   })
 
+  it("gives YouTube's page of a live's chat, without asking for anything", () => {
+    expect(youtube.chatPageOf('dQw4w9WgXcQ')).toBe('https://www.youtube.com/live_chat?v=dQw4w9WgXcQ')
+    expect(fetchMock).not.toHaveBeenCalled()
+  })
+
   describe('hasThumbnail', () => {
     const VIDEO = 'ktTsEHfsQdA'
 

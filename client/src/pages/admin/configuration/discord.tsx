@@ -42,8 +42,8 @@ export function DiscordCredentials() {
           portail des développeurs
         </a>{' '}
         de Discord, et l'ID du salon est le second nombre de l'adresse du salon, quand Discord est ouvert dans un
-        navigateur&nbsp;: discord.com/channels/&lt;ID du serveur&gt;/&lt;ID du salon&gt;. La page d'accueil montre aussi ce
-        salon, via WidgetBot, dont le bot doit être sur le même serveur Discord.
+        navigateur&nbsp;: discord.com/channels/&lt;ID du serveur&gt;/&lt;ID du salon&gt;. La page d'accueil et
+        «&nbsp;En direct&nbsp;» montrent aussi ce salon, via WidgetBot, dont le bot doit être sur le même serveur Discord.
       </p>
     </CredentialsForm>
   )

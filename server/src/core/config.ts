@@ -113,6 +113,11 @@ export const config = {
   get youtubeStandIn() {
     return standIn('YOUTUBE_STAND_IN')
   },
+  // Whether made-up messages are written in the chats of the stand-ins for Discord and YouTube while both are on (see
+  // chat/made-up-messages.ts): unless STAND_IN_MESSAGES is `false`, which the integration and browser tests set.
+  get standInMessages() {
+    return process.env.STAND_IN_MESSAGES !== 'false'
+  },
   // Whether the server uses a stand-in for Turnstile, in the browser tests (see "Turnstile" in the README): when
   // TURNSTILE_STAND_IN is `true`. Throws unless the secret key is the test one, so that it can't weaken a deployment.
   get turnstileStandIn() {

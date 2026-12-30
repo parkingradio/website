@@ -1623,6 +1623,13 @@
               "string",
               "null"
             ]
+          },
+          "chatAddress": {
+            "description": "The page that shows the Discord channel, as GET /api/config gives it, but for the credentials as they are now",
+            "type": [
+              "string",
+              "null"
+            ]
           }
         },
         "required": [
@@ -1632,7 +1639,8 @@
           "updatedAt",
           "state",
           "pausedUntil",
-          "error"
+          "error",
+          "chatAddress"
         ],
         "additionalProperties": false
       },
@@ -5502,7 +5510,37 @@
           "live": {
             "anyOf": [
               {
-                "$ref": "#/components/schemas/LiveVideo"
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "pattern": "^[A-Za-z0-9_-]{11}$",
+                    "description": "The video's id on YouTube"
+                  },
+                  "title": {
+                    "type": "string",
+                    "description": "The video's title on YouTube"
+                  },
+                  "startedAt": {
+                    "type": "string",
+                    "format": "date-time",
+                    "description": "When YouTube says it started"
+                  },
+                  "chatPage": {
+                    "description": "The page that shows the live's chat, on YouTube, or null when it has none",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  }
+                },
+                "required": [
+                  "id",
+                  "title",
+                  "startedAt",
+                  "chatPage"
+                ],
+                "additionalProperties": false
               },
               {
                 "type": "null"
@@ -16205,7 +16243,7 @@
     },
     "/api/admin/chat/relay": {
       "get": {
-        "summary": "Whether the relay of the YouTube live's chat is connected, who last connected or disconnected it, and what it is doing",
+        "summary": "Whether the relay of the YouTube live's chat is connected, who last connected or disconnected it, what it is doing, and the page that shows its Discord channel",
         "tags": [
           "Chat"
         ],

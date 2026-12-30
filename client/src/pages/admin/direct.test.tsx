@@ -7,8 +7,8 @@ import { Direct } from './direct'
 
 const URL = '/api/admin/video/live'
 const RELAY_URL = '/api/admin/chat/relay'
-const RELAY = { ok: true, connected: false, updatedBy: null, updatedAt: null, state: 'disconnected', pausedUntil: null, error: null }
-const LIVE = { id: 'liveVideo01', title: 'NUIT EN DIRECT', startedAt: '2026-11-28T21:00:12-05:00' }
+const RELAY = { ok: true, connected: false, updatedBy: null, updatedAt: null, state: 'disconnected', pausedUntil: null, error: null, chatAddress: null }
+const LIVE = { id: 'liveVideo01', title: 'NUIT EN DIRECT', startedAt: '2026-11-28T21:00:12-05:00', chatPage: 'https://www.youtube.com/live_chat?v=liveVideo01' }
 const SCHEDULED = [
   { id: 'scheduled01', title: 'KATAMINA', scheduledStart: '2026-11-29T20:00:00-05:00' },
   { id: 'scheduled02', title: 'PROCHAINE NUIT', scheduledStart: '2026-11-30T21:30:00-05:00' },
@@ -26,7 +26,8 @@ function renderPage(role: Schema<'TeamRole'> = 'admin') {
   return render(<MemoryRouter>{asRole(role, <Direct />)}</MemoryRouter>)
 }
 
-const video = (container: HTMLElement) => container.querySelector('iframe')
+const video = (container: HTMLElement) => container.querySelector('iframe.live-video')
+const chat = () => screen.queryByTitle('Chat du direct sur YouTube')
 const requests = () => requestsTo('GET', URL).length
 
 // Lets 30 seconds pass, after which the page asks again, until it has had the server's next answer. Testing Library's
@@ -72,7 +73,7 @@ describe('En direct', () => {
     expect(video(container)).toBeNull()
   })
 
-  it('has the relay of the chat after the live, and before the scheduled ones', async () => {
+  it('has the chats and their relay after the live, and before the scheduled ones', async () => {
     answer({ live: LIVE, scheduled: SCHEDULED })
     renderPage()
 
@@ -124,24 +125,29 @@ describe('En direct', () => {
   describe('asking again', () => {
     beforeEach(() => vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'], shouldAdvanceTime: true }))
 
-    it('asks again 30 seconds after each answer, without loading the video again while it is the same live', async () => {
+    it('asks again 30 seconds after each answer, without loading the video or the chat again while it is the same live', async () => {
       answer({ live: LIVE })
       const { container } = renderPage()
       await waitFor(() => expect(video(container)).not.toBeNull())
-      const shown = video(container)
+      const [shown, shownChat] = [video(container), chat()]
+      expect(shownChat).toHaveAttribute('src', expect.stringContaining('/live_chat?v=liveVideo01&'))
 
       await answered()
       expect(video(container)).toBe(shown)
+      expect(chat()).toBe(shownChat)
 
+      // Even with the same page of the chat, as the stand-in for YouTube has.
       answer({ live: { ...LIVE, id: 'liveVideo02', title: 'AUTRE DIRECT' } })
       await answered()
       expect(video(container)).not.toBe(shown)
+      expect(chat()).not.toBe(shownChat)
       expect(video(container)).toHaveAttribute('src', expect.stringContaining('/embed/liveVideo02?'))
 
       answer({})
       await answered()
       expect(screen.getByText('Aucun direct détecté.')).toBeInTheDocument()
       expect(video(container)).toBeNull()
+      expect(chat()).toBeNull()
     })
 
     it('keeps what it shows when asking fails, saying why, until an answer comes', async () => {

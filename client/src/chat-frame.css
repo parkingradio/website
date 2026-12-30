@@ -1,0 +1,24 @@
+/* What goes in a chat's box (see chat-frame.tsx): the page that shows it. */
+.chat-frame {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border: none;
+  /* What WidgetBot's embed shows until it's loaded. */
+  background: #36393e;
+}
+
+/* In place of the chat, and as dark, so that its box shows where it has no frame. */
+.chat-unavailable {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  height: 100%;
+  margin: 0;
+  padding: 1rem;
+  background: #36393e;
+  color: #dcddde;
+  font-size: 14px;
+  text-align: center;
+}

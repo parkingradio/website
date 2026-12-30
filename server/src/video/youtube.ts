@@ -165,6 +165,8 @@ export type YouTube = {
   // surely didn't take the message after a YouTubeRefused, e.g. a ChatMessageRefused, or after a GoogleBusy, while it can be
   // there after any other error.
   writeChat(token: string, chatId: string, text: string, signal?: AbortSignal): Promise<void>
+  // The page that shows the chat of the live `videoId`: its address, or its path on the site.
+  chatPageOf(videoId: string): string
   // Whether YouTube has the 1280 × 720 size of the video's thumbnail, at the address of a set's cover (see "Covers" in
   // docs/design/server/sessions.md). Throws when YouTube can't tell, e.g. when it can't be reached, or answers otherwise.
   // `signal` cuts the request short, besides its timeout.
@@ -308,6 +310,9 @@ export const youtubeApi = (count: CountRequest): YouTube => ({
       throw error
     }
   },
+
+  // https://support.google.com/youtube/answer/2524549.
+  chatPageOf: (videoId) => `https://www.youtube.com/live_chat?v=${videoId}`,
 
   // From the status alone, which a HEAD request gets without the image: 200 when YouTube has it, and 404 when it doesn't,
   // which it answers to a GET with a 120 × 90 grey placeholder.

@@ -8,8 +8,8 @@
 # - connecting needs a client, which is checked without being saved, then saved
 # - the channel is connected with what the browser comes back with, once, and connected again, which replaces the login
 # - a live that's scheduled, then started, then ended, is seen as soon as the stand-in responds, by the team, and
-#   publicly once it has started, without the scheduled lives, and the server logs when it starts detecting it, and when
-#   it stops
+#   publicly once it has started, without the scheduled lives, or the page of its chat, which the team gets, and the
+#   server logs when it starts detecting it, and when it stops
 # - another client than the login's stops it from working, which is said, and logged as an error, until it's put back
 # - another channel than the one connected is refused
 # - disconnecting drops the live, forgets the login, and keeps the client
@@ -116,7 +116,11 @@ start_live
 json GET "$LIVE_URL"
 expect_body_contains "\"live\":{\"id\":\"${live}\","
 expect_body_contains '"startedAt":"'
+expect_body_contains '"chatPage":"/api/youtube-stand-in/chat-page"'
 expect_body_contains '"scheduled":[]'
+request "${STAND_IN}/chat-page"
+expect_status 200
+expect_body_contains 'Chat YouTube simulé'
 request "$ON_AIR_URL"
 expect_status 200
 expect_body "^\\{\"ok\":true,\"live\":\\{\"id\":\"${live}\",\"title\":\"[^\"]+\",\"startedAt\":\"[^\"]+\"\\},\"current\":"
