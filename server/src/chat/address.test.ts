@@ -8,7 +8,7 @@ it.each([
   ['the page of the channel entered', CREDENTIALS, 'https://chat.example.test/111/222'],
   ['null until there are credentials', null, null],
   ["null for credentials entered before the server's id was kept", { ...CREDENTIALS, serverId: null }, null],
-])("gives %s", async (_, saved, address) => {
+])("gives %s", (_, saved, address) => {
   const pageOf = (serverId: string, channelId: string) => `https://chat.example.test/${serverId}/${channelId}`
-  expect(await chatAddress({ load: async () => saved }, { pageOf })).toBe(address)
+  expect(chatAddress(saved, { pageOf })).toBe(address)
 })

@@ -4211,7 +4211,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Whether the relay of the YouTube live's chat is connected, who last connected or disconnected it, and what it is doing */
+        /** Whether the relay of the YouTube live's chat is connected, who last connected or disconnected it, what it is doing, and the page that shows its Discord channel */
         get: {
             parameters: {
                 query?: never;
@@ -5232,6 +5232,8 @@ export interface components {
             pausedUntil: string | null;
             /** @description Why it doesn't copy messages, while it is failing, or null */
             error: string | null;
+            /** @description The page that shows the Discord channel, as GET /api/config gives it, but for the credentials as they are now */
+            chatAddress: string | null;
         };
         Collective: {
             id: string;
@@ -5989,7 +5991,19 @@ export interface components {
             /** @description Whether the channel is connected, with its Google login. Until it is, no live is detected. Also true when the database couldn't be read to tell, which `error` then says */
             connected: boolean;
             /** @description The live, or null when none is detected, e.g. while no read has succeeded, or once one has failed 5 minutes or more after the last that did */
-            live: components["schemas"]["LiveVideo"] | null;
+            live: {
+                /** @description The video's id on YouTube */
+                id: string;
+                /** @description The video's title on YouTube */
+                title: string;
+                /**
+                 * Format: date-time
+                 * @description When YouTube says it started
+                 */
+                startedAt: string;
+                /** @description The page that shows the live's chat, on YouTube, or null when it has none */
+                chatPage: string | null;
+            } | null;
             /** @description The scheduled lives, the soonest first */
             scheduled: {
                 /** @description The video's id on YouTube */

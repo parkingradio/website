@@ -70,7 +70,36 @@ test('« En direct » shows the live the server detects, and the scheduled ones'
   await standIn(page, 'delete', 'live')
   await page.reload()
   await expect(page.getByText('Aucun direct détecté.')).toBeVisible()
-  await expect(page.locator('iframe')).toHaveCount(0)
+  // Only #chat is left.
+  await expect(page.getByTitle('Parking Radio Discord')).toBeVisible()
+  await expect(page.locator('iframe')).toHaveCount(1)
+})
+
+// The relay reads YouTube's chat every 10 seconds, and the stand-ins' pages are loaded again every 3 seconds.
+test('« En direct » shows the live’s chat and #chat, between which the relay copies what’s written, once connected', async ({ page }, testInfo) => {
+  test.setTimeout(90_000)
+  const { unique } = own(testInfo)
+  await standIn(page, 'post', 'live')
+  try {
+    await logIn(page, { at: '/admin/direct' })
+    await page.getByRole('button', { name: 'connecter le relais', exact: true }).click()
+    await expect(page.getByRole('status').filter({ hasText: 'Le relais est' })).toContainText('actif')
+
+    const write = async (where: 'youtube' | 'chat', path: string, author: string) =>
+      expect((await page.request.post(`/api/${where}-stand-in/${path}`, { data: { author, text: unique } })).ok()).toBe(true)
+    const youtube = page.getByTitle('Chat du direct sur YouTube').contentFrame().getByRole('listitem').filter({ hasText: unique })
+    const discord = page.getByTitle('Parking Radio Discord').contentFrame().getByRole('listitem').filter({ hasText: unique })
+    await write('youtube', 'chat', 'Léa')
+    await write('chat', 'messages', 'marc')
+    // Whatever the order, which depends on when the relay reads each side.
+    await expect(discord.getByText(`**[YouTube] Léa** : ${unique}`)).toBeAttached({ timeout: 30_000 })
+    await expect(youtube.getByText(`[Discord] marc : ${unique}`)).toBeAttached({ timeout: 30_000 })
+    await expect(discord).toHaveCount(2)
+    await expect(youtube).toHaveCount(2)
+  } finally {
+    expect((await page.request.put('/api/admin/chat/relay', { data: { connected: false } })).ok()).toBe(true)
+    await standIn(page, 'delete', 'live')
+  }
 })
 
 test('a live the server detects is on the radio, on every page, until it ends', async ({ page }) => {

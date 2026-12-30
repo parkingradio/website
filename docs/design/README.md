@@ -78,7 +78,7 @@ design: when they disagree, these documents still win.
 | [Publier sur RA](client/admin/publier-sur-ra.md) | Creating a session's event on Resident Advisor, with a bookmarklet |
 | [Artistes](client/admin/artistes.md) | The artists and collectives Parking Radio knows of |
 | [Rotation radio](client/admin/rotation.md) | The radio's rotation of sets, and choosing and ordering them |
-| [En direct](client/admin/direct.md) | Whether the YouTube channel is live, as the server detects it, the relay between its chat and Discord, which the team connects and disconnects, and its scheduled lives |
+| [En direct](client/admin/direct.md) | Whether the YouTube channel is live, as the server detects it, its chat and Discord's side by side, with the relay between them, which the team connects and disconnects, and its scheduled lives |
 | [Intégrations](client/admin/integrations.md) | Connecting Claude, the team member's connected apps, and the RA bookmarklet |
 | [Autoriser une application](client/admin/autoriser.md) | Allowing an app, e.g. Claude, to act as the team member, and the page that ends connecting an app |
 | [Équipe](client/admin/equipe.md) | The team, who can access the admin pages |

@@ -2,6 +2,7 @@ import type { FastifyInstance } from 'fastify'
 import { z } from 'zod'
 import { errorMessage } from '../api/errors.js'
 import { ApiError, Timestamp, zodRoutes } from '../api/schemas.js'
+import { chatAddress } from './address.js'
 import type { DiscordCredentials, DiscordCredentialsStore } from './credentials.js'
 import { DiscordRefused } from './discord.js'
 import type { Discord } from './discord.js'
@@ -20,6 +21,7 @@ const ChatRelay = z
     state: z.enum(RELAY_STATES).meta({ description: 'What it is doing: disconnected, waiting for a live, copying messages both ways (active), only to Discord (limited) or not at all (paused) for the quota of YouTube, or failing' }),
     pausedUntil: Timestamp.nullable().meta({ description: 'When it resumes at the latest, while it is paused, or null' }),
     error: z.string().nullable().meta({ description: "Why it doesn't copy messages, while it is failing, or null" }),
+    chatAddress: z.string().nullable().meta({ description: "The page that shows the Discord channel, as GET /api/config gives it, but for the credentials as they are now" }),
   })
   .meta({ id: 'ChatRelay' })
 
@@ -27,7 +29,7 @@ type RelayRoutesOptions = {
   relay: Pick<Relay, 'status'>
   store: RelayStore
   credentials: Pick<DiscordCredentialsStore, 'load'>
-  discord: Pick<Discord, 'check'>
+  discord: Pick<Discord, 'check' | 'pageOf'>
 }
 
 export async function relayRoutes(app: FastifyInstance, { relay, store, credentials, discord }: RelayRoutesOptions) {
@@ -43,6 +45,7 @@ export async function relayRoutes(app: FastifyInstance, { relay, store, credenti
       state,
       pausedUntil: pausedUntil?.toISOString() ?? null,
       error,
+      chatAddress: chatAddress(saved, discord),
     }
   }
 
@@ -51,7 +54,7 @@ export async function relayRoutes(app: FastifyInstance, { relay, store, credenti
     {
       config: { access: 'staff', tool: null },
       schema: {
-        summary: "Whether the relay of the YouTube live's chat is connected, who last connected or disconnected it, and what it is doing",
+        summary: "Whether the relay of the YouTube live's chat is connected, who last connected or disconnected it, what it is doing, and the page that shows its Discord channel",
         tags: ['Chat'],
         response: { 200: ChatRelay },
       },

@@ -104,9 +104,14 @@ since the server would then send emails.
 
 `CHAT_STAND_IN`, which `.env.example` sets, has the server use a stand-in for Discord, so that nothing reaches it: it
 accepts any Discord credentials in the right format on the Configuration page, and gives them made-up names. Once some
-are entered, which the seed does, Home shows a page of the stand-in's, with every message written there, in place of
-WidgetBot. It keeps what the relay, once it's connected on « En direct », copies there from the chat of the stand-in's
-lives (see "YouTube" below):
+are entered, which the seed does, Home and « En direct » show a page of the stand-in's, with the latest messages
+written there, in place of WidgetBot. While `YOUTUBE_STAND_IN` is on too (see "YouTube" below), made-up messages keep
+coming there, and in the chat of the live under way, every few seconds, so that « En direct » shows the relay copying
+both ways, once it's connected. `STAND_IN_MESSAGES=false` in `.env` turns them off, as the integration and browser
+tests do.
+
+The stand-in keeps what the relay, once it's connected on « En direct », copies there from the chat of the stand-in's
+lives:
 
 ```sh
 curl http://localhost:3000/api/chat-stand-in/messages
@@ -119,10 +124,14 @@ under way within about 5 seconds:
 curl http://localhost:3000/api/chat-stand-in/messages -H 'Content-Type: application/json' -d '{"author":"marc","text":"Salut"}'
 ```
 
+**With this stand-in and the real YouTube channel,** i.e. without `YOUTUBE_STAND_IN`, what you write this way is copied
+to the chat of the channel's real live, **in public, as the channel**, while the relay is connected. There are no
+made-up messages then.
+
 The integration and browser tests use it too. To check credentials with Discord itself, e.g. with a bot on a test server
 of your own, remove it from `.env` (see "Discord" in [docs/deployment.md](docs/deployment.md#discord)), and enter them
-on the Configuration page, in place of any made-up ones: until then, Home asks WidgetBot for a channel that doesn't
-exist.
+on the Configuration page, in place of any made-up ones: until then, Home and « En direct » ask WidgetBot for a channel
+that doesn't exist.
 
 ### SoundCloud
 
@@ -150,9 +159,10 @@ are still read as usual. The integration tests use it.
 
 ### YouTube
 
-`YOUTUBE_STAND_IN`, which `.env.example` sets, has the server use a stand-in for YouTube, so that nothing reaches it: it
-lists the videos of `server/src/video/stand-in-videos.ts` as the channel's, along with the lives that have started, of
-which only the former have thumbnails, for sets' covers, and lives are simulated with:
+`YOUTUBE_STAND_IN`, which `.env.example` sets, has the server use a stand-in for YouTube, so that nothing reaches its
+API. Browsers still load the lives' videos from YouTube, which doesn't have the made-up ones. The stand-in lists the
+videos of `server/src/video/stand-in-videos.ts` as the channel's, along with the lives that have started, of which only
+the former have thumbnails, for sets' covers, and lives are simulated with:
 
 ```sh
 curl -X POST http://localhost:3000/api/youtube-stand-in/scheduled  # schedules a live
@@ -175,6 +185,13 @@ chat, the relay's copies included:
 curl http://localhost:3000/api/youtube-stand-in/chat -H 'Content-Type: application/json' -d '{"author":"Léa","text":"Allo"}'
 curl http://localhost:3000/api/youtube-stand-in/chat
 ```
+
+« En direct » shows that chat too, on a page of the stand-in's, in place of YouTube's. Made-up messages also come there
+on their own (see "The chat" above).
+
+**With this stand-in and the real Discord,** i.e. without `CHAT_STAND_IN`, what you write this way is posted in the real
+channel entered on the Configuration page, while the relay is connected. That's how to try a test Discord server: check
+that the channel is its own.
 
 It also stands in for Google, for the channel's login: it accepts any OAuth client whose ID is in the right format, e.g.
 `stand-in.apps.googleusercontent.com`, and connecting comes straight back, without Google's page, always as Parking

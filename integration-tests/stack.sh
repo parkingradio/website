@@ -165,10 +165,11 @@ native_node() {
     local database="$1" port="$2" node_env="$3"
     shift 3
     cd "$ROOT"
-    # Settings in the environment take precedence over those of --env-file.
+    # Settings in the environment take precedence over those of --env-file. Without the stand-ins' made-up messages, since
+    # tests check what's in their chats.
     NODE_ENV="$node_env" TZ=UTC SERVER_PORT="$port" \
         DATABASE_URL="postgres://parking_radio:parking_radio@127.0.0.1:${PG_PORT}/${database}" \
-        ASSETS_DOMAIN="$ASSETS_DOMAIN" PRIVATE_BUCKET_DIRECTORY="${NATIVE_DIR}/private-bucket-${database}" \
+        ASSETS_DOMAIN="$ASSETS_DOMAIN" PRIVATE_BUCKET_DIRECTORY="${NATIVE_DIR}/private-bucket-${database}" STAND_IN_MESSAGES=false \
         exec node --env-file=.env.example "$@"
 }
 
@@ -203,6 +204,8 @@ start_server() {
         #
         # TURNSTILE_STAND_IN is passed on when it's set, which e2e/run.sh does.
         #
+        # Without the stand-ins' made-up messages (STAND_IN_MESSAGES), since tests check what's in their chats.
+        #
         # Without a private bucket, it keeps artists' photos in a directory it can write to.
         docker run --detach --name "$container" --label "$LABEL" --network "$NETWORK" \
             --publish 127.0.0.1::3000 \
@@ -212,6 +215,7 @@ start_server() {
             --env PRIVATE_BUCKET_DIRECTORY=/tmp/private-bucket \
             --env NODE_ENV="$node_env" \
             --env TURNSTILE_STAND_IN \
+            --env STAND_IN_MESSAGES=false \
             "$IMAGE" >/dev/null
         url="http://$(docker port "$container" 3000/tcp)"
     fi

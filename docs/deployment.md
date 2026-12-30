@@ -306,8 +306,9 @@ image with new sizes is deployed: until it's done, pages show those as missing i
 The server reaches Parking Radio's Discord server through a Discord bot of its own (see
 [Chat](design/server/chat.md)), whose token and channel are entered on the admin pages (see
 [Configuration](design/client/admin/configuration.md#chat)). Each deployment has its own bot, and test deployments
-reach a channel of their own, e.g. on a test server, rather than Parking Radio's #chat. Home shows that channel too,
-through WidgetBot (see [The chat on Home](design/server/chat.md#the-chat-on-home)). To create a bot:
+reach a channel of their own, e.g. on a test server, rather than Parking Radio's #chat. Home and "En direct", on
+the admin pages, show that channel too, through WidgetBot (see [The chat on
+Home](design/server/chat.md#the-chat-on-home)). To create a bot:
 
 1. On Discord's developer portal (`https://discord.com/developers/applications`), create an application, e.g.
    "parking.chat (test)". Under "Installation", set "Install Link" to "None". Under "Bot", turn off "Public Bot", so
@@ -319,8 +320,9 @@ through WidgetBot (see [The chat on Home](design/server/chat.md#the-chat-on-home
    Webhooks", in that channel only.
 4. Get the channel's id: with Discord open in a browser, it's the second number in the channel's address,
    `https://discord.com/channels/<server id>/<channel id>`. Enter it with the token on the admin pages.
-5. For Home, [add WidgetBot's own bot](https://add.widgetbot.io) to the Discord server too, unless it's there already.
-   Then load Home, and check that it shows the channel: if it doesn't, check that WidgetBot's bot can see it.
+5. For Home and "En direct", [add WidgetBot's own bot](https://add.widgetbot.io) to the Discord server too, unless it's
+   there already. Then load Home, and check that it shows the channel: if it doesn't, check that WidgetBot's bot can see
+   it.
 
 The team then connects the relay, which copies the chat of the YouTube channel's lives to that channel, and that channel
 to theirs, on the admin pages (see [En direct](design/client/admin/direct.md#relais-du-chat)).

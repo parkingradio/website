@@ -49,6 +49,7 @@ import { conflictApprovalsStore } from './calendar/approvals.js'
 import { readLinkOrStandIn } from './calendar/calendar-stand-in.js'
 import { discordCredentialsStore } from './chat/credentials.js'
 import { discord } from './chat/discord.js'
+import { madeUpMessages } from './chat/made-up-messages.js'
 import { chatRelay } from './chat/relay.js'
 import { relayStore } from './chat/relay-store.js'
 import { discordStandIn, discordStandInRoutes } from './chat/stand-in.js'
@@ -127,7 +128,11 @@ const relay = chatRelay({
   store: chatRelayStore,
   log: app.log,
 })
-const backgroundTasks = [backfill, calendarFeedReads, rotationTrackReads, youtubeReads, relay, covers]
+// And the messages made up in the stand-ins' chats, in development, for the relay to copy: none unless both are on. Each
+// stand-in has to be null here when its service is the real one, and never have a fallback: with only one of them simulated,
+// the relay would copy these messages to a real chat, in public. No test runs this line.
+const chatter = madeUpMessages({ discord: chatStandIn, youtube: youtubeStandIn, on: config.standInMessages, log: app.log })
+const backgroundTasks = [backfill, calendarFeedReads, rotationTrackReads, youtubeReads, relay, covers, chatter]
 app.addHook('preClose', async () => backgroundTasks.forEach((task) => task.stop()))
 app.addHook('onClose', () => db.$client.end())
 // After the database's hook, since Fastify runs the onClose hooks of the root instance from the last one added: the

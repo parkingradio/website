@@ -211,7 +211,8 @@ export async function rotationRoutes(
     async (request) => {
       const rotation = await onAirNow()
       // Never waits for YouTube, and isn't reused like the rotation: it's what was read last.
-      const live = liveVideo(video.live())
+      const found = video.live()
+      const live = found && liveVideo(found)
       const { saved } = rotation
       if (!isOnAir(saved)) return { ok: true as const, live, current: null, upcoming: [] }
       // What's on air is always a set of the rotation that isn't skipped, which has a length (see `onAirAt`).

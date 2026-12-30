@@ -29,6 +29,9 @@ export type YouTubeStandIn = YouTube & {
 // A live's video, as the endpoints that simulate lives give it (see stand-in-routes.ts).
 export type StandInLive = { id: string; title: string }
 
+// Where stand-in-routes.ts serves the page that shows the chat of the live under way, whichever it is.
+export const CHAT_PAGE = '/api/youtube-stand-in/chat-page'
+
 const DAY_MS = 24 * 60 * 60 * 1000
 
 // The videos of STAND_IN_VIDEOS, as `videos` gives them.
@@ -136,6 +139,8 @@ export function youTubeStandIn(now = () => new Date()): YouTubeStandIn {
       const video = videos.find((video) => video.chatId === chatId)
       if (video) addToChat(video, { author: 'Parking Radio', text, byChannel: true })
     },
+
+    chatPageOf: () => CHAT_PAGE,
 
     async hasThumbnail(videoId) {
       return KNOWN.some(({ id }) => id === videoId)

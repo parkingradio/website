@@ -1,6 +1,6 @@
 import type { Locator, Page } from '@playwright/test'
 import { canMoveFinger, centerOf, drag, swipe } from './drag.ts'
-import { test, expect, admin, adminMenu, holdBack, logIn, NARROW, outOfView, scrollsSideways, scrollToPlayerBar, submitLogin, tabToNext, PHOTO, menuButton, navLink, openAdminMenu, withFeature } from './fixtures.ts'
+import { test, expect, admin, adminMenu, boxOf, holdBack, logIn, NARROW, outOfView, scrollsSideways, scrollToPlayerBar, submitLogin, tabToNext, PHOTO, menuButton, navLink, openAdminMenu, withFeature } from './fixtures.ts'
 import type { Schemas } from './fixtures.ts'
 
 // The admin pages: logging in and out, managing artists and collectives, which goes through every layer: a form with a
@@ -702,6 +702,50 @@ test("Discord's credentials are verified, then saved, and the token is never sho
   await expect(botToken).toHaveValue('')
   await expect(page.getByText(`Bot « stand-in » → #chat. Changés par ${admin.email}`)).toBeVisible()
   await expect(page.locator('body')).not.toContainText(token)
+})
+
+// With a live of the page's own, since one of the stand-in's would be on every page's radio (see stand-in-lives.spec.ts).
+// Its chat is on YouTube, which the browser doesn't reach in these tests.
+test('« En direct » has the live’s chat and #chat side by side, or on phones #chat under a link to the live, which YouTube has the chat of', async ({ page, isMobile }) => {
+  const live: Schemas['VideoLive']['live'] = { id: 'e2eLive0001', title: 'NUIT EN DIRECT', startedAt: '2026-11-30T21:04:00-05:00', chatPage: 'https://www.youtube.com/live_chat?v=e2eLive0001' }
+  await page.route('/api/admin/video/live', (route) => route.fulfill({ json: { ok: true, connected: true, live, scheduled: [], error: null } }))
+  await logIn(page, { at: '/admin/direct' })
+  const discord = page.getByTitle('Parking Radio Discord')
+  await expect(discord).toBeVisible()
+  const youtube = page.getByTitle('Chat du direct sur YouTube')
+  const link = page.getByRole('link', { name: /^ouvrir le chat sur YouTube/ })
+  const relay = page.getByRole('button', { name: /connecter le relais$/ })
+  expect(await scrollsSideways(page)).toBe(false)
+  // Why it can't be connected, which nothing is saved of: right under the relay on phones, where it's in view.
+  await page.route('/api/admin/chat/relay', (route) => (route.request().method() === 'PUT' ? route.fulfill({ status: 409, json: { ok: false, error: "The bot can't write" } }) : route.fallback()))
+  await relay.click()
+  const error = page.getByRole('alert').filter({ hasText: "The bot can't write" })
+  await expect(error).toBeVisible()
+  if (isMobile) {
+    await expect(error).toBeInViewport({ ratio: 1 })
+    expect((await boxOf(error)).top).toBeGreaterThanOrEqual((await boxOf(relay)).bottom)
+    expect((await boxOf(error)).bottom).toBeLessThanOrEqual((await boxOf(discord)).top)
+    await expect(youtube).toHaveCount(0)
+    await expect(link).toHaveAttribute('href', 'https://www.youtube.com/watch?v=e2eLive0001')
+    const [above, between, under] = [await boxOf(link), await boxOf(relay), await boxOf(discord)]
+    expect(between.top).toBeGreaterThanOrEqual(above.bottom)
+    expect(under.top).toBeGreaterThanOrEqual(between.bottom)
+    return
+  }
+  await expect(youtube).toHaveAttribute('src', `https://www.youtube.com/live_chat?v=e2eLive0001&embed_domain=${new URL(page.url()).hostname}`)
+  await expect(link).toHaveAttribute('href', live!.chatPage!)
+  const [left, between, right] = [await boxOf(youtube), await boxOf(relay), await boxOf(discord)]
+  expect(right).toMatchObject({ top: left.top, height: left.height, width: left.width })
+  expect(between.left).toBeGreaterThanOrEqual(left.right)
+  expect((await boxOf(error)).top).toBeGreaterThanOrEqual((await boxOf(link)).bottom)
+  expect(right.left).toBeGreaterThanOrEqual(between.right)
+
+  // One under the other once the window is too narrow, without loading YouTube's chat again.
+  await youtube.evaluate((frame) => (frame.dataset.kept = ''))
+  await page.setViewportSize({ width: 768, height: 1024 })
+  await expect.poll(async () => (await boxOf(discord)).top).toBeGreaterThan((await boxOf(youtube)).bottom)
+  await expect(youtube).toHaveAttribute('data-kept', '')
+  expect(await scrollsSideways(page)).toBe(false)
 })
 
 // With the stand-in for SoundCloud, which accepts any credentials and finds an account at any name (see "SoundCloud" in

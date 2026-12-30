@@ -3,14 +3,21 @@
 The chat is the #chat channel of Parking Radio's Discord server, where its members talk. The server reaches Discord
 through a bot of its own, whose token and channel are entered on the admin pages (see
 [The Discord credentials](#the-discord-credentials)), to copy the chat of the YouTube channel's lives to #chat, and
-#chat to theirs (see [The relay](#the-relay)). [Home](../client/home.md) shows that channel too (see
-[The chat on Home](#the-chat-on-home)).
+#chat to theirs (see [The relay](#the-relay)). [Home](../client/home.md) shows that channel too, and so does
+[En direct](../client/admin/direct.md), on the admin pages (see [The chat on Home](#the-chat-on-home)).
 
 Creating the bot on Discord, and giving it what it needs, are in [deployment.md](../../deployment.md#discord).
 
 In development and in tests, `CHAT_STAND_IN` has the server use a stand-in for Discord instead, so that nothing reaches
 it (see "The chat" in the [README](../../../README.md#the-chat)): it accepts any credentials in the right format, keeps
-what's posted, by the server or by its simulated members, in memory, and serves the page that shows it on Home.
+what's posted, by the server or by its simulated members, in memory, and serves the page that shows the latest of it on
+the site.
+
+While both this stand-in and [YouTube's](video.md#the-login-and-its-client) are on, made-up messages keep coming in
+their chats, every few seconds, in #chat all the time, and in YouTube's during simulated lives, so that the relay can
+be seen copying both ways. Never while only one is on: the relay would then copy them to the real service on the other
+side, e.g. to the chat of a real live, in public, as Parking Radio. `STAND_IN_MESSAGES` turns them off, as the tests
+do.
 
 ## The relay
 
@@ -94,9 +101,11 @@ that are refused for what they are, which are each logged.
 
 Home embeds a page that shows the channel entered with [the Discord credentials](#the-discord-credentials), whose
 address [`GET /api/config`](README.md#get-apiconfig) gives: `https://e.widgetbot.io/channels/<server id>/<channel id>`,
-WidgetBot's, where visitors read the channel and write in it. WidgetBot is another service, with a bot of its own, which
-has to be on the Discord server too. With `CHAT_STAND_IN`, it's a page of the stand-in's instead, which only shows the
-messages.
+WidgetBot's, where visitors read the channel and write in it. [En direct](../client/admin/direct.md) embeds the same
+page, whose address it gets from [`GET /api/admin/chat/relay`](#get-apiadminchatrelay), so that it always shows the
+channel that the relay copies to, even right after the credentials change. WidgetBot is another service, with a bot of
+its own, which has to be on the Discord server too. With `CHAT_STAND_IN`, it's a page of the stand-in's instead, which
+only shows the messages.
 
 There's no such page until the credentials are entered, nor for those entered before the server's id was kept with them,
 until they're entered again. The relay works without it.
@@ -154,7 +163,7 @@ verified before they're saved.
 
 ## `GET /api/admin/chat/relay`
 
-Whether the relay is connected, and what it's doing (see [The relay](#the-relay)).
+Whether the relay is connected, what it's doing (see [The relay](#the-relay)), and the page that shows its channel.
 
 | Response field | Type | |
 |---|---|---|
@@ -164,6 +173,7 @@ Whether the relay is connected, and what it's doing (see [The relay](#the-relay)
 | `state` | string | What it's doing, one of those below |
 | `pausedUntil` | string or null | When it resumes at the latest, while it's paused, or null |
 | `error` | string or null | Why it can't copy some messages, or any, while it's failing, or null |
+| `chatAddress` | string or null | The page that shows the Discord channel, for the site to embed, as [`GET /api/config`](README.md#get-apiconfig) gives it, or null when there's none (see [The chat on Home](#the-chat-on-home)) |
 
 | `state` | |
 |---|---|

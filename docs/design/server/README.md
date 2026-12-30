@@ -60,8 +60,8 @@ moving along the radio's rotation, is done once.
   reached or fails, or because something hasn't been read yet, fails with 503, as its endpoint says. Nothing the server
   answers is a 502 or a 504, OAuth and MCP included: in production, Cloudflare, which every request goes through,
   replaces them with its own responses, which callers can't read.
-- **Logs.** Every request but those to [`GET /healthz`](#get-healthz), and in development to the page of the stand-in for
-  Discord that Home embeds (see [Chat](chat.md#the-chat-on-home)), is logged with its method, its path, its status
+- **Logs.** Every request but those to [`GET /healthz`](#get-healthz), and in development to the pages of the stand-ins
+  for Discord and YouTube that show their chats, is logged with its method, its path, its status
   and how long it took, but not the values of its query string, which can be secrets. Those to `/mcp`, whose path is
   always the same, are logged with their JSON-RPC method, the name of the tool they call, and the connection and user
   they come from. Unless a request failed unexpectedly (see Errors above), why it failed is logged too: its error's
@@ -115,6 +115,7 @@ moving along the radio's rotation, is done once.
 - **Stand-ins.** In development and in tests, the server can use stand-ins for Discord, SoundCloud, calendars and
   YouTube, each turned on by a variable of its own. It refuses to start with any of them in a deployment, i.e. when
   `ENVIRONMENT` is set to anything but `development`: they give made-up data, and YouTube's lets anyone start a live.
+  With both Discord's and YouTube's, made-up messages keep coming in their chats (see [Chat](chat.md)).
 - **Emails.** The server sends emails from `noreply@<MAIL_DOMAIN>`. When `MAIL_DOMAIN` isn't set, e.g. in development,
   it doesn't send any.
 - **Lists.** A field that takes one of a list of values, e.g. an artist's genres, only ever holds values of that list,
@@ -256,7 +257,7 @@ session whose event it publishes (see [The token, in Publishing on RA](ra-public
 | [`POST /api/admin/video/google-login/start`](video.md#post-apiadminvideogoogle-loginstart) | admin | Starting to connect the channel, which gives the address of Google's page |
 | [`POST /api/admin/video/google-login`](video.md#post-apiadminvideogoogle-login) | admin | Connecting the channel, with what Google sent the browser back with |
 | [`DELETE /api/admin/video/google-login`](video.md#delete-apiadminvideogoogle-login) | admin | Disconnecting the channel, which revokes the login at Google |
-| [`GET /api/admin/video/live`](video.md#get-apiadminvideolive) | staff | Whether the YouTube channel is live, with which video and since when, its scheduled lives, and why the last read failed, if it did |
+| [`GET /api/admin/video/live`](video.md#get-apiadminvideolive) | staff | Whether the YouTube channel is live, with which video and since when, the page of the live's chat, its scheduled lives, and why the last read failed, if it did |
 | [`GET /api/admin/video/youtube-videos`](video.md#get-apiadminvideoyoutube-videos) | team | The YouTube channel's public videos, the most recent first, each with the set it's linked to, if any, or only those that match the filters given: whether they're linked to a set, a time range |
 | [`GET /api/admin/artists`](artists.md#get-apiadminartistscollectiveid) | team | Every artist, or a collective's |
 | [`GET /api/admin/artists/:id`](artists.md#get-apiadminartistsid) | team | An artist |
@@ -330,7 +331,7 @@ session whose event it publishes (see [The token, in Publishing on RA](ra-public
 | [`GET /api/admin/chat/discord`](chat.md#get-apiadminchatdiscord) | admin | The Discord bot the server reaches the chat through, and its channel |
 | [`PUT /api/admin/chat/discord`](chat.md#put-apiadminchatdiscord) | admin | Entering the bot's token and the channel, once they pass the check with Discord |
 | [`POST /api/admin/chat/discord/check`](chat.md#post-apiadminchatdiscordcheck) | admin | Whether a bot's token and a channel pass the check with Discord, without saving them |
-| [`GET /api/admin/chat/relay`](chat.md#get-apiadminchatrelay) | staff | Whether the relay between the YouTube live's chat and Discord is connected, who last connected or disconnected it, and what it's doing |
+| [`GET /api/admin/chat/relay`](chat.md#get-apiadminchatrelay) | staff | Whether the relay between the YouTube live's chat and Discord is connected, who last connected or disconnected it, what it's doing, and the page that shows its Discord channel |
 | [`PUT /api/admin/chat/relay`](chat.md#put-apiadminchatrelay) | staff | Connecting the relay, once the Discord credentials pass the check, or disconnecting it |
 | [`GET /api/admin/features`](features.md#get-apiadminfeatures) | admin | Every feature flag, and whether it's on |
 | [`PUT /api/admin/features/:id`](features.md#put-apiadminfeaturesid) | admin | Turning a feature flag on or off |

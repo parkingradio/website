@@ -8,6 +8,7 @@
 #   before, each one once, and never its own copies, nor those of parking.relay
 # - once it's disconnected, nothing more is copied, and what was written meanwhile isn't either once it's connected again
 # - neither the messages nor their authors are ever logged
+# And that the stand-ins' made-up messages are off (see STAND_IN_MESSAGES in stack.sh), which these checks don't expect.
 # When it reads YouTube, and what it does when something fails, are tested by the server's own tests
 # (server/src/chat/relay.test.ts and relay-loops.test.ts).
 
@@ -48,6 +49,9 @@ expect_times() {
     [ "$(grep -oF "$2" <<<"$BODY" | wc -l)" -eq "$1" ] || fail "this isn't there $1 time(s): $2, in $BODY"
 }
 
+echo "  the stand-ins have no made-up messages"
+if docker logs "$CONTAINER" 2>&1 | grep -qF 'STAND_IN_MESSAGES'; then fail "the server writes made-up messages in the chats of the stand-ins"; fi
+
 echo "  the endpoints require a session"
 request "$URL"
 expect_status 401
@@ -60,11 +64,13 @@ echo "  it's disconnected until it's first connected, which takes the Discord cr
 sql 'delete from discord_credentials' >/dev/null
 json GET "$URL"
 expect_status 200
-expect_body_contains '{"ok":true,"connected":false,"updatedBy":null,"updatedAt":null,"state":"disconnected","pausedUntil":null,"error":null}'
+expect_body_contains '{"ok":true,"connected":false,"updatedBy":null,"updatedAt":null,"state":"disconnected","pausedUntil":null,"error":null,"chatAddress":null}'
 set_connected true
 expect_status 409
 json PUT "${BASE_URL}/api/admin/chat/discord" '{"botToken":"relay-token","channelId":"1234567890"}'
 expect_status 200
+json GET "$URL"
+expect_body_contains '"chatAddress":"/api/chat-stand-in/channel"'
 connect_youtube
 set_connected true
 expect_status 200

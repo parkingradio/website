@@ -3,7 +3,7 @@ import { z } from 'zod'
 import { Timestamp, zodRoutes } from '../api/schemas.js'
 import { YOUTUBE_VIDEO_ID } from '../sessions/links.js'
 import type { VideoReads } from './reads.js'
-import type { Live } from './youtube.js'
+import type { Live, YouTube } from './youtube.js'
 
 // The YouTube channel's lives (see docs/design/server/video.md).
 
@@ -15,8 +15,8 @@ export const LiveVideo = z
   .object({ id: VideoId, title: VideoTitle, startedAt: Timestamp.meta({ description: 'When YouTube says it started' }) })
   .meta({ id: 'LiveVideo' })
 
-export function liveVideo(live: Live | null): z.infer<typeof LiveVideo> | null {
-  return live && { id: live.id, title: live.title, startedAt: live.startedAt.toISOString() }
+export function liveVideo(live: Live): z.infer<typeof LiveVideo> {
+  return { id: live.id, title: live.title, startedAt: live.startedAt.toISOString() }
 }
 
 // What `GET /api/admin/video/live` responds.
@@ -24,9 +24,9 @@ const VideoLive = z
   .object({
     ok: z.literal(true),
     connected: z.boolean().meta({ description: "Whether the channel is connected, with its Google login. Until it is, no live is detected. Also true when the database couldn't be read to tell, which `error` then says" }),
-    live: LiveVideo.nullable().meta({
-      description: 'The live, or null when none is detected, e.g. while no read has succeeded, or once one has failed 5 minutes or more after the last that did',
-    }),
+    live: LiveVideo.extend({ chatPage: z.string().nullable().meta({ description: "The page that shows the live's chat, on YouTube, or null when it has none" }) })
+      .nullable()
+      .meta({ description: 'The live, or null when none is detected, e.g. while no read has succeeded, or once one has failed 5 minutes or more after the last that did' }),
     scheduled: z
       .array(
         z.object({
@@ -40,7 +40,7 @@ const VideoLive = z
   })
   .meta({ id: 'VideoLive' })
 
-export async function videoRoutes(app: FastifyInstance, { reads }: { reads: Pick<VideoReads, 'current'> }) {
+export async function videoRoutes(app: FastifyInstance, { reads, youtube }: { reads: Pick<VideoReads, 'current'>; youtube: Pick<YouTube, 'chatPageOf'> }) {
   const api = zodRoutes(app)
 
   api.get(
@@ -56,10 +56,11 @@ export async function videoRoutes(app: FastifyInstance, { reads }: { reads: Pick
     },
     async () => {
       const read = await reads.current()
+      const live = read?.live ?? null
       return {
         ok: true as const,
         connected: read !== null,
-        live: liveVideo(read?.live ?? null),
+        live: live && { ...liveVideo(live), chatPage: live.chatId ? youtube.chatPageOf(live.id) : null },
         scheduled: (read?.scheduled ?? []).map((live) => ({ ...live, scheduledStart: live.scheduledStart.toISOString() })),
         error: read?.error ?? null,
       }

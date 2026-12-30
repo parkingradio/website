@@ -127,7 +127,7 @@ export async function registerRoutes(app: FastifyInstance, deps: Dependencies) {
   await app.register(configRoutes, {
     store: deps.features,
     environment: deps.environment,
-    chatAddress: () => chatAddress(deps.discordCredentials, deps.discord),
+    chatAddress: async () => chatAddress(await deps.discordCredentials.load(), deps.discord),
   })
   await app.register(authRoutes, { db: deps.db, verifyTurnstile: deps.verifyTurnstile })
   await app.register(teamRoutes, { store: deps.team, sendEmail: deps.sendEmail, origin: deps.siteOrigin })
@@ -137,7 +137,7 @@ export async function registerRoutes(app: FastifyInstance, deps: Dependencies) {
   await app.register(soundCloudAppRoutes, { soundcloud: deps.soundcloud })
   await app.register(soundCloudTracksRoutes, { soundcloud: deps.soundcloud, sessions: deps.sessions })
   await app.register(rotationRoutes, { soundcloud: deps.soundcloud, store: deps.rotation, reads: deps.trackReads, video: deps.videoReads })
-  await app.register(videoRoutes, { reads: deps.videoReads })
+  await app.register(videoRoutes, { reads: deps.videoReads, youtube: deps.youtube })
   await app.register(googleLoginRoutes, { login: deps.googleLogin, reads: deps.videoReads })
   await app.register(channelVideosRoutes, { youtube: deps.youtube, login: deps.googleLogin, sessions: deps.sessions })
   await app.register(broadcastRoutes, {

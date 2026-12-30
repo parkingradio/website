@@ -5,9 +5,9 @@ import { ChatRelay } from './chat-relay'
 import { formatDateTime } from './describe'
 import { SectionLink } from './section-link'
 
-// Whether the YouTube channel is live, as the server detects it, the relay of its chat, and its scheduled lives (see
-// docs/design/client/admin/direct.md). It asks again 30 seconds after each answer, rather than every 30 seconds, so that a
-// late answer never replaces a newer one.
+// Whether the YouTube channel is live, as the server detects it, its chat and #chat, with the relay between them, and its
+// scheduled lives (see docs/design/client/admin/direct.md). It asks again 30 seconds after each answer, rather than every 30
+// seconds, so that a late answer never replaces a newer one.
 
 // How long after an answer the page asks again, for the lives and the relay.
 const POLL_MS = 30_000
@@ -31,7 +31,7 @@ export function Direct() {
           Le direct n'a pas pu être chargé&nbsp;: {error}
         </p>
       )}
-      <ChatRelay pollMs={POLL_MS} />
+      <ChatRelay live={value?.live} pollMs={POLL_MS} />
       {value && <Scheduled lives={value.scheduled} />}
     </>
   )
