@@ -36,14 +36,14 @@ export function DiscordCredentials() {
     >
       <p>
         Le site joint le salon #chat du serveur Discord de Parking Radio avec un bot à lui, qui y copie le chat des directs
-        YouTube, et y lit les messages à copier dans le leur, quand le relais est connecté, dans «&nbsp;En direct&nbsp;». La
-        page d'accueil, elle, montre le chat par WidgetBot.
-        Le token du bot se trouve dans la page «&nbsp;Bot&nbsp;» de son application, sur le{' '}
+        YouTube, et y lit les messages à copier dans le leur, quand le relais est connecté, dans «&nbsp;En direct&nbsp;». Le
+        token du bot se trouve dans la page «&nbsp;Bot&nbsp;» de son application, sur le{' '}
         <a href="https://discord.com/developers/applications" target="_blank" rel="noreferrer">
           portail des développeurs
         </a>{' '}
         de Discord, et l'ID du salon est le second nombre de l'adresse du salon, quand Discord est ouvert dans un
-        navigateur&nbsp;: discord.com/channels/&lt;ID du serveur&gt;/&lt;ID du salon&gt;.
+        navigateur&nbsp;: discord.com/channels/&lt;ID du serveur&gt;/&lt;ID du salon&gt;. La page d'accueil montre aussi ce
+        salon, via WidgetBot, dont le bot doit être sur le même serveur Discord.
       </p>
     </CredentialsForm>
   )

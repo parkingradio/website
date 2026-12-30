@@ -44,8 +44,8 @@ export const test = base.extend<Options>({
   oncePerServer: [false, { option: true }],
 
   context: async ({ context, baseURL }, use, testInfo) => {
-    // Requests for anything else, e.g. the widgets the home page embeds or the assets' domain, fail right away. The
-    // browser then doesn't depend on other sites being up, or on how fast they are. The server still does, for
+    // Requests for anything else, e.g. the pages that Archives and Contribuer embed or the assets' domain, fail right
+    // away. The browser then doesn't depend on other sites being up, or on how fast they are. The server still does, for
     // Parking Radio's events on Resident Advisor, which the Sessions page reads.
     const origin = new URL(baseURL!).origin
     // A request that's still waiting for it as the page is torn down, e.g. one of the many covers Archives loads, is

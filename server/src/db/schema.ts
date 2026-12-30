@@ -129,6 +129,7 @@ export const discordCredentials = pgTable(
     // The bot's and the channel's names on Discord, as they were when the credentials were checked.
     botName: text('bot_name').notNull(),
     channelName: text('channel_name').notNull(),
+    serverId: text('server_id'), // the id of the channel's server, or null for credentials entered before it was kept
     updatedBy: text('updated_by').notNull(), // the email of the team member who last changed them
     updatedAt: timestamp('updated_at', { withTimezone: true }).notNull(),
   },

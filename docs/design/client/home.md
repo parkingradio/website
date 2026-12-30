@@ -71,8 +71,11 @@ phones or the Synth Meetups lightbox, covers it while it's open.
 
 ## The chat
 
-The chat is WidgetBot's embed of the #chat channel of Parking Radio's Discord server (see [Chat](../server/chat.md)), in
-a frame outlined in black. It lets visitors follow and join the conversation without leaving the site.
+The chat is the channel of Parking Radio's Discord server that's entered in
+[Configuration](admin/configuration.md#chat), shown by WidgetBot (see [The chat on Home, in
+Chat](../server/chat.md#the-chat-on-home)), in a frame outlined in black. It lets visitors follow and join the
+conversation without leaving the site. When there's no page that shows it, or when the site's configuration can't be
+read, its box says « Le chat n'est pas disponible pour le moment. », on a dark background.
 
 ## Aujourd'hui
 
@@ -155,4 +158,4 @@ under the other.
 The radio's picture also loads YouTube's IFrame Player API from `www.youtube.com` and YouTube's player from
 `www.youtube-nocookie.com`, once it's made, and ℗picks load both as soon as they show a set that can be played with its
 video (see [Invariants, in Player](player.md#invariants)). The sets' covers are loaded from where their `cover` says, and
-the lives' from `i.ytimg.com`.
+the lives' from `i.ytimg.com`. The chat is loaded from the address in the configuration, on `e.widgetbot.io`.

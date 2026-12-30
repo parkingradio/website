@@ -1,5 +1,5 @@
 import { RotationBanner } from './home/rotation-banner'
-import { DISCORD_CHAT_URL } from './home/chat'
+import { ChatFrame } from './home/chat'
 import { RadioPicture } from '../video/radio-picture'
 import './home-legacy.css'
 
@@ -14,9 +14,8 @@ export function HomeLegacy() {
       <RotationBanner />
       <RadioPicture />
       <div className="home-legacy-spacer" />
-      {/* WidgetBot's embed of a channel of our Discord server. */}
       <div className="home-legacy-chat">
-        <iframe title="Parking Radio Discord" src={DISCORD_CHAT_URL} allow="clipboard-write; fullscreen" />
+        <ChatFrame />
       </div>
     </>
   )

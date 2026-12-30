@@ -4,7 +4,7 @@ import { errorMessage } from '../api/errors.js'
 import { ApiError, Credential, Ok, Timestamp, zodRoutes } from '../api/schemas.js'
 import type { DiscordCredentials, DiscordCredentialsStore } from './credentials.js'
 import { BOT_TOKEN, DiscordRefused, NOT_A_BOT_TOKEN } from './discord.js'
-import type { Discord, DiscordNames } from './discord.js'
+import type { Discord, DiscordDetails } from './discord.js'
 
 // The chat, which the server reaches through a Discord bot (see docs/design/server/chat.md).
 
@@ -75,8 +75,8 @@ export async function chatRoutes(app: FastifyInstance, { discord, credentials: s
     async () => credentialsResponse(await store.load()),
   )
 
-  // The bot's and the channel's names, once the credentials pass, or the error to respond with.
-  async function checked({ botToken, channelId }: z.infer<typeof CredentialsRequest>): Promise<DiscordNames | { status: 400 | 503; error: string }> {
+  // What Discord says of the bot and the channel, once the credentials pass, or the error to respond with.
+  async function checked({ botToken, channelId }: z.infer<typeof CredentialsRequest>): Promise<DiscordDetails | { status: 400 | 503; error: string }> {
     try {
       return await discord.check(botToken, channelId)
     } catch (error) {
@@ -98,8 +98,8 @@ export async function chatRoutes(app: FastifyInstance, { discord, credentials: s
       },
     },
     async (request, reply) => {
-      const names = await checked(request.body)
-      if ('error' in names) return reply.status(names.status).send({ ok: false, error: names.error })
+      const details = await checked(request.body)
+      if ('error' in details) return reply.status(details.status).send({ ok: false, error: details.error })
       return { ok: true as const }
     },
   )
@@ -117,10 +117,10 @@ export async function chatRoutes(app: FastifyInstance, { discord, credentials: s
     },
     async (request, reply) => {
       // They're checked again, even if they were just checked, since what they let the bot do may have changed since.
-      const names = await checked(request.body)
-      if ('error' in names) return reply.status(names.status).send({ ok: false, error: names.error })
+      const details = await checked(request.body)
+      if ('error' in details) return reply.status(details.status).send({ ok: false, error: details.error })
 
-      const saved: DiscordCredentials = { ...request.body, ...names, updatedBy: request.user!.email, updatedAt: new Date() }
+      const saved: DiscordCredentials = { ...request.body, ...details, updatedBy: request.user!.email, updatedAt: new Date() }
       await store.save(saved)
       request.log.info({ channelId: saved.channelId, by: request.user!.id }, 'Changed the Discord credentials of the chat')
       return credentialsResponse(saved)

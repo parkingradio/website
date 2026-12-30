@@ -8,7 +8,7 @@ import { centerOf, nextFrames, pressInPlace } from './drag.ts'
 // The pages both navigation bars link to, with what shows that each one is there: their heading, or what they embed. The
 // home page comes last, since the tests start there. The merch link opens another site, so it isn't here.
 //
-// What the pages embed is blocked (see fixtures.ts), but the frame is still there.
+// What the pages embed from other sites is blocked (see fixtures.ts), but the frame is still there.
 const PAGES: { link: string; path: string; content: (page: Page) => Locator }[] = [
   { link: 'archives', path: '/archives', content: (page) => page.getByTitle('Parking Radio Archives') },
   { link: 'programmation', path: '/programmation', content: (page) => page.getByRole('heading', { name: 'Programmation' }) },

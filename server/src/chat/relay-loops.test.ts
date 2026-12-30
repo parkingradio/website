@@ -45,7 +45,7 @@ async function play(events: Event[]) {
   }
   let live: Live | null = lives[0]
   const setting = { connected: true, updatedBy: 'staff@example.com', updatedAt: new Date(START - 1) }
-  const credentials: DiscordCredentials = { botToken: 'token', channelId: '1', botName: 'bot', channelName: 'chat', updatedBy: 'admin@example.com', updatedAt: new Date(START - 1) }
+  const credentials: DiscordCredentials = { botToken: 'token', channelId: '1', botName: 'bot', channelName: 'chat', serverId: '111', updatedBy: 'admin@example.com', updatedAt: new Date(START - 1) }
 
   let spare = 9_000
   const failures: Record<string, { how: (typeof FAILURES)[number]; done: boolean }[]> = { readChat: [], writeChat: [], post: [], read: [] }

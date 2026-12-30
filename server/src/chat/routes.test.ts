@@ -29,6 +29,7 @@ const ENTERED: DiscordCredentials = {
   channelId: CHANNEL_ID,
   botName: 'parking.radio',
   channelName: 'chat',
+  serverId: '111',
   updatedBy: 'someone@example.com',
   updatedAt: new Date('2026-11-20T15:00:00Z'),
 }
@@ -66,7 +67,7 @@ describe('chat routes', () => {
     vi.useFakeTimers({ toFake: ['Date'] })
     vi.setSystemTime(NOW)
     process.env.JWT_SECRET = 'test-secret'
-    check.mockReset().mockResolvedValue({ botName: 'parking.radio (test)', channelName: 'chat-test' })
+    check.mockReset().mockResolvedValue({ botName: 'parking.radio (test)', channelName: 'chat-test', serverId: '222' })
     entered = ENTERED
     load.mockReset().mockImplementation(async () => entered)
     save.mockReset().mockImplementation(async (credentials) => {
@@ -112,7 +113,7 @@ describe('chat routes', () => {
     expect(check).not.toHaveBeenCalled()
   })
 
-  it('saves the credentials, trimmed, with the names Discord gives, once they pass', async () => {
+  it('saves the credentials, trimmed, with the names and the server Discord gives, once they pass', async () => {
     entered = null
     const logs: string[] = []
     const app = await buildApp(logs)
@@ -136,6 +137,7 @@ describe('chat routes', () => {
       channelId: OTHER_CHANNEL_ID,
       botName: 'parking.radio (test)',
       channelName: 'chat-test',
+      serverId: '222',
       updatedBy: 'admin@example.com',
       updatedAt: new Date(NOW),
     })

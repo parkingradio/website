@@ -19,6 +19,7 @@ import { adminCalendarRoutes } from './calendar/calendar-routes.js'
 import { calendarFeedsRoutes } from './calendar/feeds-routes.js'
 import type { ConflictApprovalsStore } from './calendar/approvals.js'
 import { conflictsRoutes } from './calendar/conflicts-routes.js'
+import { chatAddress } from './chat/address.js'
 import type { DiscordCredentialsStore } from './chat/credentials.js'
 import type { Discord } from './chat/discord.js'
 import { chatRoutes } from './chat/routes.js'
@@ -123,7 +124,11 @@ export async function registerRoutes(app: FastifyInstance, deps: Dependencies) {
   app.decorate('loginSessions', deps.team)
   await app.register(fastifyCookie)
   await app.register(healthRoutes, { db: deps.db })
-  await app.register(configRoutes, { store: deps.features, environment: deps.environment })
+  await app.register(configRoutes, {
+    store: deps.features,
+    environment: deps.environment,
+    chatAddress: () => chatAddress(deps.discordCredentials, deps.discord),
+  })
   await app.register(authRoutes, { db: deps.db, verifyTurnstile: deps.verifyTurnstile })
   await app.register(teamRoutes, { store: deps.team, sendEmail: deps.sendEmail, origin: deps.siteOrigin })
   // Shared with the publication's routes, which drop them once the bookmarklet saved an event it created on RA.

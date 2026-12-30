@@ -42,6 +42,16 @@ export function useTurnstileSiteKey(): string | undefined {
 }
 
 /**
+ * The address of the page that shows the chat, to embed: undefined until that's known, and null when there's none, or when
+ * the configuration can't be fetched.
+ */
+export function useChatAddress(): string | null | undefined {
+  const state = use(ConfigContext)
+  if (state.kind === 'loading') return undefined
+  return state.kind === 'loaded' ? state.config.chatAddress : null
+}
+
+/**
  * The environment's stamp, e.g. "DEV" or "TEST" (see "Environment" in docs/design/client/architecture.md): undefined in
  * production, and until the configuration is fetched, or if it can't be.
  */

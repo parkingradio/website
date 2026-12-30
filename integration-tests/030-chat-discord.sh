@@ -7,6 +7,7 @@
 # - credentials that aren't in the right format are refused, and not saved
 # - credentials are checked without being saved, then saved, with the names the stand-in gives, and the token is never
 #   sent back
+# - the site gets the page that shows the channel, the stand-in's, only once there are credentials with the channel's server
 # - the token is in the database, but never logged
 
 source "$(dirname "$0")/lib.sh"
@@ -33,6 +34,8 @@ echo "  there are none until they're entered"
 json GET "$URL"
 expect_status 200
 expect_body_contains '{"ok":true,"credentials":null}'
+request "${BASE_URL}/api/config"
+expect_body_contains '"chatAddress":null'
 
 echo "  credentials that aren't in the right format are refused, and can't be checked either"
 json PUT "$URL" "{\"botToken\":\"Bot ${TOKEN}\",\"channelId\":\"${CHANNEL_ID}\"}"
@@ -62,6 +65,21 @@ expect_status 200
 expect_body "\"channelId\":\"${CHANNEL_ID}\",\"botName\":\"stand-in\",\"channelName\":\"chat\",\"updatedBy\":\"${ADMIN_EMAIL}\""
 expect_body_lacks "$TOKEN"
 if [ "$(sql 'select bot_token from discord_credentials')" != "$TOKEN" ]; then fail "the token wasn't saved"; fi
+
+echo "  the site then gets the page that shows the channel"
+request "${BASE_URL}/api/config"
+expect_body_contains '"chatAddress":"/api/chat-stand-in/channel"'
+
+echo "  but not with credentials entered before the channel's server was kept, until they're entered again"
+sql 'update discord_credentials set server_id = null' >/dev/null
+request "${BASE_URL}/api/config"
+expect_body_contains '"chatAddress":null'
+json GET "$URL"
+expect_body_contains "\"channelId\":\"${CHANNEL_ID}\""
+json PUT "$URL" "$CREDENTIALS"
+expect_status 200
+request "${BASE_URL}/api/config"
+expect_body_contains '"chatAddress":"/api/chat-stand-in/channel"'
 
 echo "  the token is never logged"
 if docker logs --since "$since" "$CONTAINER" 2>&1 | grep -qF "$TOKEN"; then fail "the server logged the bot's token"; fi

@@ -48,10 +48,10 @@ describe('discord', () => {
     vi.unstubAllGlobals()
   })
 
-  it("gives the bot's and the channel's names when the bot can follow the channel", async () => {
+  it("gives the bot's and the channel's names, and the channel's server, when the bot can follow the channel", async () => {
     discordAnswers()
 
-    expect(await check()).toEqual({ botName: 'parking.radio', channelName: 'chat' })
+    expect(await check()).toEqual({ botName: 'parking.radio', channelName: 'chat', serverId: '111' })
     expect(fetchMock.mock.calls.map(([url]) => url)).toEqual([
       'https://discord.com/api/v10/applications/@me',
       `https://discord.com/api/v10/channels/${CHANNEL_ID}`,
@@ -89,7 +89,7 @@ describe('discord', () => {
   ])('takes the Message Content intent from %s', async (_, flags) => {
     discordAnswers({ application: () => Response.json({ ...APPLICATION, ...flags }) })
 
-    expect(await check()).toEqual({ botName: 'parking.radio', channelName: 'chat' })
+    expect(await check()).toEqual({ botName: 'parking.radio', channelName: 'chat', serverId: '111' })
   })
 
   it.each([
@@ -140,6 +140,16 @@ describe('discord', () => {
     await expect(check()).rejects.toThrow(new DiscordRefused("This channel isn't a text channel"))
   })
 
+  it("says that the channel isn't a text channel when it's on no server", async () => {
+    discordAnswers({ channel: () => Response.json({ ...CHANNEL, guild_id: undefined }) })
+
+    await expect(check()).rejects.toThrow(new DiscordRefused("This channel isn't a text channel"))
+  })
+
+  it("has WidgetBot's page show a channel", () => {
+    expect(discord.pageOf('111', CHANNEL_ID)).toBe(`https://e.widgetbot.io/channels/111/${CHANNEL_ID}`)
+  })
+
   it.each([
     ['only one', VIEW_CHANNEL | MANAGE_WEBHOOKS | SEND_MESSAGES, 'Read Message History'],
     ['the one to post', VIEW_CHANNEL | READ_MESSAGE_HISTORY | MANAGE_WEBHOOKS, 'Send Messages'],
@@ -154,7 +164,7 @@ describe('discord', () => {
   it('takes Administrator for every permission', async () => {
     discordAnswers({ memberPermissions: permissions(1n << 3n) })
 
-    expect(await check()).toEqual({ botName: 'parking.radio', channelName: 'chat' })
+    expect(await check()).toEqual({ botName: 'parking.radio', channelName: 'chat', serverId: '111' })
   })
 
   it('fails right away, rather than waiting, when Discord refuses requests for now', async () => {
