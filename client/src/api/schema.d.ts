@@ -5224,10 +5224,10 @@ export interface components {
             updatedBy: string | null;
             updatedAt: string | null;
             /**
-             * @description What it is doing: disconnected, waiting for a live, copying the chat of one (active), paused for the quota of YouTube, or failing
+             * @description What it is doing: disconnected, waiting for a live, copying messages both ways (active), only to Discord (limited) or not at all (paused) for the quota of YouTube, or failing
              * @enum {string}
              */
-            state: "disconnected" | "waiting" | "active" | "paused" | "failing";
+            state: "disconnected" | "waiting" | "active" | "limited" | "paused" | "failing";
             /** @description When it resumes at the latest, while it is paused, or null */
             pausedUntil: string | null;
             /** @description Why it doesn't copy messages, while it is failing, or null */

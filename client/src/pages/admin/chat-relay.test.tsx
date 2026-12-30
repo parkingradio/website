@@ -24,18 +24,19 @@ describe('the relay of the chat, on « En direct »', () => {
     expect(screen.queryByText(/ par /)).not.toBeInTheDocument()
   })
 
-  const WHAT = 'Pendant un direct, le site copie les messages du chat YouTube dans #chat, sur Discord.'
+  const WHAT = 'Pendant un direct, le site copie les messages du chat YouTube dans #chat, sur Discord, et ceux de #chat dans le chat YouTube.'
 
   it.each<[Relay['state'], Partial<Relay>, string, string[]]>([
     ['waiting', {}, 'en attente', ['Il copiera les messages dès le prochain direct.']],
     ['active', {}, 'actif', []],
+    ['limited', {}, 'actif en partie', ["Seuls les messages de YouTube sont copiés pour l'instant, puisqu'il ne reste plus assez de quota YouTube aujourd'hui pour y écrire ceux de #chat."]],
     [
       'paused',
       { pausedUntil: '2027-01-06T03:00:00-05:00' },
       'en pause',
       ["Il ne reste presque plus de quota YouTube pour aujourd'hui. Le relais reprendra tout seul, au plus tard le 6 janvier 2027 à 3 h. Les messages écrits d'ici là ne seront pas copiés."],
     ],
-    ['failing', { error: 'The live has no chat on YouTube' }, 'en erreur', ["Le relais n'arrive pas à copier les messages, et réessaie tout seul : The live has no chat on YouTube"]],
+    ['failing', { error: 'The live has no chat on YouTube' }, 'en erreur', ["Le relais ne copie pas tous les messages, et réessaie tout seul : The live has no chat on YouTube"]],
   ])('says what it is doing, and explains it if need be, who connected it and when, with a button to disconnect it: %s', async (state, fields, text, explained) => {
     mockFetch({ [URL]: { ...CONNECTED, ...fields, state } })
     const { container } = render(<ChatRelay pollMs={30_000} />)

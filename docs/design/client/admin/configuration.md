@@ -5,7 +5,8 @@ top to bottom, it shows:
 
 - "Envoi des candidatures par e-mail": who the applications artists send are emailed to.
 - "Connexion SoundCloud": the credentials of the SoundCloud app the server reads SoundCloud through.
-- "Connexion YouTube": the Google login with which the server reads the YouTube channel, and creates sets' lives on it.
+- "Connexion YouTube": the Google login with which the server reads the YouTube channel, creates sets' lives on it, and
+  writes in the chat of its lives.
 - "Chat": the chat, with "Connexion Discord": the Discord bot the server reaches it through, and its channel.
 - "Calendriers externes": the calendars that the studio's unavailabilities, and the time protected for sessions, are
   read from.
@@ -44,12 +45,12 @@ The channel's Google login, and the OAuth client it's made with (see
 [The login and its client](../../server/video.md#the-login-and-its-client)). It shows the client, and under it, the
 channel, which can't be connected without the client.
 
-It says that the site reads the channel, and creates sets' lives on it, with a Google login, which goes through an OAuth
-client of type "Web application", linking to the credentials of Google Cloud projects, where it's created, and gives the
-redirect address to enter there, with "copier", which copies it. It shows which team member last changed the client, and
-when, or that there's none. A form replaces it, like the SoundCloud app's credentials, with the same buttons and check
-marks: "ID du client OAuth", filled in with the current one, and "Secret du client OAuth", whose field only shows dots
-in its place.
+It says that the site reads the channel, creates sets' lives on it, and writes in the chat of its lives, with a Google
+login, which goes through an OAuth client of type "Web application", linking to the credentials of Google Cloud
+projects, where it's created, and gives the redirect address to enter there, with "copier", which copies it. It shows
+which team member last changed the client, and when, or that there's none. A form replaces it, like the SoundCloud app's
+credentials, with the same buttons and check marks: "ID du client OAuth", filled in with the current one, and "Secret du
+client OAuth", whose field only shows dots in its place.
 
 Under that, it shows one of:
 
@@ -76,8 +77,9 @@ The chat, in parts, each under its own subheading. For now, there's only one: "C
 
 The Discord bot the server reaches the chat through, and the channel it reaches (see [The Discord
 credentials](../../server/chat.md#the-discord-credentials)). It says that the bot copies the chat of the YouTube lives
-there when the relay is connected, in [En direct](direct.md#relais-du-chat), while the home page shows #chat through
-WidgetBot. It says that the bot's token is on its application's "Bot" page on Discord's developer portal, linking to it
+there, and reads what's said there to copy it to theirs, when the relay is connected, in
+[En direct](direct.md#relais-du-chat), while the home page shows #chat through WidgetBot. It says that the bot's token is
+on its application's "Bot" page on Discord's developer portal, linking to it
 (`https://discord.com/developers/applications`), and that the channel's id is the second number in the channel's
 address, `https://discord.com/channels/<server id>/<channel id>`. It shows the bot's and the channel's names, e.g. "Bot
 « parking.chat » → #chat", which team member last changed them, and when, or, until they're entered, that there are

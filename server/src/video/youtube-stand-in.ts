@@ -8,8 +8,9 @@ import type { ChannelVideo, Live, LiveChatMessage, ScheduledLive, YouTube } from
 // video of its own, with a made-up id, or a real video's, so that the site can play it. They're only kept in memory. The
 // broadcasts created for sets are scheduled lives too, whatever their privacy, though in development they're unlisted:
 // they'd otherwise never be on the radio there. The channel's videos are those of STAND_IN_VIDEOS, which aren't lives
-// anymore, and the lives that have started. A live has a chat, which viewers write in with `writeInChat`. Only the videos
-// of STAND_IN_VIDEOS, which are real, have thumbnails, so that pages only load sets' covers that YouTube has.
+// anymore, and the lives that have started. A live has a chat, which viewers write in with `writeInChat`, and the server as
+// the channel. Only the videos of STAND_IN_VIDEOS, which are real, have thumbnails, so that pages only load sets' covers
+// that YouTube has.
 
 export type YouTubeStandIn = YouTube & {
   // Schedules a live, a day after the last one scheduled, or after now, and gives its video's id and title.
@@ -21,6 +22,8 @@ export type YouTubeStandIn = YouTube & {
   endLive(): boolean
   // Has a viewer write in the chat of the live under way, and says whether there was one.
   writeInChat(message: { author: string; text: string }): boolean
+  // The messages of the chat of the live under way, the oldest first, or null when there's none.
+  chat(): LiveChatMessage[] | null
 }
 
 // A live's video, as the endpoints that simulate lives give it (see stand-in-routes.ts).
@@ -54,6 +57,11 @@ export function youTubeStandIn(now = () => new Date()): YouTubeStandIn {
 
   const isScheduled = (video: Video): video is Video & ScheduledLive => video.scheduledStart !== undefined && video.startedAt === undefined
   const isLive = (video: Video): video is Video & Live => video.startedAt !== undefined && !video.ended
+
+  // `message` goes at the end of the chat of `video`, the oldest message being first.
+  function addToChat({ chatId, chat }: Video, message: Omit<LiveChatMessage, 'id' | 'sentAt'>) {
+    chat.push({ id: `${chatId}-${chat.length}`, sentAt: now(), ...message })
+  }
 
   function endLive() {
     const live = videos.find(isLive)
@@ -112,14 +120,21 @@ export function youTubeStandIn(now = () => new Date()): YouTubeStandIn {
 
     writeInChat({ author, text }) {
       const live = videos.find(isLive)
-      live?.chat.push({ id: `${live.chatId}-${live.chat.length}`, author, text, sentAt: now(), byChannel: false })
+      if (live) addToChat(live, { author, text, byChannel: false })
       return live !== undefined
     },
+
+    chat: () => videos.find(isLive)?.chat ?? null,
 
     // A page's token is how many messages came before it.
     async readChat(_token, chatId, { pageToken = '0' } = {}) {
       const chat = videos.find((video) => video.chatId === chatId)?.chat ?? []
       return { messages: chat.slice(Number(pageToken)), pageToken: String(chat.length), waitMs: 0 }
+    },
+
+    async writeChat(_token, chatId, text) {
+      const video = videos.find((video) => video.chatId === chatId)
+      if (video) addToChat(video, { author: 'Parking Radio', text, byChannel: true })
     },
 
     async hasThumbnail(videoId) {

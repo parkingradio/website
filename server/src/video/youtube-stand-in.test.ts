@@ -144,6 +144,10 @@ describe('the stand-in for YouTube', () => {
     expect(second.messages.map(({ text }) => text)).toEqual(['Salut'])
     expect((await standIn.readChat(TOKEN, chatId!, { pageToken: second.pageToken })).messages).toEqual([])
 
+    await standIn.writeChat(TOKEN, chatId!, '[Discord] marc : Salut')
+    expect((await standIn.readChat(TOKEN, chatId!, { pageToken: second.pageToken })).messages).toMatchObject([{ text: '[Discord] marc : Salut', byChannel: true }])
+    expect(standIn.chat()?.map(({ text }) => text)).toEqual(['Allo', 'Salut', '[Discord] marc : Salut'])
+
     standIn.startLive()
     const [next] = (await standIn.uploads(TOKEN, 'UU')).lives
     expect((await standIn.readChat(TOKEN, next.chatId!)).messages).toEqual([])

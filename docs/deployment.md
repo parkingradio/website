@@ -319,18 +319,20 @@ reach a channel of their own, e.g. on a test server, rather than Parking Radio's
 4. Get the channel's id: with Discord open in a browser, it's the second number in the channel's address,
    `https://discord.com/channels/<server id>/<channel id>`. Enter it with the token on the admin pages.
 
-The team then connects the relay, which copies the chat of the YouTube channel's lives to that channel, on the admin
-pages (see [En direct](design/client/admin/direct.md#relais-du-chat)). A test deployment that's connected to the real
-YouTube channel copies its real lives' chat, to its own Discord channel.
+The team then connects the relay, which copies the chat of the YouTube channel's lives to that channel, and that channel
+to theirs, on the admin pages (see [En direct](design/client/admin/direct.md#relais-du-chat)).
 
-parking.relay, the script on the studio's computer, and the relay must never run at the same time for the same Discord
-channel: the script would send the relay's copies back to YouTube's chat, where viewers would see every message
-repeated, and every message would be in the Discord channel twice.
+**Never connect the relay of a test deployment, or of a development server, that's connected to the real YouTube
+channel:** what's written in its test Discord channel would show in the chat of the real lives, as the channel.
+
+parking.relay, the script on the studio's computer, and the relay must never run at the same time for the same YouTube
+channel, or the same Discord channel: messages would be copied twice, on both sides, where the public sees them. So turn
+parking.relay off before connecting the relay, and disconnect the relay before turning parking.relay on again.
 
 ## YouTube
 
-The server reads Parking Radio's YouTube channel, and creates sets' lives on it, with a Google login, which an admin
-makes on the admin pages (see [Video](design/server/video.md) and
+The server reads Parking Radio's YouTube channel, creates sets' lives on it, and writes in the chat of its lives, with a
+Google login, which an admin makes on the admin pages (see [Video](design/server/video.md) and
 [Configuration](design/client/admin/configuration.md#connexion-youtube)). Production and the test deployment each have a
 Google Cloud project of their own, so that neither uses the other's daily quota, and disconnecting one doesn't end the
 other's access. In each project, on [Google Cloud](https://console.cloud.google.com):

@@ -328,7 +328,7 @@ session whose event it publishes (see [The token, in Publishing on RA](ra-public
 | [`GET /api/admin/chat/discord`](chat.md#get-apiadminchatdiscord) | admin | The Discord bot the server reaches the chat through, and its channel |
 | [`PUT /api/admin/chat/discord`](chat.md#put-apiadminchatdiscord) | admin | Entering the bot's token and the channel, once they pass the check with Discord |
 | [`POST /api/admin/chat/discord/check`](chat.md#post-apiadminchatdiscordcheck) | admin | Whether a bot's token and a channel pass the check with Discord, without saving them |
-| [`GET /api/admin/chat/relay`](chat.md#get-apiadminchatrelay) | staff | Whether the relay of the YouTube live's chat to Discord is connected, who last connected or disconnected it, and what it's doing |
+| [`GET /api/admin/chat/relay`](chat.md#get-apiadminchatrelay) | staff | Whether the relay between the YouTube live's chat and Discord is connected, who last connected or disconnected it, and what it's doing |
 | [`PUT /api/admin/chat/relay`](chat.md#put-apiadminchatrelay) | staff | Connecting the relay, once the Discord credentials pass the check, or disconnecting it |
 | [`GET /api/admin/features`](features.md#get-apiadminfeatures) | admin | Every feature flag, and whether it's on |
 | [`PUT /api/admin/features/:id`](features.md#put-apiadminfeaturesid) | admin | Turning a feature flag on or off |

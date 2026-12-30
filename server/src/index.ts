@@ -112,7 +112,7 @@ const sessions = sessionsStore(db)
 const youtubeReads = videoReads({ youtube: youtubeClient, login: youtubeLogin, sessions, log: app.log })
 // And for the checks of the thumbnails of sets' videos, for their covers, on YouTube, or its stand-in.
 const covers = coverChecks({ store: coversStore(db), youtube: youtubeClient, log: app.log })
-// And the relay of the YouTube live's chat to Discord, or its stand-in (see chat/stand-in.ts).
+// And the relay between the YouTube live's chat and Discord, or its stand-in (see chat/stand-in.ts).
 const chatStandIn = config.chatStandIn ? discordStandIn() : null
 const discordClient = chatStandIn ?? discord
 const discordCredentials = discordCredentialsStore(db)

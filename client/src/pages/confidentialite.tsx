@@ -2,7 +2,7 @@ import type { ReactNode } from 'react'
 import './text-page.css'
 
 // When the policy's text last changed (see docs/design/client/confidentialite.md).
-const UPDATED = '29 décembre 2026'
+const UPDATED = '30 décembre 2026'
 
 const CONTACT = 'contact@parking.radio'
 const GOOGLE_PRIVACY = 'https://policies.google.com/privacy'
@@ -35,8 +35,8 @@ export function Confidentialite() {
           <li>Nous n'affichons pas de publicité et ne vendons aucun renseignement.</li>
           <li>
             Nos serveurs notent l'adresse IP des visiteurs, pour protéger le site contre les abus. Sinon, nous ne recueillons
-            de renseignements personnels que si vous écrivez dans le clavardage de nos directs sur YouTube, posez votre
-            candidature, par la page Appliquer, ou faites un don, par Zeffy.
+            de renseignements personnels que si vous écrivez dans le clavardage, posez votre candidature, par la page
+            Appliquer, ou faites un don, par Zeffy.
           </li>
           <li>D'autres services, comme Cloudflare, YouTube ou SoundCloud, voient votre visite.</li>
           <li>Nos serveurs sont aux États-Unis.</li>
@@ -62,7 +62,8 @@ export function Confidentialite() {
           </li>
           <li>
             WidgetBot et Discord&nbsp;: ce que vous écrivez dans le clavardage de la page d'accueil est publié sur le serveur
-            Discord de Parking Radio (<Out href="https://widgetbot.io/privacy">politique de WidgetBot</Out>,{' '}
+            Discord de Parking Radio et, pendant nos directs, dans le clavardage de YouTube (
+            <Out href="https://widgetbot.io/privacy">politique de WidgetBot</Out>,{' '}
             <Out href="https://discord.com/privacy">politique de Discord</Out>)&nbsp;;
           </li>
           <li>
@@ -81,11 +82,11 @@ export function Confidentialite() {
 
         <h2>Comment utilisons-nous YouTube&nbsp;?</h2>
         <p>
-          Le site utilise les services d'API de YouTube (YouTube API Services). Pendant nos directs, il peut copier ce que
-          vous écrivez dans leur clavardage sur YouTube, avec votre nom, dans le salon #chat du serveur Discord de Parking
-          Radio, que la page d'accueil montre aussi. Nos serveurs ne gardent pas ces messages. Un message supprimé sur
-          YouTube reste sur Discord&nbsp;: écrivez-nous à <Contact /> pour le faire retirer. Le site ne lit aucune autre donnée
-          de votre compte YouTube ou Google.
+          Le site utilise les services d'API de YouTube (YouTube API Services). Pendant nos directs, il peut copier le
+          clavardage de YouTube dans le salon #chat de notre serveur Discord, que la page d'accueil montre aussi, et celui de
+          #chat dans le clavardage de YouTube, avec le nom de leurs auteurs. Nos serveurs ne gardent pas ces messages. Un
+          message supprimé d'un côté ne l'est pas de l'autre&nbsp;: écrivez-nous à <Contact /> pour le faire retirer. Le site
+          ne lit aucune autre donnée de votre compte YouTube ou Google.
         </p>
         <p>
           En utilisant la vidéo de la radio, vous acceptez les{' '}

@@ -47,8 +47,8 @@ The channel is live when one of the public uploads read is, as YouTube says: it 
 public live of the channel counts, wherever it's streamed from, but a video that's only scheduled isn't live. When
 several are, the live is the one that started last. A live has its video's id and title, and when YouTube says it
 started, which can be before the server detected it. It's public: [`GET /api/on-air`](radio.md#get-apion-air) gives it,
-but nothing else of what's read from YouTube. Its chat is copied to Discord when the team wants it (see [The relay, in
-Chat](chat.md#the-relay)).
+but nothing else of what's read from YouTube. Its chat is copied to Discord, and Discord's to it, when the team wants it
+(see [The relay, in Chat](chat.md#the-relay)).
 
 The scheduled lives are those of the public uploads read that YouTube says are scheduled, and haven't started, each with
 its video's id and title, and when it's scheduled to start, which isn't when it really starts. Those that YouTube gives
@@ -181,10 +181,10 @@ The others are never chosen. They're together in the code (`BROADCAST_SETTINGS` 
 
 ## The channel's Google login
 
-The server reads the channel, and acts as it to create broadcasts, with a login of the Google account that owns it. An
-admin connects the channel on the admin pages, which apps can't do. The channel's handle, e.g. `@parkingdotradio`, which
-RA's events link to (see [The event, in Publishing on RA](ra-publication.md#the-event)), is only known while it's
-connected.
+The server reads the channel, and acts as it to create broadcasts, and to write in its lives' chats, with a login of the
+Google account that owns it. An admin connects the channel on the admin pages, which apps can't do. The channel's handle,
+e.g. `@parkingdotradio`, which RA's events link to (see [The event, in Publishing on RA](ra-publication.md#the-event)),
+is only known while it's connected.
 
 The login can stop working, e.g. because the server's access was removed in the Google account. YouTube can't be read
 then, until an admin connects the channel again.
@@ -336,8 +336,8 @@ privacy.
 
 YouTube gives a Google Cloud project 10,000 units of quota a day by default, renewed at midnight in Pacific Time,
 usually 3:00 in Québec. Each request that the server sends to YouTube's API costs one, even one that YouTube refuses,
-except the reads of a live's chat, which cost 5, while those to Google for the login, and for videos' thumbnails, cost
-none.
+except the reads of a live's chat, which cost 5, and the messages written in it, 20 each, while those to Google for the
+login, and for videos' thumbnails, cost none.
 
 The server counts the units its requests cost each day, and saves the count, so that a restart doesn't forget it: it
 doesn't start when it can't read the count. No request waits for the count to be saved, or fails because it can't be,
@@ -345,10 +345,12 @@ e.g. while the database can't be reached. Those units are then saved with a late
 
 Detecting lives comes before copying their chat. So the [chat's relay](chat.md#the-relay) only uses what's left once
 these are set aside: 240 units for each hour until the renewal, which is what the reads of the lives cost at their most
-frequent, and 500 units for the rest, e.g. listing the channel's videos. It pauses when fewer than 25 units are left,
-and resumes once 300 are, e.g. as fewer hours are left until the renewal, or at the renewal. When YouTube says that the
-quota is used up, e.g. because something else uses the project, or because YouTube renews it a little late, it pauses
-for an hour, or until the renewal if that's sooner. Nothing else is limited.
+frequent, and 500 units for the rest, e.g. listing the channel's videos. It stops writing in the live's chat when fewer
+than 500 units are left, which is enough to go on reading it for about an hour and a half, and writes again once 800 are.
+It pauses altogether when fewer than 25 are left, and resumes once 300 are. More units are left e.g. at the renewal, or
+as fewer hours are left until then while no live is on. When YouTube says that the quota is used up, e.g. because
+something else uses the project, or because YouTube renews it a little late, the relay pauses for an hour, or until the
+renewal if that's sooner. Nothing else is limited.
 
 The server logs a day's total once that day is over, with its next request, to be compared with what Google Cloud shows
 for the project, which also has what others use of it, e.g. another program with a client of the same project.

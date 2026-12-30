@@ -414,6 +414,7 @@
 }
 
 /* The warnings' color (see `.admin-warning`). */
+.relay-state-limited,
 .relay-state-paused {
   background: #9a4a00;
 }

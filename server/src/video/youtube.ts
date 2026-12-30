@@ -6,9 +6,9 @@ import type { CountRequest } from './google.js'
 
 // A minimal client for the YouTube Data API (https://developers.google.com/youtube/v3/docs), which reads a channel with an
 // access token of its Google login, creates broadcasts on it, or deletes them (see docs/design/server/video.md), and reads
-// its lives' chats, for the relay (see "The relay" in docs/design/server/chat.md). What
-// its requests cost of the daily quota is counted where they're sent (see `sendToYouTube`). And whether YouTube has a
-// video's thumbnail, which it's asked without the API, at no cost (see `hasThumbnail`).
+// its lives' chats, and writes in them, for the relay (see "The relay" in docs/design/server/chat.md). What its requests
+// cost of the daily quota is counted where they're sent (see `sendToYouTube`). And whether YouTube has a video's thumbnail,
+// which it's asked without the API, at no cost (see `hasThumbnail`).
 //
 // YouTube's answers are checked against these schemas rather than trusted.
 const REQUEST_TIMEOUT_MS = 10_000
@@ -95,8 +95,16 @@ const LifeCycleStatus = z.enum(Object.keys(HAS_STARTED) as (keyof typeof HAS_STA
 const BroadcastState = z.object({ status: z.object({ lifeCycleStatus: LifeCycleStatus }), snippet: z.object({ actualStartTime: z.string().optional() }).optional() })
 const BroadcastStates = z.object({ items: z.array(BroadcastState).max(1).default([]) })
 
-// What reading a page of a live's chat costs of the quota.
+// What reading a page of a live's chat, and writing a message in it, cost of the quota.
 export const CHAT_READ_UNITS = 5
+const CHAT_WRITE_UNITS = 20
+
+// The codes with which YouTube refuses a message of a live's chat for what it is, e.g. since it repeats another one:
+// https://developers.google.com/youtube/v3/live/docs/errors.
+const MESSAGE_REFUSED = new Set(['INVALID_REQUEST_METADATA', 'messageTextInvalid'])
+
+// YouTube refused a message of a live's chat for what it is.
+export class ChatMessageRefused extends YouTubeRefused {}
 
 // A message of a live's chat, of those that have a text and an author, but not that someone was banned. The others, e.g. the
 // trace of one that was deleted, are left out, rather than failing the read, which would keep every other message from being
@@ -153,6 +161,10 @@ export type YouTube = {
   // a YouTubeRefused with the code "liveChatEnded", or "pageTokenInvalid". `signal` cuts the request short, besides its
   // timeout.
   readChat(token: string, chatId: string, options?: { pageToken?: string; signal?: AbortSignal }): Promise<{ messages: LiveChatMessage[]; pageToken?: string; waitMs: number }>
+  // Writes `text`, of up to 200 characters, in the chat `chatId` of a live, as the channel. Throws like `uploads`: YouTube
+  // surely didn't take the message after a YouTubeRefused, e.g. a ChatMessageRefused, or after a GoogleBusy, while it can be
+  // there after any other error.
+  writeChat(token: string, chatId: string, text: string, signal?: AbortSignal): Promise<void>
   // Whether YouTube has the 1280 × 720 size of the video's thumbnail, at the address of a set's cover (see "Covers" in
   // docs/design/server/sessions.md). Throws when YouTube can't tell, e.g. when it can't be reached, or answers otherwise.
   // `signal` cuts the request short, besides its timeout.
@@ -284,6 +296,16 @@ export const youtubeApi = (count: CountRequest): YouTube => ({
       })),
       pageToken: page.nextPageToken,
       waitMs: page.pollingIntervalMillis,
+    }
+  },
+
+  async writeChat(token, chatId, text, signal) {
+    const message = { snippet: { liveChatId: chatId, type: 'textMessageEvent', textMessageDetails: { messageText: text } } }
+    try {
+      await sendToYouTube(count, token, 'liveChat/messages', { part: 'snippet', fields: 'id' }, z.unknown(), { insert: message, units: CHAT_WRITE_UNITS, signal })
+    } catch (error) {
+      if (error instanceof YouTubeRefused && error.code && MESSAGE_REFUSED.has(error.code)) throw new ChatMessageRefused(error.message, error.code)
+      throw error
     }
   },
 
