@@ -4,10 +4,10 @@ import pino from 'pino'
 import type { FastifyBaseLogger } from 'fastify'
 import type { GoogleLogin } from './google-login.js'
 import { GoogleRefused, GoogleUnavailable, YouTubeRefused, YouTubeTokenRefused } from './google.js'
-import { LIVE_KEPT_FOR_MS, READ_INTERVAL_MS, videoReads } from './reads.js'
+import { IDLE_READ_INTERVAL_MS, LIVE_KEPT_FOR_MS, READ_INTERVAL_MS, videoReads } from './reads.js'
 import type { SessionsStore } from '../sessions/store.js'
 import { MAX_PENDING } from './youtube.js'
-import type { Uploads, YouTube } from './youtube.js'
+import type { ScheduledLive, Uploads, YouTube } from './youtube.js'
 
 // Reading YouTube on its own, for the lives (see "Reading YouTube" and "Lives" in docs/design/server/video.md), with a
 // login and a YouTube of their own.
@@ -19,6 +19,7 @@ const ACCESS = { token: TOKEN, uploadsPlaylistId: 'UUvMw4qUIPPwkcZmBRRS0vNA' }
 const LIVE = { id: 'liveVideo01', title: 'NUIT EN DIRECT', startedAt: new Date(NOW - 5 * 60 * 1000) }
 const NO_UPLOADS: Uploads = { lives: [], scheduled: [], started: [] }
 const live = (fields: Partial<typeof LIVE> = {}): Uploads => ({ lives: [{ ...LIVE, ...fields }], scheduled: [], started: [] })
+const scheduledIn = (ms: number): ScheduledLive => ({ id: 'scheduled01', title: 'PROCHAINE NUIT', scheduledStart: new Date(NOW + ms) })
 const ENDED = new GoogleRefused('Google ended the login', 'invalid_grant')
 
 function setUp() {
@@ -32,6 +33,7 @@ function setUp() {
   const logged = () => lines.map((line) => JSON.parse(line) as Record<string, unknown>)
   return { reads, uploads, accessToken, pendingBroadcasts, startBroadcasts, lines, logged, errors: () => logged().filter(({ level }) => level === 50) }
 }
+type SetUp = ReturnType<typeof setUp>
 
 describe('reading YouTube', () => {
   beforeEach(() => {
@@ -42,18 +44,127 @@ describe('reading YouTube', () => {
     vi.useRealTimers()
   })
 
-  it('reads with an access token of the login when it starts, then every 30 seconds', async () => {
+  it('reads with an access token of the login when it starts, then every 5 minutes while nothing is expected', async () => {
     const { reads, uploads, accessToken } = setUp()
     reads.start()
     await vi.advanceTimersByTimeAsync(0)
     expect(uploads).toHaveBeenCalledExactlyOnceWith(TOKEN, ACCESS.uploadsPlaylistId, { pending: [], signal: expect.any(AbortSignal) })
     expect(await reads.current()).toEqual({ live: null, scheduled: [], error: null })
 
-    await vi.advanceTimersByTimeAsync(READ_INTERVAL_MS - 1)
+    await vi.advanceTimersByTimeAsync(IDLE_READ_INTERVAL_MS - 1)
     expect(uploads).toHaveBeenCalledOnce()
     await vi.advanceTimersByTimeAsync(1)
     expect(uploads).toHaveBeenCalledTimes(2)
     expect(accessToken).toHaveBeenCalledTimes(2)
+    await vi.advanceTimersByTimeAsync(IDLE_READ_INTERVAL_MS)
+    expect(uploads).toHaveBeenCalledTimes(3)
+
+    reads.stop()
+    await reads.stopped()
+  })
+
+  it.each([
+    ['the channel is live', ({ uploads }: SetUp) => uploads.mockResolvedValue(live())],
+    ['a live is scheduled, however far away', ({ uploads }: SetUp) => uploads.mockResolvedValue({ ...NO_UPLOADS, scheduled: [scheduledIn(365 * 24 * 60 * 60 * 1000)] })],
+    ['a live is scheduled, and its time has passed', ({ uploads }: SetUp) => uploads.mockResolvedValue({ ...NO_UPLOADS, scheduled: [scheduledIn(-60 * 60 * 1000)] })],
+    ["a set has a broadcast, which isn't among the scheduled lives", ({ pendingBroadcasts }: SetUp) => pendingBroadcasts.mockResolvedValue(['broadcast01'])],
+  ])('reads every 30 seconds while %s, then every 5 minutes again', async (_, expectLive) => {
+    const set = setUp()
+    const { reads, uploads, pendingBroadcasts } = set
+    expectLive(set)
+    reads.start()
+    await vi.advanceTimersByTimeAsync(0)
+    for (let read = 2; read <= 4; read++) {
+      await vi.advanceTimersByTimeAsync(READ_INTERVAL_MS)
+      expect(uploads).toHaveBeenCalledTimes(read)
+    }
+
+    uploads.mockResolvedValue(NO_UPLOADS)
+    await vi.advanceTimersByTimeAsync(READ_INTERVAL_MS)
+    pendingBroadcasts.mockResolvedValue([])
+    expect(uploads).toHaveBeenCalledTimes(5)
+    await vi.advanceTimersByTimeAsync(IDLE_READ_INTERVAL_MS - 1)
+    expect(uploads).toHaveBeenCalledTimes(5)
+    await vi.advanceTimersByTimeAsync(1)
+    expect(uploads).toHaveBeenCalledTimes(6)
+
+    reads.stop()
+    await reads.stopped()
+  })
+
+  it('reads every 30 seconds once a read fails while nothing was expected, until one succeeds, then every 5 minutes again', async () => {
+    const { reads, uploads, logged } = setUp()
+    reads.start()
+    await vi.advanceTimersByTimeAsync(0)
+
+    uploads.mockRejectedValue(new GoogleUnavailable('Google cannot be reached: ETIMEDOUT'))
+    await vi.advanceTimersByTimeAsync(IDLE_READ_INTERVAL_MS)
+    expect(uploads).toHaveBeenCalledTimes(2)
+    // As often as the deployments' alarm needs (see deployment/main/alerts.tf).
+    await vi.advanceTimersByTimeAsync(5 * 60 * 1000)
+    expect(uploads).toHaveBeenCalledTimes(12)
+    expect(logged().filter(({ msg }) => msg === 'Failed to read YouTube')).toHaveLength(11)
+
+    uploads.mockResolvedValue(NO_UPLOADS)
+    await vi.advanceTimersByTimeAsync(READ_INTERVAL_MS)
+    expect(uploads).toHaveBeenCalledTimes(13)
+    await vi.advanceTimersByTimeAsync(IDLE_READ_INTERVAL_MS - 1)
+    expect(uploads).toHaveBeenCalledTimes(13)
+    await vi.advanceTimersByTimeAsync(1)
+    expect(uploads).toHaveBeenCalledTimes(14)
+
+    reads.stop()
+    await reads.stopped()
+  })
+
+  it('reads within 30 seconds of a broadcast being created for a set while nothing was expected', async () => {
+    const { reads, uploads, pendingBroadcasts } = setUp()
+    reads.start()
+    await vi.advanceTimersByTimeAsync(READ_INTERVAL_MS + 1)
+    expect(uploads).toHaveBeenCalledOnce()
+
+    pendingBroadcasts.mockResolvedValue(['broadcast01'])
+    await vi.advanceTimersByTimeAsync(READ_INTERVAL_MS)
+    expect(uploads).toHaveBeenCalledTimes(2)
+    expect(uploads.mock.lastCall![2]).toMatchObject({ pending: ['broadcast01'] })
+
+    reads.stop()
+    await reads.stopped()
+  })
+
+  it("reads while the database can't say whether a live is expected, which fails, and goes on once it can", async () => {
+    const { reads, uploads, pendingBroadcasts, logged } = setUp()
+    reads.start()
+    await vi.advanceTimersByTimeAsync(0)
+
+    pendingBroadcasts.mockRejectedValue(new DrizzleQueryError('select from "sets"', [], new Error('connect ECONNREFUSED')))
+    await vi.advanceTimersByTimeAsync(2 * READ_INTERVAL_MS)
+    expect(await reads.current()).toMatchObject({ error: 'The database cannot be read right now' })
+    expect(logged().filter(({ msg }) => msg === 'Failed to read YouTube')).toHaveLength(2)
+    expect(uploads).toHaveBeenCalledOnce()
+
+    pendingBroadcasts.mockResolvedValue([])
+    await vi.advanceTimersByTimeAsync(READ_INTERVAL_MS)
+    expect(await reads.current()).toMatchObject({ error: null })
+    expect(uploads).toHaveBeenCalledTimes(2)
+
+    reads.stop()
+    await reads.stopped()
+  })
+
+  it.each([
+    ['finds a live', ({ uploads }: SetUp) => uploads.mockResolvedValue(live())],
+    ['fails', ({ uploads }: SetUp) => uploads.mockRejectedValue(new GoogleUnavailable('Google cannot be reached: ETIMEDOUT'))],
+  ])('reads again within 30 seconds when the read once the login changed %s, while nothing was expected', async (_, change) => {
+    const set = setUp()
+    const { reads, uploads } = set
+    reads.start()
+    await vi.advanceTimersByTimeAsync(READ_INTERVAL_MS + 1)
+    change(set)
+    await reads.refresh()
+    expect(uploads).toHaveBeenCalledTimes(2)
+    await vi.advanceTimersByTimeAsync(READ_INTERVAL_MS)
+    expect(uploads).toHaveBeenCalledTimes(3)
 
     reads.stop()
     await reads.stopped()
@@ -113,7 +224,7 @@ describe('reading YouTube', () => {
 
   it('goes on with what it read before when a read fails, saying why, until one succeeds, and logs every failure', async () => {
     const { reads, uploads, logged, errors } = setUp()
-    uploads.mockResolvedValueOnce({ ...live(), scheduled: [{ id: 'scheduled01', title: 'PROCHAINE NUIT', scheduledStart: new Date(NOW + 1000) }] })
+    uploads.mockResolvedValueOnce({ ...live(), scheduled: [scheduledIn(1000)] })
     reads.start()
     await vi.advanceTimersByTimeAsync(0)
 
@@ -136,13 +247,13 @@ describe('reading YouTube', () => {
   })
 
   it.each([
-    ["YouTube can't be read", ({ uploads }: ReturnType<typeof setUp>) => uploads.mockRejectedValue(new Error('Google cannot be reached: ETIMEDOUT'))],
-    ["the login doesn't work anymore", ({ accessToken }: ReturnType<typeof setUp>) => accessToken.mockRejectedValue(ENDED)],
+    ["YouTube can't be read", ({ uploads }: SetUp) => uploads.mockRejectedValue(new Error('Google cannot be reached: ETIMEDOUT'))],
+    ["the login doesn't work anymore", ({ accessToken }: SetUp) => accessToken.mockRejectedValue(ENDED)],
   ])('drops the live once a read fails 5 minutes or more after the last that succeeded, logging it, until a read finds it again: %s', async (_, fail) => {
     const set = setUp()
     const { reads, uploads, accessToken, logged } = set
     const lives = () => logged().filter(({ msg }) => String(msg).includes('live')).map(({ msg }) => msg)
-    uploads.mockResolvedValue({ ...live(), scheduled: [{ id: 'scheduled01', title: 'PROCHAINE NUIT', scheduledStart: new Date(NOW + 1000) }] })
+    uploads.mockResolvedValue({ ...live(), scheduled: [scheduledIn(1000)] })
     reads.start()
     await vi.advanceTimersByTimeAsync(0)
 
@@ -202,6 +313,7 @@ describe('reading YouTube', () => {
   it("logs an error once when the login doesn't work anymore, whatever else fails meanwhile, until it has worked again, or changed, or the reason has", async () => {
     const { reads, uploads, accessToken, errors, logged } = setUp()
     const read = () => vi.advanceTimersByTimeAsync(READ_INTERVAL_MS)
+    uploads.mockResolvedValueOnce(live())
     reads.start()
     await vi.advanceTimersByTimeAsync(0)
     accessToken.mockRejectedValue(ENDED)

@@ -14,7 +14,7 @@
 # - another channel than the one connected is refused
 # - disconnecting drops the live, forgets the login, and keeps the client
 # - the secret and the refresh token are in the database, but never sent back, nor logged
-# The reads every 30 seconds are tested by the server's own tests (server/src/video/reads.test.ts).
+# How often the server reads YouTube on its own is tested by the server's own tests (server/src/video/reads.test.ts).
 
 source "$(dirname "$0")/lib.sh"
 

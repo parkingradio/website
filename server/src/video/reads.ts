@@ -9,12 +9,13 @@ import type { SessionsStore } from '../sessions/store.js'
 import { MAX_PENDING } from './youtube.js'
 import type { Live, ScheduledLive, YouTube } from './youtube.js'
 
-// What the server reads from YouTube on its own: the channel's live and scheduled lives, about every 30 seconds, through
-// its Google login, and right away when that changes (see "Reading YouTube" in docs/design/server/video.md). It keeps what
-// it read in memory. The same reads find out which of the sets' broadcasts have started, which are then saved as the sets'
-// videos (see "Broadcasts" there).
+// What the server reads from YouTube on its own, through the channel's Google login: its live and scheduled lives, about
+// every 30 seconds while a live is on or expected, or after a failure, and otherwise every 5 minutes, and right away when
+// the login changes (see "Reading YouTube" in docs/design/server/video.md). It keeps what it read in memory. The same reads
+// find out which of the sets' broadcasts have started, which are then saved as the sets' videos (see "Broadcasts" there).
 
 export const READ_INTERVAL_MS = 30 * 1000
+export const IDLE_READ_INTERVAL_MS = 5 * 60 * 1000
 // How long after the last read that succeeded a read that fails still goes on with the live it found, rather than
 // dropping it, so that a live that ends while YouTube can't be read doesn't hold the radio.
 export const LIVE_KEPT_FOR_MS = 5 * 60 * 1000
@@ -29,7 +30,7 @@ export type VideoReads = {
   live(): Live | null
   // Reads YouTube once the login changed, with a read that starts after this is called, and resolves once it has ended.
   refresh(): Promise<void>
-  // Reads YouTube, then about every 30 seconds, until it stops.
+  // Reads YouTube, then again whenever it's due, which it checks about every 30 seconds, until it stops.
   start(): void
   // Stops reading, and cuts short the read under way.
   stop(): void
@@ -56,6 +57,7 @@ export function videoReads({ youtube, login, sessions, log }: Options): VideoRea
   let running: Promise<void> = Promise.resolve()
   // Undefined until the first read has ended, and null while the channel isn't connected.
   let last: VideoRead | null | undefined
+  // When the last read that succeeded started.
   let succeededAt = 0
   // The access token that YouTube refused last, which the login then replaces.
   let refused: string | undefined
@@ -116,6 +118,16 @@ export function videoReads({ youtube, login, sessions, log }: Options): VideoRea
     }
   }
 
+  // Whether to read now, rather than at a later turn. While the channel isn't connected, it's always due, since a read then
+  // only looks for its login.
+  async function isDue(): Promise<boolean> {
+    if (!last || last.live || last.scheduled.length > 0 || last.error !== null) return true
+    // The last read succeeded, then.
+    if (Date.now() - succeededAt >= IDLE_READ_INTERVAL_MS) return true
+    // When the database can't be read, the read says so.
+    return sessions.pendingBroadcasts(1).then((pending) => pending.length > 0, () => true)
+  }
+
   return {
     async current() {
       // Shares the first read, if it's under way.
@@ -137,7 +149,7 @@ export function videoReads({ youtube, login, sessions, log }: Options): VideoRea
     start() {
       running = (async () => {
         while (!stopping.signal.aborted) {
-          await inTurn(read)
+          await inTurn(async () => ((await isDue()) ? read() : undefined))
           await pause(READ_INTERVAL_MS, stopping.signal)
         }
       })()

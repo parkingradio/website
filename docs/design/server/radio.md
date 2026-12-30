@@ -184,8 +184,9 @@ Fails with 400 if `upcoming` or `hours` is given more than once, if `upcoming` i
 What's on air can change at any time, e.g. when the team changes the rotation (see [On air](#on-air)), and the set that
 was on air can then stop being streamed, or when a live starts or ends, so a client playing the radio has to ask again
 regularly, not only when `current` ends, and play the live while there's one, and otherwise what `current` says. What it
-gives can be a few seconds behind changes to the rotation, and a live starts and ends within about 30 seconds of
-YouTube saying so (see [Reading YouTube](video.md#reading-youtube)), but it never gives a set that has ended.
+gives can be a few seconds behind changes to the rotation, and a live ends within about 30 seconds of YouTube saying so,
+and starts as quickly when the server knew that it was scheduled, or within about 5 minutes otherwise (see [Reading
+YouTube](video.md#reading-youtube)), but it never gives a set that has ended.
 
 ## `GET /api/admin/radio/rotation`
 
