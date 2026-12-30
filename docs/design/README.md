@@ -48,7 +48,7 @@ design: when they disagree, these documents still win.
 | [MCP server](server/mcp.md) | What connected apps can do: the API's endpoints, as tools |
 | [RA events](server/ra-events.md) | Parking Radio's events, read from Resident Advisor |
 | [Publishing on RA](server/ra-publication.md) | What the bookmarklet that creates a session's event on Resident Advisor gets from the server, and the token it gets it with |
-| [Chat](server/chat.md) | The chat of Parking Radio's Discord server, and the Discord bot the server reaches it through |
+| [Chat](server/chat.md) | The chat of Parking Radio's Discord server, the Discord bot the server reaches it through, and the relay, which copies the chat of the YouTube channel's lives to it |
 | [Features](server/features.md) | Feature flags |
 
 ## Client
@@ -78,7 +78,7 @@ design: when they disagree, these documents still win.
 | [Publier sur RA](client/admin/publier-sur-ra.md) | Creating a session's event on Resident Advisor, with a bookmarklet |
 | [Artistes](client/admin/artistes.md) | The artists and collectives Parking Radio knows of |
 | [Rotation radio](client/admin/rotation.md) | The radio's rotation of sets, and choosing and ordering them |
-| [En direct](client/admin/direct.md) | Whether the YouTube channel is live, as the server detects it, and its scheduled lives |
+| [En direct](client/admin/direct.md) | Whether the YouTube channel is live, as the server detects it, the relay of its chat to Discord, which the team connects and disconnects, and its scheduled lives |
 | [Intégrations](client/admin/integrations.md) | Connecting Claude, the team member's connected apps, and the RA bookmarklet |
 | [Autoriser une application](client/admin/autoriser.md) | Allowing an app, e.g. Claude, to act as the team member, and the page that ends connecting an app |
 | [Équipe](client/admin/equipe.md) | The team, who can access the admin pages |

@@ -541,6 +541,19 @@ export const videoThumbnails = pgTable('video_thumbnails', {
   checkedAt: timestamp('checked_at', { withTimezone: true }).notNull(),
 })
 
+// Whether the chat's relay is connected, as the team chose on the admin pages (see chat/relay.ts). There is only ever one
+// row, and none until it's first connected or disconnected.
+export const chatRelay = pgTable(
+  'chat_relay',
+  {
+    id: smallint('id').primaryKey().default(1),
+    connected: boolean('connected').notNull(),
+    updatedBy: text('updated_by').notNull(), // the email of the team member who last connected or disconnected it
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull(),
+  },
+  (table) => [check('chat_relay_single_row', sql`${table.id} = 1`)],
+)
+
 // Who the applications artists send are emailed to, as chosen on the admin pages. There is only ever one row, and none
 // until they've been chosen.
 export const applicationsSettings = pgTable(

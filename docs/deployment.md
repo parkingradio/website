@@ -314,10 +314,18 @@ reach a channel of their own, e.g. on a test server, rather than Parking Radio's
    text. "Reset Token" shows its token, once.
 2. Under "OAuth2", generate a link with the `bot` scope and no permissions, so that the bot only gets permissions on its
    channel (step 3), not on the whole server. Open it, and add the bot to the server.
-3. In the channel's permissions, give the bot "View Channel", "Read Message History" and "Manage Webhooks", in that
-   channel only.
+3. In the channel's permissions, give the bot "View Channel", "Send Messages", "Read Message History" and "Manage
+   Webhooks", in that channel only.
 4. Get the channel's id: with Discord open in a browser, it's the second number in the channel's address,
    `https://discord.com/channels/<server id>/<channel id>`. Enter it with the token on the admin pages.
+
+The team then connects the relay, which copies the chat of the YouTube channel's lives to that channel, on the admin
+pages (see [En direct](design/client/admin/direct.md#relais-du-chat)). A test deployment that's connected to the real
+YouTube channel copies its real lives' chat, to its own Discord channel.
+
+parking.relay, the script on the studio's computer, and the relay must never run at the same time for the same Discord
+channel: the script would send the relay's copies back to YouTube's chat, where viewers would see every message
+repeated, and every message would be in the Discord channel twice.
 
 ## YouTube
 

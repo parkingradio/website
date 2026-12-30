@@ -5,7 +5,8 @@ import { GoogleUnavailable, YouTubeRefused, sendToYouTube } from './google.js'
 import type { CountRequest } from './google.js'
 
 // A minimal client for the YouTube Data API (https://developers.google.com/youtube/v3/docs), which reads a channel with an
-// access token of its Google login, and creates broadcasts on it, or deletes them (see docs/design/server/video.md). What
+// access token of its Google login, creates broadcasts on it, or deletes them (see docs/design/server/video.md), and reads
+// its lives' chats, for the relay (see "The relay" in docs/design/server/chat.md). What
 // its requests cost of the daily quota is counted where they're sent (see `sendToYouTube`). And whether YouTube has a
 // video's thumbnail, which it's asked without the API, at no cost (see `hasThumbnail`).
 //
@@ -23,14 +24,21 @@ const PlaylistPage = z.object({
 // What's read of the videos, which is all YouTube answers with.
 const VIDEO_PARTS = 'snippet,status,liveStreamingDetails'
 const VIDEO_FIELDS =
-  'items(id,snippet(title,publishedAt,liveBroadcastContent),status(privacyStatus),liveStreamingDetails(scheduledStartTime,actualStartTime,actualEndTime))'
+  'items(id,snippet(title,publishedAt,liveBroadcastContent),status(privacyStatus),liveStreamingDetails(scheduledStartTime,actualStartTime,actualEndTime,activeLiveChatId))'
 
 const Instant = z.iso.datetime({ offset: true })
 const PublicVideo = z.object({
   id: VideoId,
   status: z.object({ privacyStatus: z.literal('public') }),
   snippet: z.object({ title: z.string(), publishedAt: Instant, liveBroadcastContent: z.string() }),
-  liveStreamingDetails: z.object({ scheduledStartTime: Instant.optional(), actualStartTime: Instant.optional(), actualEndTime: Instant.optional() }).optional(),
+  liveStreamingDetails: z
+    .object({
+      scheduledStartTime: Instant.optional(),
+      actualStartTime: Instant.optional(),
+      actualEndTime: Instant.optional(),
+      activeLiveChatId: z.string().min(1).optional(),
+    })
+    .optional(),
 })
 
 const StartedVideo = z.object({ id: z.string(), liveStreamingDetails: z.object({ actualStartTime: z.string().min(1) }) })
@@ -87,8 +95,28 @@ const LifeCycleStatus = z.enum(Object.keys(HAS_STARTED) as (keyof typeof HAS_STA
 const BroadcastState = z.object({ status: z.object({ lifeCycleStatus: LifeCycleStatus }), snippet: z.object({ actualStartTime: z.string().optional() }).optional() })
 const BroadcastStates = z.object({ items: z.array(BroadcastState).max(1).default([]) })
 
-// A video that's live: it has started, and hasn't ended, as YouTube says.
-export type Live = { id: string; title: string; startedAt: Date }
+// What reading a page of a live's chat costs of the quota.
+export const CHAT_READ_UNITS = 5
+
+// A message of a live's chat, of those that have a text and an author, but not that someone was banned. The others, e.g. the
+// trace of one that was deleted, are left out, rather than failing the read, which would keep every other message from being
+// read.
+const TextMessage = z.object({
+  id: z.string().min(1),
+  snippet: z.object({ type: z.string().refine((type) => type !== 'userBannedEvent'), publishedAt: Instant, displayMessage: z.string().min(1) }),
+  authorDetails: z.object({ displayName: z.string(), isChatOwner: z.boolean().default(false) }),
+})
+const ChatPage = z.object({
+  items: z.array(z.unknown()).default([]),
+  nextPageToken: z.string().min(1).optional(),
+  pollingIntervalMillis: z.number().nonnegative().default(0),
+})
+
+// A video that's live: it has started, and hasn't ended, as YouTube says. Without `chatId`, it has no chat.
+export type Live = { id: string; title: string; startedAt: Date; chatId?: string }
+
+// A message of a live's chat, with when it was sent, and whether the channel itself wrote it.
+export type LiveChatMessage = { id: string; author: string; text: string; sentAt: Date; byChannel: boolean }
 
 // A live that's scheduled, and hasn't started: when it's scheduled to start, which isn't when it really starts.
 export type ScheduledLive = { id: string; title: string; scheduledStart: Date }
@@ -120,6 +148,11 @@ export type YouTube = {
   // "started", or "gone" when YouTube doesn't have it. Throws like `uploads`: it can be deleted all the same after a
   // GoogleUnavailable.
   deleteBroadcast(token: string, id: string): Promise<'deleted' | 'started' | 'gone'>
+  // The messages of the chat `chatId` of a live since the page that `pageToken` came with, or else its latest, the oldest
+  // first, with the token of the next page, and how long YouTube asks to wait before reading it. Throws like `uploads`, e.g.
+  // a YouTubeRefused with the code "liveChatEnded", or "pageTokenInvalid". `signal` cuts the request short, besides its
+  // timeout.
+  readChat(token: string, chatId: string, options?: { pageToken?: string; signal?: AbortSignal }): Promise<{ messages: LiveChatMessage[]; pageToken?: string; waitMs: number }>
   // Whether YouTube has the 1280 × 720 size of the video's thumbnail, at the address of a set's cover (see "Covers" in
   // docs/design/server/sessions.md). Throws when YouTube can't tell, e.g. when it can't be reached, or answers otherwise.
   // `signal` cuts the request short, besides its timeout.
@@ -168,7 +201,7 @@ export const youtubeApi = (count: CountRequest): YouTube => ({
       // `liveBroadcastContent` is "upcoming" for a live that's only scheduled, and "none" for any other video, a live that
       // has ended included.
       if (snippet.liveBroadcastContent === 'live' && details?.actualStartTime && !details.actualEndTime) {
-        lives.push({ id, title: snippet.title, startedAt: new Date(details.actualStartTime) })
+        lives.push({ id, title: snippet.title, startedAt: new Date(details.actualStartTime), chatId: details.activeLiveChatId })
       } else if (snippet.liveBroadcastContent === 'upcoming' && details?.scheduledStartTime) {
         scheduled.push({ id, title: snippet.title, scheduledStart: new Date(details.scheduledStartTime) })
       }
@@ -232,6 +265,25 @@ export const youtubeApi = (count: CountRequest): YouTube => ({
     } catch (error) {
       if (error instanceof YouTubeRefused && error.code === 'liveBroadcastNotFound') return 'gone'
       throw error
+    }
+  },
+
+  async readChat(token, chatId, { pageToken, signal } = {}) {
+    // In French, for the texts that YouTube writes itself, e.g. a new membership's.
+    const fields = 'nextPageToken,pollingIntervalMillis,items(id,snippet(type,publishedAt,displayMessage),authorDetails(displayName,isChatOwner))'
+    const query = { part: 'id,snippet,authorDetails', liveChatId: chatId, hl: 'fr', fields, ...(pageToken && { pageToken }) }
+    const page = await sendToYouTube(count, token, 'liveChat/messages', query, ChatPage, { units: CHAT_READ_UNITS, signal })
+    const messages = page.items.flatMap((item) => TextMessage.safeParse(item).data ?? [])
+    return {
+      messages: messages.map(({ id, snippet, authorDetails }) => ({
+        id,
+        author: authorDetails.displayName,
+        text: snippet.displayMessage,
+        sentAt: new Date(snippet.publishedAt),
+        byChannel: authorDetails.isChatOwner,
+      })),
+      pageToken: page.nextPageToken,
+      waitMs: page.pollingIntervalMillis,
     }
   },
 

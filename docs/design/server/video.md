@@ -47,7 +47,8 @@ The channel is live when one of the public uploads read is, as YouTube says: it 
 public live of the channel counts, wherever it's streamed from, but a video that's only scheduled isn't live. When
 several are, the live is the one that started last. A live has its video's id and title, and when YouTube says it
 started, which can be before the server detected it. It's public: [`GET /api/on-air`](radio.md#get-apion-air) gives it,
-but nothing else of what's read from YouTube.
+but nothing else of what's read from YouTube. Its chat is copied to Discord when the team wants it (see [The relay, in
+Chat](chat.md#the-relay)).
 
 The scheduled lives are those of the public uploads read that YouTube says are scheduled, and haven't started, each with
 its video's id and title, and when it's scheduled to start, which isn't when it really starts. Those that YouTube gives
@@ -335,11 +336,19 @@ privacy.
 
 YouTube gives a Google Cloud project 10,000 units of quota a day by default, renewed at midnight in Pacific Time,
 usually 3:00 in Québec. Each request that the server sends to YouTube's API costs one, even one that YouTube refuses,
-while those to Google for the login, and for videos' thumbnails, cost none.
+except the reads of a live's chat, which cost 5, while those to Google for the login, and for videos' thumbnails, cost
+none.
 
-The server counts the units its requests cost each day, and saves the count, so that a restart doesn't forget it. This
-is only to know what it uses: no request waits for the count, or fails because it can't be saved, e.g. while the
-database can't be reached. Those units are then saved with a later request's.
+The server counts the units its requests cost each day, and saves the count, so that a restart doesn't forget it: it
+doesn't start when it can't read the count. No request waits for the count to be saved, or fails because it can't be,
+e.g. while the database can't be reached. Those units are then saved with a later request's.
+
+Detecting lives comes before copying their chat. So the [chat's relay](chat.md#the-relay) only uses what's left once
+these are set aside: 240 units for each hour until the renewal, which is what the reads of the lives cost at their most
+frequent, and 500 units for the rest, e.g. listing the channel's videos. It pauses when fewer than 25 units are left,
+and resumes once 300 are, e.g. as fewer hours are left until the renewal, or at the renewal. When YouTube says that the
+quota is used up, e.g. because something else uses the project, or because YouTube renews it a little late, it pauses
+for an hour, or until the renewal if that's sooner. Nothing else is limited.
 
 The server logs a day's total once that day is over, with its next request, to be compared with what Google Cloud shows
 for the project, which also has what others use of it, e.g. another program with a client of the same project.

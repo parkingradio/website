@@ -22,6 +22,7 @@ import { googleLogin } from './video/google-login.js'
 import { googleLoginStore } from './video/google-login-store.js'
 import { googleStandIn } from './video/google-stand-in.js'
 import { youtubeQuota, youtubeQuotaStore } from './video/quota.js'
+import type { YouTubeQuota } from './video/quota.js'
 import { videoReads } from './video/reads.js'
 import { youtubeApi } from './video/youtube.js'
 import { youTubeStandIn } from './video/youtube-stand-in.js'
@@ -48,7 +49,9 @@ import { conflictApprovalsStore } from './calendar/approvals.js'
 import { readLinkOrStandIn } from './calendar/calendar-stand-in.js'
 import { discordCredentialsStore } from './chat/credentials.js'
 import { discord } from './chat/discord.js'
-import { discordStandIn } from './chat/stand-in.js'
+import { chatRelay } from './chat/relay.js'
+import { relayStore } from './chat/relay-store.js'
+import { discordStandIn, discordStandInRoutes } from './chat/stand-in.js'
 import { oauthStore } from './oauth/store.js'
 import { teamCalendarsStore } from './team-calendars/store.js'
 
@@ -73,10 +76,29 @@ const calendarFeedReads = calendarReads({ feeds: calendarFeeds, log: app.log, re
 const soundcloud = soundCloudApp(config.soundcloudStandIn ? () => soundCloudStandIn : soundCloudClient, soundCloudCredentialsStore(db))
 const rotation = rotationStore(db)
 const rotationTrackReads = trackReads({ store: rotation, soundcloud, log: app.log })
-// The count of the quota that requests to YouTube cost, whoever sends them, which goes on from what was saved, once the
-// database is migrated, below. Its stand-in costs none.
-const quota = youtubeQuota({ store: youtubeQuotaStore(db), log: app.log })
-// And for the reads of YouTube, or its stand-in (see video/youtube-stand-in.ts), for the lives.
+
+const verifyTurnstile = config.turnstileStandIn ? turnstileStandIn : turnstileVerifier(config.turnstileSecretKey)
+
+// Reading these throws when a stand-in can't be on (see core/config.ts): here, it's before the database is migrated.
+if (config.chatStandIn) app.log.info('Using the stand-in for Discord (CHAT_STAND_IN)')
+if (config.soundcloudStandIn) app.log.info('Using the stand-in for SoundCloud (SOUNDCLOUD_STAND_IN)')
+if (config.calendarStandIn) app.log.info('Using the stand-in for calendars (CALENDAR_STAND_IN)')
+if (config.youtubeStandIn) app.log.info('Using the stand-in for YouTube (YOUTUBE_STAND_IN)')
+if (config.turnstileStandIn) app.log.info('Using the stand-in for Turnstile (TURNSTILE_STAND_IN)')
+
+// The count of the quota that requests to YouTube cost, whoever sends them, which goes on from what was saved. Its stand-in
+// costs none.
+let quota: YouTubeQuota
+try {
+  await migrateDatabase(db)
+  quota = await youtubeQuota({ store: youtubeQuotaStore(db), log: app.log })
+} catch (error) {
+  app.log.error(error)
+  process.exit(1)
+}
+
+// Started and stopped like the backfill too: the reads of YouTube, or its stand-in (see video/youtube-stand-in.ts), for
+// the lives.
 const youtubeStandIn = config.youtubeStandIn ? youTubeStandIn() : null
 const youtubeClient = youtubeStandIn ?? youtubeApi(quota.count)
 // The channel's Google login, with which it's read, and sets' lives are created, with Google, or its stand-in.
@@ -90,7 +112,22 @@ const sessions = sessionsStore(db)
 const youtubeReads = videoReads({ youtube: youtubeClient, login: youtubeLogin, sessions, log: app.log })
 // And for the checks of the thumbnails of sets' videos, for their covers, on YouTube, or its stand-in.
 const covers = coverChecks({ store: coversStore(db), youtube: youtubeClient, log: app.log })
-const backgroundTasks = [backfill, calendarFeedReads, rotationTrackReads, youtubeReads, covers]
+// And the relay of the YouTube live's chat to Discord, or its stand-in (see chat/stand-in.ts).
+const chatStandIn = config.chatStandIn ? discordStandIn() : null
+const discordClient = chatStandIn ?? discord
+const discordCredentials = discordCredentialsStore(db)
+const chatRelayStore = relayStore(db)
+const relay = chatRelay({
+  youtube: youtubeClient,
+  login: youtubeLogin,
+  reads: youtubeReads,
+  quota,
+  discord: discordClient,
+  credentials: discordCredentials,
+  store: chatRelayStore,
+  log: app.log,
+})
+const backgroundTasks = [backfill, calendarFeedReads, rotationTrackReads, youtubeReads, relay, covers]
 app.addHook('preClose', async () => backgroundTasks.forEach((task) => task.stop()))
 app.addHook('onClose', () => db.$client.end())
 // After the database's hook, since Fastify runs the onClose hooks of the root instance from the last one added: the
@@ -101,23 +138,6 @@ app.addHook('onClose', async () => {
   // Once nothing asks YouTube for anything anymore.
   await quota.saved()
 })
-
-const verifyTurnstile = config.turnstileStandIn ? turnstileStandIn : turnstileVerifier(config.turnstileSecretKey)
-
-// Reading these throws when a stand-in can't be on (see core/config.ts): here, it's before the database is migrated.
-if (config.chatStandIn) app.log.info('Using the stand-in for Discord (CHAT_STAND_IN)')
-if (config.soundcloudStandIn) app.log.info('Using the stand-in for SoundCloud (SOUNDCLOUD_STAND_IN)')
-if (config.calendarStandIn) app.log.info('Using the stand-in for calendars (CALENDAR_STAND_IN)')
-if (config.youtubeStandIn) app.log.info('Using the stand-in for YouTube (YOUTUBE_STAND_IN)')
-if (config.turnstileStandIn) app.log.info('Using the stand-in for Turnstile (TURNSTILE_STAND_IN)')
-
-try {
-  await migrateDatabase(db)
-  await quota.load()
-} catch (error) {
-  app.log.error(error)
-  process.exit(1)
-}
 
 await registerRoutes(app, {
   db,
@@ -146,13 +166,16 @@ await registerRoutes(app, {
   calendarReads: calendarFeedReads,
   conflictApprovals: conflictApprovalsStore(db),
   teamCalendars: teamCalendarsStore(db),
-  discord: config.chatStandIn ? discordStandIn : discord,
-  discordCredentials: discordCredentialsStore(db),
+  discord: discordClient,
+  discordCredentials,
+  chatRelay: relay,
+  chatRelayStore,
   oauth: oauthStore(db),
 })
 
 // Apart from the API's routes, so that they're never in its OpenAPI document (see video/stand-in-routes.ts).
 if (youtubeStandIn) await app.register(youTubeStandInRoutes, { standIn: youtubeStandIn, reads: youtubeReads })
+if (chatStandIn) await app.register(discordStandInRoutes, { standIn: chatStandIn })
 
 const clientDist = path.join(import.meta.dirname, '../../client/dist')
 

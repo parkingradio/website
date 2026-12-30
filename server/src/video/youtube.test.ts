@@ -23,7 +23,7 @@ function notFound(reason: string) {
 
 const urls = () => fetchMock.mock.calls.map(([url]) => new URL(url))
 
-type Details = { scheduledStartTime?: string; actualStartTime?: string; actualEndTime?: string }
+type Details = { scheduledStartTime?: string; actualStartTime?: string; actualEndTime?: string; activeLiveChatId?: string }
 // A video as YouTube answers it: an upload that's public, unless told otherwise.
 const video = (id: string, liveBroadcastContent = 'none', liveStreamingDetails?: Details, privacyStatus = 'public') => ({
   kind: 'youtube#video',
@@ -67,7 +67,7 @@ describe('youtube', () => {
         part: 'snippet,status,liveStreamingDetails',
         id: 'dQw4w9WgXcQ,aBcDeFgHiJk',
         fields:
-          'items(id,snippet(title,publishedAt,liveBroadcastContent),status(privacyStatus),liveStreamingDetails(scheduledStartTime,actualStartTime,actualEndTime))',
+          'items(id,snippet(title,publishedAt,liveBroadcastContent),status(privacyStatus),liveStreamingDetails(scheduledStartTime,actualStartTime,actualEndTime,activeLiveChatId))',
       })
       for (const [url, init] of fetchMock.mock.calls) {
         expect(new Headers(init.headers).get('authorization')).toBe(`Bearer ${TOKEN}`)
@@ -92,6 +92,13 @@ describe('youtube', () => {
         { id: 'liveNow0001', title: 'Title of liveNow0001', startedAt: new Date('2026-10-01T11:04:12Z') },
         { id: 'liveNow0002', title: 'Title of liveNow0002', startedAt: new Date('2026-10-01T13:30:00.500Z') },
       ])
+    })
+
+    it('gives the chat of a live that has one', async () => {
+      const start = '2026-10-01T11:04:12Z'
+      answers(['liveNow0001', 'liveNow0002'], [video('liveNow0001', 'live', { actualStartTime: start, activeLiveChatId: 'the-chat' }), video('liveNow0002', 'live', { actualStartTime: start })])
+
+      expect((await youtube.uploads(TOKEN, UPLOADS)).lives.map(({ chatId }) => chatId)).toEqual(['the-chat', undefined])
     })
 
     it('gives the scheduled lives, with when they are scheduled to start, but not those YouTube gives no time for', async () => {
@@ -403,6 +410,74 @@ describe('youtube', () => {
       const failure = youtube.deleteBroadcast(TOKEN, ID)
       await expect(failure).rejects.toBeInstanceOf(YouTubeRefused)
       await expect(failure).rejects.toThrow("YouTube doesn't let this broadcast be deleted in its current state")
+    })
+  })
+
+  describe('readChat', () => {
+    const message = (id: string, displayMessage: string | undefined, authorDetails?: object) => ({
+      id,
+      snippet: { type: 'textMessageEvent', publishedAt: '2026-10-01T11:05:00.123456Z', displayMessage },
+      authorDetails: { displayName: '@lea', isChatOwner: false, ...authorDetails },
+    })
+
+    it("reads the latest messages, then those since a page, with its token, for 5 units each, and says how long to wait", async () => {
+      youtubeAnswers(() => Response.json({ items: [message('m1', 'Allo'), message('m2', 'Salut', { displayName: 'Parking Radio', isChatOwner: true })], nextPageToken: 'page-2', pollingIntervalMillis: 4210 }))
+
+      expect(await youtube.readChat(TOKEN, 'the-chat')).toEqual({
+        messages: [
+          { id: 'm1', author: '@lea', text: 'Allo', sentAt: new Date('2026-10-01T11:05:00.123Z'), byChannel: false },
+          { id: 'm2', author: 'Parking Radio', text: 'Salut', sentAt: new Date('2026-10-01T11:05:00.123Z'), byChannel: true },
+        ],
+        pageToken: 'page-2',
+        waitMs: 4210,
+      })
+      await youtube.readChat(TOKEN, 'the-chat', { pageToken: 'page-2' })
+
+      const [first, second] = urls()
+      expect(first.pathname).toBe('/youtube/v3/liveChat/messages')
+      expect(Object.fromEntries(first.searchParams)).toEqual({
+        part: 'id,snippet,authorDetails',
+        liveChatId: 'the-chat',
+        hl: 'fr',
+        fields: 'nextPageToken,pollingIntervalMillis,items(id,snippet(type,publishedAt,displayMessage),authorDetails(displayName,isChatOwner))',
+      })
+      expect(second.searchParams.get('pageToken')).toBe('page-2')
+      expect(count.mock.calls).toEqual([[5], [5]])
+    })
+
+    it("leaves out what has no text or no author, e.g. the trace of a deleted message, and what it can't read, but not the others", async () => {
+      const tombstone = { id: 'm1', snippet: { type: 'tombstone', publishedAt: '2026-10-01T11:05:00Z' } }
+      youtubeAnswers(() => Response.json({ items: [tombstone, message('m2', undefined), message('m3', ''), { id: 'm4' }, null, message('m5', 'Allo')] }))
+
+      const { messages, pageToken, waitMs } = await youtube.readChat(TOKEN, 'the-chat')
+      expect(messages.map(({ id }) => id)).toEqual(['m5'])
+      expect([pageToken, waitMs]).toEqual([undefined, 0])
+    })
+
+    it('leaves out that someone was banned, even with a text, but not e.g. a new member', async () => {
+      const event = (id: string, type: string) => ({ ...message(id, 'Texte'), snippet: { ...message(id, 'Texte').snippet, type } })
+      youtubeAnswers(() => Response.json({ items: [event('m1', 'userBannedEvent'), event('m2', 'newSponsorEvent')] }))
+      expect((await youtube.readChat(TOKEN, 'the-chat')).messages.map(({ id }) => id)).toEqual(['m2'])
+    })
+
+    it.each([
+      [403, 'liveChatEnded'],
+      [400, 'pageTokenInvalid'],
+    ])("fails with YouTube's code when it refuses: %i %s", async (status, reason) => {
+      youtubeAnswers(() => Response.json({ error: { code: status, errors: [{ reason }] } }, { status }))
+      const failure = youtube.readChat(TOKEN, 'the-chat')
+      await expect(failure).rejects.toBeInstanceOf(YouTubeRefused)
+      await expect(failure).rejects.toMatchObject({ code: reason })
+    })
+
+    it.each([
+      ['quotaExceeded', true],
+      ['rateLimitExceeded', false],
+    ])("tells the day's quota being used up from too many requests at once: %s", async (reason, quotaUsedUp) => {
+      youtubeAnswers(() => Response.json({ error: { code: 403, errors: [{ reason }] } }, { status: 403 }))
+      const failure = youtube.readChat(TOKEN, 'the-chat')
+      await expect(failure).rejects.toBeInstanceOf(GoogleUnavailable)
+      await expect(failure).rejects.toMatchObject({ quotaUsedUp })
     })
   })
 

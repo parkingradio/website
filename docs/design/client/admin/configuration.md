@@ -74,13 +74,14 @@ The chat, in parts, each under its own subheading. For now, there's only one: "C
 
 ### Connexion Discord
 
-The Discord bot the server reaches the chat through, and the channel it reaches (see
-[The Discord credentials](../../server/chat.md#the-discord-credentials)). It says that they're only checked and kept for
-now, and that the home page shows the chat through WidgetBot. It says that the bot's token is on its application's "Bot"
-page on Discord's developer portal, linking to it (`https://discord.com/developers/applications`), and that the channel's
-id is the second number in the channel's address, `https://discord.com/channels/<server id>/<channel id>`. It shows the
-bot's and the channel's names, e.g. "Bot « parking.chat » → #chat", which team member last changed them, and when, or,
-until they're entered, that there are none.
+The Discord bot the server reaches the chat through, and the channel it reaches (see [The Discord
+credentials](../../server/chat.md#the-discord-credentials)). It says that the bot copies the chat of the YouTube lives
+there when the relay is connected, in [En direct](direct.md#relais-du-chat), while the home page shows #chat through
+WidgetBot. It says that the bot's token is on its application's "Bot" page on Discord's developer portal, linking to it
+(`https://discord.com/developers/applications`), and that the channel's id is the second number in the channel's
+address, `https://discord.com/channels/<server id>/<channel id>`. It shows the bot's and the channel's names, e.g. "Bot
+« parking.chat » → #chat", which team member last changed them, and when, or, until they're entered, that there are
+none.
 
 Under that, a form replaces them, like the SoundCloud ones, with the same buttons and check marks: "ID du salon
 Discord", filled in with the current one, and "Token du bot Discord", whose field only shows dots in its place, since
