@@ -365,6 +365,13 @@
       "when": 1798603517594,
       "tag": "0051_chat_relay",
       "breakpoints": true
+    },
+    {
+      "idx": 52,
+      "version": "7",
+      "when": 1798632783518,
+      "tag": "0052_discord_server",
+      "breakpoints": true
     }
   ]
 }

@@ -3,13 +3,14 @@
 The chat is the #chat channel of Parking Radio's Discord server, where its members talk. The server reaches Discord
 through a bot of its own, whose token and channel are entered on the admin pages (see
 [The Discord credentials](#the-discord-credentials)), to copy the chat of the YouTube channel's lives to #chat, and
-#chat to theirs (see [The relay](#the-relay)). [Home](../client/home.md) shows #chat through WidgetBot.
+#chat to theirs (see [The relay](#the-relay)). [Home](../client/home.md) shows that channel too (see
+[The chat on Home](#the-chat-on-home)).
 
 Creating the bot on Discord, and giving it what it needs, are in [deployment.md](../../deployment.md#discord).
 
 In development and in tests, `CHAT_STAND_IN` has the server use a stand-in for Discord instead, so that nothing reaches
-it (see "The chat" in the [README](../../../README.md#the-chat)): it accepts any credentials in the right format, and
-keeps what's posted, by the server or by its simulated members, in memory.
+it (see "The chat" in the [README](../../../README.md#the-chat)): it accepts any credentials in the right format, keeps
+what's posted, by the server or by its simulated members, in memory, and serves the page that shows it on Home.
 
 ## The relay
 
@@ -89,6 +90,17 @@ Each failure is logged as a warning, only once until it's over, or until another
 bot, which is logged as an error, so that someone is alerted (see [Alerts](../../deployment.md#alerts)), and for messages
 that are refused for what they are, which are each logged.
 
+## The chat on Home
+
+Home embeds a page that shows the channel entered with [the Discord credentials](#the-discord-credentials), whose
+address [`GET /api/config`](README.md#get-apiconfig) gives: `https://e.widgetbot.io/channels/<server id>/<channel id>`,
+WidgetBot's, where visitors read the channel and write in it. WidgetBot is another service, with a bot of its own, which
+has to be on the Discord server too. With `CHAT_STAND_IN`, it's a page of the stand-in's instead, which only shows the
+messages.
+
+There's no such page until the credentials are entered, nor for those entered before the server's id was kept with them,
+until they're entered again. The relay works without it.
+
 ## The Discord credentials
 
 The bot's token, and the id of the channel it reaches, which are kept in the database rather than set when the site is
@@ -110,7 +122,7 @@ The relay doesn't need Manage Webhooks, which is for what the server doesn't do 
 
 The bot's username and the channel's name, as Discord gives them then, are kept with them, so that the team can tell
 which bot and channel they are, e.g. a test deployment's rather than production's. They aren't updated when they change
-on Discord.
+on Discord. The id of the channel's Discord server is kept too, for [Home](#the-chat-on-home).
 
 ## `GET /api/admin/chat/discord`
 

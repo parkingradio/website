@@ -5,10 +5,9 @@ import { MemoryRouter } from 'react-router'
 import { ConfigContext } from '../config-context'
 import type { ConfigState } from '../config-context'
 import { PlayerProvider } from '../player/player'
-import { configWith, spaced } from '../test-utils'
+import { CONFIG, configWith, spaced } from '../test-utils'
 import { PictureProvider } from '../video/picture-provider'
 import { Home } from './home'
-import { DISCORD_CHAT_URL } from './home/chat'
 
 const LOADING: ConfigState = { kind: 'loading' }
 const ON = configWith({ 'nouvel-accueil': true })
@@ -47,7 +46,7 @@ describe('Home', () => {
     expect(row.children[0].querySelector('.youtube-player')).toBeInTheDocument()
     const chat = screen.getByRole('complementary', { name: 'chat Discord' })
     expect(row.children[1]).toBe(chat)
-    expect(within(chat).getByTitle('Parking Radio Discord')).toHaveAttribute('src', DISCORD_CHAT_URL)
+    expect(within(chat).getByTitle('Parking Radio Discord')).toHaveAttribute('src', CONFIG.chatAddress)
     // What « Aujourd'hui » and ℗picks show is checked by their own tests (home/today.test.tsx and home/picks.test.tsx).
     const today = row.nextElementSibling!
     expect(today).toHaveClass('today')
@@ -60,6 +59,13 @@ describe('Home', () => {
     ])
     expect(links).toBe(home.lastElementChild)
     expect(container.querySelector('.rotation-banner')).not.toBeInTheDocument()
+  })
+
+  it("says that the chat isn't available, in its place, when there's none", () => {
+    renderHome(configWith({ 'nouvel-accueil': true }, { chatAddress: null }))
+
+    expect(screen.getByRole('complementary', { name: 'chat Discord' })).toHaveTextContent("Le chat n'est pas disponible pour le moment.")
+    expect(screen.queryByTitle('Parking Radio Discord')).not.toBeInTheDocument()
   })
 
   it('shows the legacy page while the flag is off', () => {
@@ -83,9 +89,10 @@ describe('Home', () => {
     expect(home.querySelector('.youtube-player')).toBeInTheDocument()
   })
 
-  it('shows the legacy page when the configuration can’t be read', () => {
+  it('shows the legacy page, without the chat, when the configuration can’t be read', () => {
     const { container } = renderHome({ kind: 'failed' })
 
     expect(container.querySelector('.rotation-banner')).toBeInTheDocument()
+    expect(screen.getByText("Le chat n'est pas disponible pour le moment.")).toBeInTheDocument()
   })
 })

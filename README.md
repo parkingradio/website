@@ -91,9 +91,10 @@ delete them all first. It doesn't change any setting, e.g. feature flags. With `
 below), it also gives the sets their tracks, entering the stand-in's credentials, with Parking Radio's account,
 `parkingdotradio`, if none are entered, fills the radio's rotation of sets, makes some of the sets ℗picks, which need a
 track, and unlists one. With `YOUTUBE_STAND_IN` (see "YouTube" below), it connects the stand-in's channel, with a
-made-up OAuth client, unless one is connected, so that the channel's videos are listed. With `CALENDAR_STAND_IN` (see
-"Calendar feeds" below), it also adds a calendar feed of the stand-in's, with unavailabilities during some of the
-upcoming sessions, and approves one of their conflicts, along with the sessions.
+made-up OAuth client, unless one is connected, so that the channel's videos are listed. With `CHAT_STAND_IN` (see "The
+chat" below), it enters made-up Discord credentials, unless some are entered, so that Home shows the chat. With
+`CALENDAR_STAND_IN` (see "Calendar feeds" below), it also adds a calendar feed of the stand-in's, with unavailabilities
+during some of the upcoming sessions, and approves one of their conflicts, along with the sessions.
 
 It logs in, and a few artists and collectives apply through the "Appliquer" form, with the token that the Turnstile test
 keys from `.env.example` accept, which needs Cloudflare to be reachable. It refuses to seed when `MAIL_DOMAIN` is set,
@@ -102,9 +103,10 @@ since the server would then send emails.
 ### The chat
 
 `CHAT_STAND_IN`, which `.env.example` sets, has the server use a stand-in for Discord, so that nothing reaches it: it
-accepts any Discord credentials in the right format on the Configuration page, and gives them made-up names. It keeps
-what the relay, once it's connected on « En direct », copies there from the chat of the stand-in's lives (see "YouTube"
-below):
+accepts any Discord credentials in the right format on the Configuration page, and gives them made-up names. Once some
+are entered, which the seed does, Home shows a page of the stand-in's, with every message written there, in place of
+WidgetBot. It keeps what the relay, once it's connected on « En direct », copies there from the chat of the stand-in's
+lives (see "YouTube" below):
 
 ```sh
 curl http://localhost:3000/api/chat-stand-in/messages
@@ -118,7 +120,9 @@ curl http://localhost:3000/api/chat-stand-in/messages -H 'Content-Type: applicat
 ```
 
 The integration and browser tests use it too. To check credentials with Discord itself, e.g. with a bot on a test server
-of your own, remove it from `.env` (see "Discord" in [docs/deployment.md](docs/deployment.md#discord)).
+of your own, remove it from `.env` (see "Discord" in [docs/deployment.md](docs/deployment.md#discord)), and enter them
+on the Configuration page, in place of any made-up ones: until then, Home asks WidgetBot for a channel that doesn't
+exist.
 
 ### SoundCloud
 

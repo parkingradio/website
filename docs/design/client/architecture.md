@@ -106,8 +106,8 @@ there. It scrolls with the page, rather than staying on screen like the bars, an
 ## Configuration
 
 The app reads [`GET /api/config`](../server/README.md#get-apiconfig) once, when it loads. Until it has it, what depends
-on it waits: assets don't show, pages that depend on a feature flag show nothing that depends on it, and pages don't
-say which environment they're in.
+on it waits: assets and the chat don't show, pages that depend on a feature flag show nothing that depends on it, and
+pages don't say which environment they're in.
 
 ### Feature flags
 

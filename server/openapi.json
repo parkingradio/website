@@ -1742,6 +1742,13 @@
           "environment": {
             "type": "string"
           },
+          "chatAddress": {
+            "description": "The page that shows the chat, to embed: its address, or its path on the site, or null when there is none",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "features": {
             "type": "object",
             "properties": {
@@ -1765,6 +1772,7 @@
           "assetsDomain",
           "turnstileSiteKey",
           "environment",
+          "chatAddress",
           "features"
         ],
         "additionalProperties": false

@@ -60,7 +60,8 @@ moving along the radio's rotation, is done once.
   reached or fails, or because something hasn't been read yet, fails with 503, as its endpoint says. Nothing the server
   answers is a 502 or a 504, OAuth and MCP included: in production, Cloudflare, which every request goes through,
   replaces them with its own responses, which callers can't read.
-- **Logs.** Every request but those to [`GET /healthz`](#get-healthz) is logged with its method, its path, its status
+- **Logs.** Every request but those to [`GET /healthz`](#get-healthz), and in development to the page of the stand-in for
+  Discord that Home embeds (see [Chat](chat.md#the-chat-on-home)), is logged with its method, its path, its status
   and how long it took, but not the values of its query string, which can be secrets. Those to `/mcp`, whose path is
   always the same, are logged with their JSON-RPC method, the name of the tool they call, and the connection and user
   they come from. Unless a request failed unexpectedly (see Errors above), why it failed is logged too: its error's
@@ -179,11 +180,12 @@ a session.
 | `assetsDomain` | string | The domain serving the static assets, e.g. `"assets.parking.radio"` |
 | `turnstileSiteKey` | string | The site key of the Cloudflare Turnstile widget, which gives pages the token that `POST /api/applications` and `POST /api/auth/login` ask for (see [Conventions](#conventions)) |
 | `environment` | string | The server's environment: the deployment it's part of, e.g. `production` or `test`, or `development` when it isn't told one (see [deployment.md](../../deployment.md#deploying-the-web-app)) |
+| `chatAddress` | string or null | The page that shows the chat, for the site to embed: its address, or with the stand-in for Discord, its path on the site. Null when there's none (see [The chat on Home, in Chat](chat.md#the-chat-on-home)) |
 | `features` | object | Whether each feature flag is on (`true`) or off (`false`), by id, e.g. `{"some-flag": true}`. A flag that isn't there is off (see [Features](features.md)) |
 
 The response is never cached (`Cache-Control: no-store`), so that switching a feature flag takes effect for every page
 loaded after that. When the flags can't be read from the database, `features` is empty, so they're all off, rather than
-the request failing.
+the request failing. Likewise, `chatAddress` is null when the Discord credentials can't be read.
 
 ## Endpoints
 

@@ -14,8 +14,7 @@ keep.
   shown. The banner's band shows, empty, while it's read, and goes away if the radio is off air, or if the rotation
   can't be read.
 - **The radio's picture**: as in [Home](home.md#the-radios-picture), except for its box, below.
-- **Discord chat**: an embedded WidgetBot widget showing a specific text channel from Parking Radio's Discord
-  server, letting visitors follow and join the conversation without leaving the site.
+- **Discord chat**: as in [Home](home.md#the-chat), except for its box, which has no frame.
 
 ## The radio's picture's box
 

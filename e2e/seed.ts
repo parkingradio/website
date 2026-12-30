@@ -28,6 +28,7 @@ type SessionResponse = paths['/api/admin/sessions']['post']['responses'][200]['c
 type NewSession = paths['/api/admin/sessions']['post']['requestBody']['content']['multipart/form-data']['session']
 type NewSet = paths['/api/admin/sessions/{id}/sets']['post']['requestBody']['content']['application/json']
 type CredentialsResponse = paths['/api/admin/radio/credentials']['get']['responses'][200]['content']['application/json']
+type ChatDiscordResponse = components['schemas']['ChatDiscord']
 type GoogleLoginResponse = components['schemas']['GoogleLogin']
 type StartedLogin = paths['/api/admin/video/google-login/start']['post']['responses'][200]['content']['application/json']
 type FeedsResponse = paths['/api/admin/calendar/feeds']['get']['responses'][200]['content']['application/json']
@@ -52,6 +53,8 @@ export type SeedOptions = {
   // Whether the server uses the stand-in for calendars (see "Calendar feeds" in the README), which gives the seed's
   // calendar feed, so that its sessions can be in conflict with its unavailabilities.
   calendar?: boolean
+  // Whether the server uses the stand-in for Discord (see "The chat" in the README), whose channel Home then shows.
+  chat?: boolean
 }
 
 // Where the seed's requests come from, as far as the server's rate limits are concerned (see
@@ -73,7 +76,8 @@ const DAY_MS = 24 * 60 * 60 * 1000
 // SoundCloud, with Parking Radio's account, unless some are entered, and the radio's rotation of sets is then made
 // those that are in it. With `calendar`, the sessions are seeded with the calendar feed of SEED_FEED, with the same
 // days, whose conflicts with them are approved as it says. With `youtube`, it first connects the stand-in's channel,
-// unless one is connected, whether it seeds the sessions or not.
+// unless one is connected, whether it seeds the sessions or not. Likewise with `chat`, it first enters credentials for the
+// stand-in for Discord, unless some are entered.
 export async function seed({
   url,
   credentials,
@@ -81,12 +85,16 @@ export async function seed({
   soundcloud = false,
   youtube = false,
   calendar = false,
+  chat = false,
 }: SeedOptions): Promise<{ seeded: string[]; skipped: string[]; sessions: number }> {
   const server = await logIn(url, credentials)
   if (youtube && !(await server.call<GoogleLoginResponse>('GET', '/api/admin/video/google-login')).login) {
     await server.call('PUT', '/api/admin/video/google-client', { clientId: 'stand-in.apps.googleusercontent.com', clientSecret: 'stand-in' })
     const { address } = await server.call<StartedLogin>('POST', '/api/admin/video/google-login/start')
     await server.call('POST', '/api/admin/video/google-login', Object.fromEntries(new URL(address, url).searchParams))
+  }
+  if (chat && !(await server.call<ChatDiscordResponse>('GET', '/api/admin/chat/discord')).credentials) {
+    await server.call('PUT', '/api/admin/chat/discord', { botToken: 'stand-in', channelId: '1' })
   }
   const there = new Set((await server.call<ArtistsResponse>('GET', '/api/admin/artists')).artists.map(seedKey))
   const seeded: string[] = []
@@ -589,14 +597,17 @@ if (import.meta.main) {
     // Likewise, the sessions' conflicts with a calendar feed's unavailabilities need the stand-in for calendars, which
     // gives the feed (see "Calendar feeds" in the README).
     const calendar = process.env.CALENDAR_STAND_IN === 'true'
+    // And Home only has a chat to show with the stand-in for Discord, which accepts made-up credentials.
+    const chat = process.env.CHAT_STAND_IN === 'true'
     const credentials = await seedLogins(url)
     const team = { staff: SEED_LOGINS.staff, resident: SEED_LOGINS.resident }
-    const { seeded, skipped, sessions } = await seed({ url, credentials, team, soundcloud, youtube, calendar })
+    const { seeded, skipped, sessions } = await seed({ url, credentials, team, soundcloud, youtube, calendar, chat })
     console.log(`Logins, each with the password ${SEED_PASSWORD}: ${Object.values(SEED_LOGINS).join(', ')}.`)
     console.log(`Seeded ${seeded.length} artists and collectives, and skipped ${skipped.length} that were already there.`)
     console.log(sessions > 0 ? `Seeded ${sessions} sessions, with their sets.` : 'Seeded no sessions, since there were some already.')
     if (sessions > 0 && !soundcloud) console.log("Their sets have no tracks on SoundCloud, and the radio's rotation of sets is empty, since .env has no SOUNDCLOUD_STAND_IN.")
     if (!youtube) console.log('Connected no YouTube channel, since .env has no YOUTUBE_STAND_IN.')
+    if (!chat) console.log('Entered no Discord credentials, since .env has no CHAT_STAND_IN.')
     if (sessions > 0) console.log(calendar ? 'Seeded a calendar feed, whose unavailabilities are in conflict with some of them.' : 'Seeded no calendar feed, since .env has no CALENDAR_STAND_IN.')
   } catch (error) {
     console.error(`seed: ${messageOf(error)}`)

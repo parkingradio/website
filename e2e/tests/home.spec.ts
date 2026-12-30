@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test'
 import { centerOf, dragBy, nextFrames } from './drag.ts'
-import { test, expect, artistOf, boxOf, expectFades, expectFadesAsItScrolls, FILMED_SET, FILMED_VIDEO, floatingPicture, follow, GUTTER, hasFades, isOnAirRequest, isRotationRequest, menuButton, NARROW, radioPlayer, scrollsSideways, setPlayer, setVideo, standInMedia, tabToNext, videoPlays, wholeItems, withFeature } from './fixtures.ts'
+import { test, expect, artistOf, boxOf, expectFades, expectFadesAsItScrolls, FILMED_SET, FILMED_VIDEO, floatingPicture, follow, GUTTER, hasFades, isOnAirRequest, isRotationRequest, menuButton, NARROW, own, radioPlayer, scrollsSideways, setPlayer, setVideo, standInMedia, tabToNext, videoPlays, wholeItems, withFeature } from './fixtures.ts'
 import type { Schemas } from './fixtures.ts'
 
 // The home page (see docs/design/client/home.md), and the radio's picture in it, through the stand-in for YouTube's
@@ -388,6 +388,20 @@ test.describe('the new page', () => {
     expect(Math.abs(below.height - (width * 11) / 16)).toBeLessThanOrEqual(1)
     expect((await boxOf(chat.getByTitle('Parking Radio Discord'))).bottom).toBe(below.bottom)
     expect((await boxOf(page.locator('.footer'))).top).toBeGreaterThanOrEqual(below.bottom)
+  })
+
+  // The server's stand-in for Discord serves the page it embeds (see "The chat" in the README).
+  test('the chat shows what’s written in the channel, as text, as it’s written', async ({ page, oncePerServer }, testInfo) => {
+    test.skip(!oncePerServer, 'the chat is the same whatever the screen')
+    await page.goto('/')
+    const chat = page.getByRole('complementary', { name: 'chat Discord' }).getByTitle('Parking Radio Discord').contentFrame()
+    await expect(chat.getByRole('heading', { name: '#chat simulé' })).toBeVisible()
+
+    const { unique } = own(testInfo)
+    const text = `<b>${unique}</b>`
+    expect((await page.request.post('/api/chat-stand-in/messages', { data: { author: 'marc', text } })).ok()).toBe(true)
+    await expect(chat.getByRole('listitem').filter({ hasText: unique })).toHaveText(`marc ${text}`)
+    await expect(chat.getByText(text)).toBeInViewport()
   })
 
   test.describe('« Aujourd’hui »', () => {

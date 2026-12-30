@@ -31,7 +31,8 @@ const Application = z.object({
   bot: z.object({ id: z.string().regex(/^\d+$/), username: z.string().min(1) }),
 })
 
-const Channel = z.object({ type: z.number().int(), name: z.string().nullish() })
+// Without a server's id, `guild_id`, for a private conversation.
+const Channel = z.object({ type: z.number().int(), name: z.string().nullish(), guild_id: z.string().regex(/^\d+$/).optional() })
 
 const Permissions = z.object({ permissions: z.string().regex(/^\d+$/) })
 
@@ -122,8 +123,8 @@ class RequestRefused extends Error {
 // What a message is posted with: neither pings, whoever it mentions, nor previews of its links (SUPPRESS_EMBEDS).
 const QUIET = { allowed_mentions: { parse: [] }, flags: 1 << 2 }
 
-// The bot's and the channel's names on Discord.
-export type DiscordNames = { botName: string; channelName: string }
+// What the check learns from Discord: the bot's and the channel's names, and the id of the channel's server.
+export type DiscordDetails = { botName: string; channelName: string; serverId: string }
 
 // A message of the channel, with its author's username, when it was sent, and whether a bot wrote it, and which one: the
 // server's own, or another.
@@ -131,9 +132,11 @@ export type ChannelMessage = { author: string; text: string; sentAt: Date; bot: 
 
 export type Discord = {
   // Checks that Discord accepts the token, that the bot has the Message Content intent, and that the channel is a text
-  // channel where the bot has the permissions it needs, giving their names. Throws a DiscordRefused when one of them isn't
+  // channel where the bot has the permissions it needs, giving their details. Throws a DiscordRefused when one of them isn't
   // so, or another error, e.g. when Discord can't be reached, or refuses requests for now.
-  check(botToken: string, channelId: string): Promise<DiscordNames>
+  check(botToken: string, channelId: string): Promise<DiscordDetails>
+  // The address of a page that shows the channel, for the site to embed.
+  pageOf(serverId: string, channelId: string): string
   // Posts `text`, Discord's Markdown, in the channel, as the bot, without pinging anyone. Posting it again with the same
   // `key`, e.g. when it isn't known whether it was, posts nothing, for a few minutes. Throws a DiscordRefused when the bot
   // can't post in the channel, a MessageRefused, a DiscordBusy, or another error, e.g. when Discord can't be reached, or
@@ -222,7 +225,7 @@ export const discord: Discord = {
     }
 
     const channel = await send(botToken, `/channels/${channelId}`, '/channels/{channel.id}', Channel)
-    if (channel.type !== GUILD_TEXT || !channel.name) throw new DiscordRefused('This channel isn\'t a text channel')
+    if (channel.type !== GUILD_TEXT || !channel.name || !channel.guild_id) throw new DiscordRefused('This channel isn\'t a text channel')
 
     // The bot's permissions in the channel, with its roles and the channel's overwrites, as Discord works them out.
     const path = `/channels/${channelId}/permissions/member/${application.bot.id}`
@@ -233,8 +236,11 @@ export const discord: Discord = {
       throw new DiscordRefused(`The bot doesn't have these permissions in the channel: ${missing.map(([name]) => name).join(', ')}`)
     }
 
-    return { botName: application.bot.username, channelName: channel.name }
+    return { botName: application.bot.username, channelName: channel.name, serverId: channel.guild_id }
   },
+
+  // WidgetBot's: https://docs.widgetbot.io/tutorial/iframes/.
+  pageOf: (serverId, channelId) => `https://e.widgetbot.io/channels/${serverId}/${channelId}`,
 
   async post(botToken, channelId, { key, text }, signal) {
     // At most 25 characters, so a hash, since keys can start alike.

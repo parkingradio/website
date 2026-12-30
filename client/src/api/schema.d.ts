@@ -5255,6 +5255,8 @@ export interface components {
             assetsDomain: string;
             turnstileSiteKey: string;
             environment: string;
+            /** @description The page that shows the chat, to embed: its address, or its path on the site, or null when there is none */
+            chatAddress: string | null;
             features: {
                 "nouvelle-programmation"?: boolean;
                 "nouvelles-archives"?: boolean;

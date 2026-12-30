@@ -2,7 +2,7 @@ import { render, screen, waitFor } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
 import type { FeatureId } from './api/client'
 import { ConfigProvider } from './config'
-import { useAssetUrl, useEnvironmentStamp, useFeature } from './config-context'
+import { useAssetUrl, useChatAddress, useEnvironmentStamp, useFeature } from './config-context'
 import { CONFIG, mockFetch } from './test-utils'
 
 function AssetUrl({ assetKey }: { assetKey: string }) {
@@ -62,6 +62,30 @@ describe('useFeature', () => {
 
     await waitFor(() => expect(screen.getByTestId('on-thing')).toHaveTextContent('off'))
     expect(screen.getByTestId('off-thing')).toHaveTextContent('off')
+  })
+})
+
+describe('useChatAddress', () => {
+  function ChatAddress() {
+    const address = useChatAddress()
+    return <span data-testid="chat">{address === undefined ? '(pending)' : (address ?? '(none)')}</span>
+  }
+
+  it.each([
+    ['the address', CONFIG, CONFIG.chatAddress!],
+    ["null when there's none", { ...CONFIG, chatAddress: null }, '(none)'],
+    ["null when the configuration can't be fetched", { ok: false, error: 'Boom' }, '(none)'],
+  ])('is %s, once the configuration has been fetched', async (_, body, shown) => {
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    mockFetch({ '/api/config': body })
+    render(
+      <ConfigProvider>
+        <ChatAddress />
+      </ConfigProvider>,
+    )
+
+    expect(screen.getByTestId('chat')).toHaveTextContent('(pending)')
+    await waitFor(() => expect(screen.getByTestId('chat')).toHaveTextContent(shown))
   })
 })
 

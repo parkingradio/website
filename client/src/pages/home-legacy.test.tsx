@@ -1,8 +1,10 @@
 import { StrictMode } from 'react'
 import { render, screen } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { ConfigContext } from '../config-context'
 import { PlayerProvider } from '../player/player'
 import { MemoryRouter } from 'react-router'
+import { CONFIG, configWith } from '../test-utils'
 import { PictureProvider } from '../video/picture-provider'
 import { HomeLegacy } from './home-legacy'
 
@@ -15,20 +17,19 @@ describe('HomeLegacy', () => {
   it("shows the rotation banner, the radio's picture and the Discord chat", () => {
     const { container } = render(
       <StrictMode>
-        <MemoryRouter>
-          <PlayerProvider>
-            <PictureProvider bar={null}>
-              <HomeLegacy />
-            </PictureProvider>
-          </PlayerProvider>
-        </MemoryRouter>
+        <ConfigContext value={configWith({})}>
+          <MemoryRouter>
+            <PlayerProvider>
+              <PictureProvider bar={null}>
+                <HomeLegacy />
+              </PictureProvider>
+            </PlayerProvider>
+          </MemoryRouter>
+        </ConfigContext>
       </StrictMode>,
     )
     expect(container.querySelector('.rotation-banner')).toBeInTheDocument()
     expect(container.querySelector('.youtube-player')).toBeInTheDocument()
-    expect(screen.getByTitle('Parking Radio Discord')).toHaveAttribute(
-      'src',
-      'https://e.widgetbot.io/channels/1516532918527328428/1516532918527328431',
-    )
+    expect(screen.getByTitle('Parking Radio Discord')).toHaveAttribute('src', CONFIG.chatAddress)
   })
 })
