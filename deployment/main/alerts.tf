@@ -58,10 +58,13 @@ resource "aws_cloudwatch_metric_alarm" "site_down" {
 
 # The alarms on the logs count the server's lines by their level or message, as datapoints of 1 in metrics of the
 # environment's namespace, which only have datapoints when lines match. They only notify when they go into alarm, so
-# their evaluation periods also say how long they stay in alarm, without notifying again, once the lines stop.
+# their evaluation periods also say how long they stay in alarm, without notifying again, once the lines stop. The
+# messages have no apostrophe: AWS doesn't say how filter patterns take one.
 locals {
-  soundcloud_message = "Failed to get the stream of a track from SoundCloud"
-  youtube_message    = "Failed to read YouTube"
+  soundcloud_message            = "Failed to get the stream of a track from SoundCloud"
+  youtube_message               = "Failed to read YouTube"
+  youtube_quota_low_message     = "Writing in the YouTube chat is paused, since little is left of the YouTube quota"
+  youtube_quota_used_up_message = "The YouTube quota is used up, so the lives cannot be read"
 }
 
 # Errors and worse, but the streams' failures, which have an alarm of their own, including lines without a message,
@@ -155,7 +158,7 @@ resource "aws_cloudwatch_log_metric_filter" "youtube" {
 # for 10 minutes.
 resource "aws_cloudwatch_metric_alarm" "youtube" {
   alarm_name        = "${local.stack_name}-youtube"
-  alarm_description = "The server has failed to read YouTube for 10 minutes, e.g. past its daily quota, or because the channel's Google login doesn't work anymore, so lives aren't detected: see ${aws_cloudwatch_log_group.server.name}."
+  alarm_description = "The server has failed to read YouTube for 10 minutes, e.g. because it can't be reached, or because the channel's Google login doesn't work anymore, so lives aren't detected: see ${aws_cloudwatch_log_group.server.name}."
 
   namespace           = local.stack_name
   metric_name         = aws_cloudwatch_log_metric_filter.youtube.metric_transformation[0].name
@@ -164,6 +167,66 @@ resource "aws_cloudwatch_metric_alarm" "youtube" {
   evaluation_periods  = 2
   comparison_operator = "GreaterThanOrEqualToThreshold"
   threshold           = 5
+  treat_missing_data  = "notBreaching"
+
+  alarm_actions = [aws_sns_topic.alerts.arn]
+}
+
+resource "aws_cloudwatch_log_metric_filter" "youtube_quota_low" {
+  name           = "${local.stack_name}-youtube-quota-low"
+  log_group_name = aws_cloudwatch_log_group.server.name
+  pattern        = "{ $.msg = \"${local.youtube_quota_low_message}\" }"
+
+  metric_transformation {
+    namespace = local.stack_name
+    name      = "YouTubeQuotaLow"
+    value     = "1"
+  }
+}
+
+# The quota's alarms stay in alarm for about 6 hours after the last line, so that they usually notify once a day,
+# without one day's keeping the next one's from notifying.
+resource "aws_cloudwatch_metric_alarm" "youtube_quota_low" {
+  alarm_name        = "${local.stack_name}-youtube-quota-low"
+  alarm_description = "Little is left of the day's YouTube quota for copying the chat. What's written in #chat, on Discord, won't be copied to YouTube for the rest of this live, unless it's still on when YouTube renews the quota, usually at 3:00 in Québec. What's written meanwhile never will be. YouTube's messages may still be copied to #chat for a while. Nothing needs doing: lives are still detected. See the server's log, ${aws_cloudwatch_log_group.server.name}."
+
+  namespace           = local.stack_name
+  metric_name         = aws_cloudwatch_log_metric_filter.youtube_quota_low.metric_transformation[0].name
+  statistic           = "Sum"
+  period              = 300
+  evaluation_periods  = 72
+  datapoints_to_alarm = 1
+  comparison_operator = "GreaterThanOrEqualToThreshold"
+  threshold           = 1
+  treat_missing_data  = "notBreaching"
+
+  alarm_actions = [aws_sns_topic.alerts.arn]
+}
+
+resource "aws_cloudwatch_log_metric_filter" "youtube_quota_used_up" {
+  name           = "${local.stack_name}-youtube-quota-used-up"
+  log_group_name = aws_cloudwatch_log_group.server.name
+  pattern        = "{ $.msg = \"${local.youtube_quota_used_up_message}\" }"
+
+  metric_transformation {
+    namespace = local.stack_name
+    name      = "YouTubeQuotaUsedUp"
+    value     = "1"
+  }
+}
+
+resource "aws_cloudwatch_metric_alarm" "youtube_quota_used_up" {
+  alarm_name        = "${local.stack_name}-youtube-quota-used-up"
+  alarm_description = "The day's YouTube quota is used up, so the site doesn't detect lives, nor copy messages between YouTube and #chat, on Discord. A live that's already on leaves the site after about 5 minutes. All of it works again on its own when YouTube renews the quota, usually at 3:00 in Québec. To go live before then, start the live if it's already created, or else create it in YouTube Studio or OBS: either way, the site won't show it until the quota is renewed. See the server's log, ${aws_cloudwatch_log_group.server.name}."
+
+  namespace           = local.stack_name
+  metric_name         = aws_cloudwatch_log_metric_filter.youtube_quota_used_up.metric_transformation[0].name
+  statistic           = "Sum"
+  period              = 300
+  evaluation_periods  = 72
+  datapoints_to_alarm = 1
+  comparison_operator = "GreaterThanOrEqualToThreshold"
+  threshold           = 1
   treat_missing_data  = "notBreaching"
 
   alarm_actions = [aws_sns_topic.alerts.arn]

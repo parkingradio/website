@@ -1,9 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { DrizzleQueryError } from 'drizzle-orm'
-import pino from 'pino'
-import type { FastifyBaseLogger } from 'fastify'
+import { createLogger } from '../core/logger.js'
 import type { GoogleLogin } from './google-login.js'
-import { GoogleRefused, GoogleUnavailable, YouTubeRefused, YouTubeTokenRefused } from './google.js'
+import { GoogleBusy, GoogleRefused, GoogleUnavailable, YouTubeRefused, YouTubeTokenRefused } from './google.js'
 import { IDLE_READ_INTERVAL_MS, LIVE_KEPT_FOR_MS, READ_INTERVAL_MS, videoReads } from './reads.js'
 import type { SessionsStore } from '../sessions/store.js'
 import { MAX_PENDING } from './youtube.js'
@@ -28,7 +27,7 @@ function setUp() {
   const pendingBroadcasts = vi.fn<SessionsStore['pendingBroadcasts']>(async () => [])
   const startBroadcasts = vi.fn<SessionsStore['startBroadcasts']>(async () => [])
   const lines: string[] = []
-  const log = pino({}, { write: (line: string) => lines.push(line) }) as unknown as FastifyBaseLogger
+  const log = createLogger({ write: (line: string) => lines.push(line) })
   const reads = videoReads({ youtube: { uploads }, login: { accessToken }, sessions: { pendingBroadcasts, startBroadcasts }, log })
   const logged = () => lines.map((line) => JSON.parse(line) as Record<string, unknown>)
   return { reads, uploads, accessToken, pendingBroadcasts, startBroadcasts, lines, logged, errors: () => logged().filter(({ level }) => level === 50) }
@@ -228,12 +227,12 @@ describe('reading YouTube', () => {
     reads.start()
     await vi.advanceTimersByTimeAsync(0)
 
-    uploads.mockRejectedValue(new Error('Google refuses requests for now: quotaExceeded'))
+    uploads.mockRejectedValue(new Error('Google refuses requests for now: rateLimitExceeded'))
     await vi.advanceTimersByTimeAsync(2 * READ_INTERVAL_MS)
     expect(await reads.current()).toMatchObject({
       live: LIVE,
       scheduled: [{ id: 'scheduled01' }],
-      error: 'Google refuses requests for now: quotaExceeded',
+      error: 'Google refuses requests for now: rateLimitExceeded',
     })
     expect(logged().filter(({ msg }) => msg === 'Failed to read YouTube')).toHaveLength(2)
     expect(errors()).toEqual([])
@@ -241,6 +240,23 @@ describe('reading YouTube', () => {
     uploads.mockResolvedValue(NO_UPLOADS)
     await vi.advanceTimersByTimeAsync(READ_INTERVAL_MS)
     expect(await reads.current()).toEqual({ live: null, scheduled: [], error: null })
+
+    reads.stop()
+    await reads.stopped()
+  })
+
+  // The deployments' alarms count these messages (see deployment/main/alerts.tf).
+  it.each([
+    ['the quota is used up', new GoogleBusy('Google refuses requests for now: quotaExceeded', true), 'The YouTube quota is used up, so the lives cannot be read'],
+    ['there are too many requests at once', new GoogleBusy('Google refuses requests for now: rateLimitExceeded'), 'Failed to read YouTube'],
+    ["YouTube can't be reached", new GoogleUnavailable('Google cannot be reached: ETIMEDOUT'), 'Failed to read YouTube'],
+    ['a query fails', new DrizzleQueryError('select', [], new Error('Connection terminated')), 'Failed to read YouTube'],
+  ])('logs each read that fails as a warning, which tells the quota being used up from the rest: %s', async (_, error, msg) => {
+    const { reads, uploads, logged } = setUp()
+    uploads.mockRejectedValue(error)
+    reads.start()
+    await vi.advanceTimersByTimeAsync(READ_INTERVAL_MS)
+    expect(logged()).toEqual([expect.objectContaining({ level: 40, msg }), expect.objectContaining({ level: 40, msg })])
 
     reads.stop()
     await reads.stopped()

@@ -8,7 +8,7 @@ import { RecordingSet, linkedSets, recordingsList, recordingsQuery } from '../se
 import type { SessionsStore } from '../sessions/store.js'
 import type { YouTubeLogin } from './google-login-store.js'
 import type { GoogleLogin } from './google-login.js'
-import { GoogleRefused } from './google.js'
+import { GoogleRefused, isQuotaUsedUp } from './google.js'
 import type { YouTube } from './youtube.js'
 
 // The YouTube channel's public videos, read when the team asks for them, each with the set it's linked to, if any (see
@@ -56,8 +56,9 @@ export async function channelVideosRoutes(
   const videos = cachedFor(
     () =>
       readVideos(youtube, login).catch((error: unknown) => {
-        // The reads of the lives already log an error once the login doesn't work anymore (see reads.ts).
-        const level = error instanceof GoogleRefused ? 'warn' : 'error'
+        // The reads of the lives already alert someone when the login doesn't work anymore, or the quota is used up
+        // (see reads.ts).
+        const level = error instanceof GoogleRefused || isQuotaUsedUp(error) ? 'warn' : 'error'
         app.log[level]({ err: withoutValues(error) }, "Failed to read the YouTube channel's videos")
         return null
       }),

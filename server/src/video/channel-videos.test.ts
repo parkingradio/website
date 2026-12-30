@@ -9,7 +9,7 @@ import { storedSession, storedSet } from '../sessions/test-rows.js'
 import { VIDEOS_KEPT_FOR_MS, channelVideosRoutes } from './channel-videos.js'
 import type { YouTubeLogin } from './google-login-store.js'
 import type { GoogleLogin } from './google-login.js'
-import { GoogleRefused, GoogleUnavailable, YouTubeTokenRefused } from './google.js'
+import { GoogleBusy, GoogleRefused, GoogleUnavailable, YouTubeTokenRefused } from './google.js'
 import type { ChannelVideo, YouTube } from './youtube.js'
 
 // The YouTube channel's videos, with the sets they're linked to (see "The channel's videos" in
@@ -163,7 +163,7 @@ describe("the YouTube channel's videos", () => {
     expect(videos).toHaveBeenCalledExactlyOnceWith('the-access-token', LOGIN.uploadsPlaylistId)
   })
 
-  it("logs that they couldn't be read as an error, but only as a warning when the login doesn't work, which the lives' reads log as one", async () => {
+  it("logs that they couldn't be read as an error, but only as a warning when the lives' reads alert someone already: the login doesn't work, or the quota is used up", async () => {
     const logs: string[] = []
     const app = await buildApp({ logs })
     const failures = () => logs.map((line) => JSON.parse(line)).filter(({ msg }) => msg === "Failed to read the YouTube channel's videos").map(({ level }) => level)
@@ -183,6 +183,14 @@ describe("the YouTube channel's videos", () => {
     vi.setSystemTime(NOW + 3 * VIDEOS_KEPT_FOR_MS)
     await list(app)
     expect(failures()).toEqual([40, 40, 50, 50])
+
+    videos.mockRejectedValue(new GoogleBusy('Google refuses requests for now: quotaExceeded', true))
+    vi.setSystemTime(NOW + 4 * VIDEOS_KEPT_FOR_MS)
+    await list(app)
+    videos.mockRejectedValue(new GoogleBusy('Google refuses requests for now: rateLimitExceeded'))
+    vi.setSystemTime(NOW + 5 * VIDEOS_KEPT_FOR_MS)
+    await list(app)
+    expect(failures()).toEqual([40, 40, 50, 50, 40, 50])
   })
 
   it("fails with 503 while the channel isn't connected", async () => {

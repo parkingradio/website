@@ -2,7 +2,7 @@ import type { FastifyBaseLogger } from 'fastify'
 import { errorMessage, withoutValues } from '../api/errors.js'
 import { pause } from '../core/pause.js'
 import type { GoogleLogin } from '../video/google-login.js'
-import { GoogleBusy, YouTubeRefused, YouTubeTokenRefused } from '../video/google.js'
+import { GoogleBusy, YouTubeRefused, YouTubeTokenRefused, isQuotaUsedUp } from '../video/google.js'
 import type { YouTubeQuota } from '../video/quota.js'
 import type { VideoReads } from '../video/reads.js'
 import { CHAT_READ_UNITS, ChatMessageRefused } from '../video/youtube.js'
@@ -113,7 +113,7 @@ export function chatRelay({ youtube, login, reads, quota, discord, credentials, 
 
   // All of the relay, and writing in the live's chat.
   const relayPause: Pause = { what: 'The chat relay', below: PAUSE_BELOW, from: RESUME_FROM, on: false, lastAt: now() }
-  const writePause: Pause = { what: "Writing in the live's chat", below: WRITE_PAUSE_BELOW, from: WRITE_RESUME_FROM, on: false, lastAt: now() }
+  const writePause: Pause = { what: 'Writing in the YouTube chat', below: WRITE_PAUSE_BELOW, from: WRITE_RESUME_FROM, on: false, lastAt: now() }
   // Until when the quota is taken for used up, since YouTube said so.
   let usedUpUntil = 0
   // Why the chat of the live couldn't be read last.
@@ -149,18 +149,23 @@ export function chatRelay({ youtube, login, reads, quota, discord, credentials, 
   // Keeps what a failed request to YouTube says of the access token it was sent with, and of the quota.
   function learnFrom(error: unknown, token: string | undefined) {
     if (error instanceof YouTubeTokenRefused) refused = token
-    if (error instanceof GoogleBusy && error.quotaUsedUp) usedUpUntil = Math.min(now() + USED_UP_RETRY_MS, quota.renewal().getTime())
+    if (isQuotaUsedUp(error)) usedUpUntil = Math.min(now() + USED_UP_RETRY_MS, quota.renewal().getTime())
   }
 
+  const isUsedUp = () => now() < usedUpUntil
   // Whether the quota leaves too little now.
-  const isShort = ({ on, below, from }: Pause) => now() < usedUpUntil || quota.spare() < (on ? from : below)
+  const isShort = ({ on, below, from }: Pause) => isUsedUp() || quota.spare() < (on ? from : below)
 
   // Pauses, or resumes, as the quota asks, and says whether it's paused.
   function pauseIfShort(pause: Pause): boolean {
     const before = pause.on
     pause.on = isShort(pause)
     if (pause.on) pause.lastAt = now()
-    if (pause.on && !before) log.warn({ until: quota.renewal() }, `${pause.what} is paused, since little is left of the YouTube quota`)
+    if (pause.on && !before) {
+      // The deployments' alarms count writing being paused since little is left (see deployment/main/alerts.tf).
+      const why = isUsedUp() ? 'the YouTube quota is used up' : 'little is left of the YouTube quota'
+      log.warn({ until: quota.renewal() }, `${pause.what} is paused, since ${why}`)
+    }
     if (before && !pause.on) log.info(`${pause.what} is no longer paused for the YouTube quota`)
     return pause.on
   }
