@@ -30,7 +30,8 @@ const REFUSES_THE_TOKEN = 'invalid_grant'
 const ERROR_CODE = /^[A-Za-z_]{1,40}$/
 
 // The codes that refuse requests for now, rather than for good.
-const QUOTA_CODES = new Set(['quotaExceeded', 'dailyLimitExceeded', 'rateLimitExceeded', 'userRateLimitExceeded', 'userRequestsExceedRateLimit'])
+const USED_UP_CODES = new Set(['quotaExceeded', 'dailyLimitExceeded'])
+const QUOTA_CODES = new Set([...USED_UP_CODES, 'rateLimitExceeded', 'userRateLimitExceeded', 'userRequestsExceedRateLimit'])
 
 // What Google's error codes mean, whatever was asked.
 const REASONS: Record<string, string> = {
@@ -106,9 +107,16 @@ export class YouTubeRefused extends Error {
 // It's the access token that YouTube refused, which has to be replaced.
 export class YouTubeTokenRefused extends YouTubeRefused {}
 
-// Google can't be reached, refuses requests for now, or answered something unexpected, which says nothing of what it was
-// sent.
-export class GoogleUnavailable extends Error {}
+// Google can't be reached, refuses requests for now, e.g. because the day's quota is used up (`quotaUsedUp`), or answered
+// something unexpected, which says nothing of what it was sent.
+export class GoogleUnavailable extends Error {
+  constructor(
+    message: string,
+    readonly quotaUsedUp = false,
+  ) {
+    super(message)
+  }
+}
 
 export type GoogleClient = { clientId: string; clientSecret: string }
 
@@ -164,7 +172,7 @@ async function send<T>(url: string, { accessToken, signal, timeoutMs = REQUEST_T
   if (!response.ok) {
     const code = ErrorCode.safeParse(answer).data
     if (status === 429 || status >= 500 || (code && QUOTA_CODES.has(code))) {
-      throw new GoogleUnavailable(`Google refuses requests for now: ${code ?? status}`)
+      throw new GoogleUnavailable(`Google refuses requests for now: ${code ?? status}`, code !== undefined && USED_UP_CODES.has(code))
     }
     if (!code) throw new GoogleUnavailable(`Google answered with ${status}, without an error code`)
     const Refused = accessToken ? YouTubeRefused : GoogleRefused
@@ -176,23 +184,25 @@ async function send<T>(url: string, { accessToken, signal, timeoutMs = REQUEST_T
   return parsed.data
 }
 
-// Counts a request to the YouTube Data API that's about to be sent (see video/quota.ts). It mustn't throw.
-export type CountRequest = () => void
+// Counts a request to the YouTube Data API that's about to be sent, which costs `units` (see video/quota.ts). It mustn't
+// throw.
+export type CountRequest = (units: number) => void
 
 // Gets a resource of the YouTube Data API (https://developers.google.com/youtube/v3/docs), or, with `insert`, adds it, or
 // deletes it, and gives YouTube's answer, as `schema` reads it, undefined when it's empty, as a deletion's is. Throws a
 // YouTubeRefused or a GoogleUnavailable. Every request to that API is sent here, so that it's counted, whatever happens to
-// it, since those that YouTube refuses cost some of the quota too.
+// it, since those that YouTube refuses cost some of the quota too: `units`, one for most
+// (https://developers.google.com/youtube/v3/determine_quota_cost).
 export function sendToYouTube<T>(
   count: CountRequest,
   accessToken: string,
   resource: string,
   query: Record<string, string>,
   schema: z.ZodType<T>,
-  { insert, ...options }: { insert?: object; method?: 'DELETE'; signal?: AbortSignal; timeoutMs?: number } = {},
+  { insert, units = 1, ...options }: { insert?: object; units?: number; method?: 'DELETE'; signal?: AbortSignal; timeoutMs?: number } = {},
 ): Promise<T> {
   const body = insert && { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(insert) }
-  count()
+  count(units)
   return send(`${YOUTUBE_API}/${resource}?${new URLSearchParams(query)}`, { accessToken, ...body, ...options }, schema)
 }
 

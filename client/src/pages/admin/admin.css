@@ -18,11 +18,16 @@
 }
 
 .admin h2 {
+  font-size: 1.25rem;
+  letter-spacing: 0.01em;
+}
+
+/* The chat's relay's title has its line under its chip too (see `.relay-title`). */
+.admin h2,
+.admin .relay-title {
   margin-top: 2.5rem;
   padding-bottom: 0.5rem;
   border-bottom: 1px solid #ddd;
-  font-size: 1.25rem;
-  letter-spacing: 0.01em;
 }
 
 .admin p {
@@ -365,6 +370,56 @@
   aspect-ratio: 16 / 9;
   border: none;
   background: #111;
+}
+
+/* The title of the chat's relay, on « En direct », with a chip that says its state, next to it, or under it when there's no
+   room. */
+.relay-title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem 0.75rem;
+}
+
+.admin .relay-title h2 {
+  margin: 0;
+  padding: 0;
+  border: none;
+}
+
+/* Rounded, unlike the buttons, since it can't be clicked. The colors keep WCAG AA contrast. */
+.relay-state {
+  padding: 1px 10px;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  color: #fff;
+  font-size: 12px;
+  font-weight: 400;
+  line-height: 18px;
+  white-space: nowrap;
+}
+
+.relay-state-disconnected {
+  background: #ddd;
+  color: #555;
+}
+
+.relay-state-waiting {
+  border-color: #000;
+  color: #1c1c1c;
+}
+
+.relay-state-active {
+  background: #1e7d32;
+}
+
+/* The warnings' color (see `.admin-warning`). */
+.relay-state-paused {
+  background: #9a4a00;
+}
+
+.relay-state-failing {
+  background: #b3261e;
 }
 
 /* The scheduled lives, on « En direct ». */

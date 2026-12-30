@@ -1,43 +1,21 @@
-import { useEffect, useState } from 'react'
-import { api } from '../../api/client'
 import type { Schema } from '../../api/client'
+import { usePolledApi } from '../../api/use-api'
 import { youtubeVideoUrl } from '../../session-links'
+import { ChatRelay } from './chat-relay'
 import { formatDateTime } from './describe'
 import { SectionLink } from './section-link'
 
-// Whether the YouTube channel is live, as the server detects it, and its scheduled lives (see
+// Whether the YouTube channel is live, as the server detects it, the relay of its chat, and its scheduled lives (see
 // docs/design/client/admin/direct.md). It asks again 30 seconds after each answer, rather than every 30 seconds, so that a
 // late answer never replaces a newer one.
 
+// How long after an answer the page asks again, for the lives and the relay.
 const POLL_MS = 30_000
 
 type VideoLive = Schema<'VideoLive'>
 
-// What the server answered last, if it has, and why asking it failed since, if it did.
-type Shown = { value?: VideoLive; error?: string }
-
 export function Direct() {
-  const [shown, setShown] = useState<Shown>({})
-
-  useEffect(() => {
-    let stopped = false
-    let timer: ReturnType<typeof setTimeout> | undefined
-
-    async function check() {
-      const answer = await api.GET('/api/admin/video/live')
-      if (stopped) return
-      setShown((shown) => (answer.ok ? { value: answer } : { ...shown, error: answer.error }))
-      timer = setTimeout(check, POLL_MS)
-    }
-
-    check()
-    return () => {
-      stopped = true
-      clearTimeout(timer)
-    }
-  }, [])
-
-  const { value, error } = shown
+  const { value, error } = usePolledApi('/api/admin/video/live', POLL_MS)
   return (
     <>
       <h1>En direct</h1>
@@ -53,11 +31,13 @@ export function Direct() {
           Le direct n'a pas pu être chargé&nbsp;: {error}
         </p>
       )}
+      <ChatRelay pollMs={POLL_MS} />
+      {value && <Scheduled lives={value.scheduled} />}
     </>
   )
 }
 
-function Live({ value: { live, scheduled, error } }: { value: VideoLive }) {
+function Live({ value: { live, error } }: { value: VideoLive }) {
   return (
     <>
       {live ? (
@@ -84,21 +64,25 @@ function Live({ value: { live, scheduled, error } }: { value: VideoLive }) {
       {error !== null && (
         <p className="admin-error">La dernière lecture de YouTube a échoué, la page montre ce qui a été lu avant, sauf un direct, au-delà d'environ 5 minutes&nbsp;: {error}</p>
       )}
-      {scheduled.length > 0 && (
-        <>
-          <h2>Prochains directs</h2>
-          <ul className="live-scheduled">
-            {scheduled.map(({ id, title, scheduledStart }) => (
-              <li key={id}>
-                {formatDateTime(scheduledStart)}&nbsp;:{' '}
-                <a href={youtubeVideoUrl(id)} target="_blank" rel="noreferrer">
-                  {title}
-                </a>
-              </li>
-            ))}
-          </ul>
-        </>
-      )}
+    </>
+  )
+}
+
+function Scheduled({ lives }: { lives: VideoLive['scheduled'] }) {
+  if (lives.length === 0) return null
+  return (
+    <>
+      <h2>Prochains directs</h2>
+      <ul className="live-scheduled">
+        {lives.map(({ id, title, scheduledStart }) => (
+          <li key={id}>
+            {formatDateTime(scheduledStart)}&nbsp;:{' '}
+            <a href={youtubeVideoUrl(id)} target="_blank" rel="noreferrer">
+              {title}
+            </a>
+          </li>
+        ))}
+      </ul>
     </>
   )
 }

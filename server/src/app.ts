@@ -22,6 +22,9 @@ import { conflictsRoutes } from './calendar/conflicts-routes.js'
 import type { DiscordCredentialsStore } from './chat/credentials.js'
 import type { Discord } from './chat/discord.js'
 import { chatRoutes } from './chat/routes.js'
+import type { Relay } from './chat/relay.js'
+import { relayRoutes } from './chat/relay-routes.js'
+import type { RelayStore } from './chat/relay-store.js'
 import { collectivesRoutes } from './collectives/routes.js'
 import type { CollectivesStore } from './collectives/store.js'
 import type { SendEmail } from './core/email.js'
@@ -105,6 +108,9 @@ export type Dependencies = {
   // Discord, or its stand-in (see chat/stand-in.ts).
   discord: Discord
   discordCredentials: DiscordCredentialsStore
+  // The relay of the YouTube live's chat, and whether the team has it connected.
+  chatRelay: Relay
+  chatRelayStore: RelayStore
   oauth: OAuthStore
 }
 
@@ -176,6 +182,7 @@ export async function registerRoutes(app: FastifyInstance, deps: Dependencies) {
     environment: deps.environment,
   })
   await app.register(chatRoutes, { discord: deps.discord, credentials: deps.discordCredentials })
+  await app.register(relayRoutes, { relay: deps.chatRelay, store: deps.chatRelayStore, credentials: deps.discordCredentials, discord: deps.discord })
   await app.register(featuresRoutes, { store: deps.features })
   // The site is the authorization server's issuer.
   await app.register(oauthRoutes, { store: deps.oauth, issuer: deps.siteOrigin })

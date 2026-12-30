@@ -19,7 +19,7 @@ const MINUTE = 60 * 1000
 const uploads = vi.fn<YouTube['uploads']>()
 const accessToken = vi.fn<GoogleLogin['accessToken']>()
 
-const LIVE = { id: 'liveVideo01', title: 'NUIT EN DIRECT', startedAt: new Date('2026-10-01T11:55:00Z') }
+const LIVE = { id: 'liveVideo01', title: 'NUIT EN DIRECT', startedAt: new Date('2026-10-01T11:55:00Z'), chatId: 'the-chat' }
 const LIVE_NOW = { id: LIVE.id, title: LIVE.title, startedAt: '2026-10-01T07:55:00-04:00' }
 
 // The routes, with what they read from YouTube, which, unlike the server, only reads when it's asked to. With `standIn`,

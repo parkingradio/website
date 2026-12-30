@@ -102,9 +102,16 @@ since the server would then send emails.
 ### The chat
 
 `CHAT_STAND_IN`, which `.env.example` sets, has the server use a stand-in for Discord, so that nothing reaches it: it
-accepts any Discord credentials in the right format on the Configuration page, and gives them made-up names. The
-integration and browser tests use it too. To check credentials with Discord itself, e.g. with a bot on a test server of
-your own, remove it from `.env` (see "Discord" in [docs/deployment.md](docs/deployment.md#discord)).
+accepts any Discord credentials in the right format on the Configuration page, and gives them made-up names. It keeps
+what the relay, once it's connected on « En direct », copies there from the chat of the stand-in's lives (see "YouTube"
+below):
+
+```sh
+curl http://localhost:3000/api/chat-stand-in/messages
+```
+
+The integration and browser tests use it too. To check credentials with Discord itself, e.g. with a bot on a test server
+of your own, remove it from `.env` (see "Discord" in [docs/deployment.md](docs/deployment.md#discord)).
 
 ### SoundCloud
 
@@ -148,6 +155,12 @@ video's id, the site can play the live:
 
 ```sh
 curl -X POST http://localhost:3000/api/youtube-stand-in/live -H 'Content-Type: application/json' -d '{"videoId":"…"}'
+```
+
+A viewer writes in the chat of the live under way, which the relay copies within about 10 seconds:
+
+```sh
+curl http://localhost:3000/api/youtube-stand-in/chat -H 'Content-Type: application/json' -d '{"author":"Léa","text":"Allo"}'
 ```
 
 It also stands in for Google, for the channel's login: it accepts any OAuth client whose ID is in the right format, e.g.

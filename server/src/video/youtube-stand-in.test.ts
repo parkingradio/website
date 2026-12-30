@@ -38,7 +38,7 @@ describe('the stand-in for YouTube', () => {
     now = new Date(NOW.getTime() + 1000)
     const next = standIn.startLive().id
     expect(next).not.toBe(scheduled)
-    expect((await standIn.uploads(TOKEN, 'UU')).lives).toEqual([{ id: next, title: expect.any(String), startedAt: now }])
+    expect((await standIn.uploads(TOKEN, 'UU')).lives).toEqual([{ id: next, title: expect.any(String), startedAt: now, chatId: expect.any(String) }])
 
     expect(standIn.endLive()).toBe(true)
     expect(standIn.endLive()).toBe(false)
@@ -52,7 +52,7 @@ describe('the stand-in for YouTube', () => {
 
     expect(standIn.startLive('jfKfPfyJRdk')).toEqual({ id: 'jfKfPfyJRdk', title: expect.any(String) })
     const { lives, scheduled: still } = await standIn.uploads(TOKEN, 'UU')
-    expect(lives).toEqual([{ id: 'jfKfPfyJRdk', title: expect.any(String), startedAt: NOW }])
+    expect(lives).toEqual([{ id: 'jfKfPfyJRdk', title: expect.any(String), startedAt: NOW, chatId: expect.any(String) }])
     expect(still.map(({ id }) => id)).toEqual([scheduled])
     expect(started).not.toBe('jfKfPfyJRdk')
   })
@@ -127,5 +127,25 @@ describe('the stand-in for YouTube', () => {
     expect(await standIn.hasThumbnail(STAND_IN_VIDEOS[0].id)).toBe(true)
     expect(await standIn.hasThumbnail(standIn.startLive().id)).toBe(false)
     expect(await standIn.hasThumbnail('oNdEcOmMuN1')).toBe(false)
+  })
+
+  it("has a chat for each live, which viewers write in while it's under way, read page by page", async () => {
+    const standIn = youTubeStandIn(() => NOW)
+    expect(standIn.writeInChat({ author: 'Léa', text: 'Allo' })).toBe(false)
+
+    standIn.startLive()
+    const [{ chatId }] = (await standIn.uploads(TOKEN, 'UU')).lives
+    expect(standIn.writeInChat({ author: 'Léa', text: 'Allo' })).toBe(true)
+    const first = await standIn.readChat(TOKEN, chatId!)
+    expect(first.messages).toEqual([{ id: expect.any(String), author: 'Léa', text: 'Allo', sentAt: NOW, byChannel: false }])
+
+    standIn.writeInChat({ author: 'Marc', text: 'Salut' })
+    const second = await standIn.readChat(TOKEN, chatId!, { pageToken: first.pageToken })
+    expect(second.messages.map(({ text }) => text)).toEqual(['Salut'])
+    expect((await standIn.readChat(TOKEN, chatId!, { pageToken: second.pageToken })).messages).toEqual([])
+
+    standIn.startLive()
+    const [next] = (await standIn.uploads(TOKEN, 'UU')).lives
+    expect((await standIn.readChat(TOKEN, next.chatId!)).messages).toEqual([])
   })
 })

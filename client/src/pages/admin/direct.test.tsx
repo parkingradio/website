@@ -6,6 +6,8 @@ import { asRole, mockFetch, requestsTo } from '../../test-utils'
 import { Direct } from './direct'
 
 const URL = '/api/admin/video/live'
+const RELAY_URL = '/api/admin/chat/relay'
+const RELAY = { ok: true, connected: false, updatedBy: null, updatedAt: null, state: 'disconnected', pausedUntil: null, error: null }
 const LIVE = { id: 'liveVideo01', title: 'NUIT EN DIRECT', startedAt: '2026-11-28T21:00:12-05:00' }
 const SCHEDULED = [
   { id: 'scheduled01', title: 'KATAMINA', scheduledStart: '2026-11-29T20:00:00-05:00' },
@@ -14,6 +16,8 @@ const SCHEDULED = [
 
 function answer(fields: Partial<Schema<'VideoLive'>> | 'failure') {
   mockFetch({
+    // Tested on its own (see chat-relay.test.tsx).
+    [RELAY_URL]: RELAY,
     [URL]: fields === 'failure' ? { ok: false, error: 'Internal server error' } : { ok: true, connected: true, live: null, scheduled: [], error: null, ...fields },
   })
 }
@@ -66,6 +70,18 @@ describe('En direct', () => {
     ])
     expect(screen.getByRole('link', { name: 'KATAMINA' })).toHaveAttribute('href', 'https://www.youtube.com/watch?v=scheduled01')
     expect(video(container)).toBeNull()
+  })
+
+  it('has the relay of the chat after the live, and before the scheduled ones', async () => {
+    answer({ live: LIVE, scheduled: SCHEDULED })
+    renderPage()
+
+    await screen.findByRole('button', { name: 'connecter le relais' })
+    await screen.findByRole('link', { name: 'KATAMINA' })
+    const shown = document.body.textContent!
+    const places = ['La chaîne est en direct', 'Relais du chat', 'Prochains directs'].map((text) => shown.indexOf(text))
+    expect(places).toEqual(places.toSorted((a, b) => a - b))
+    expect(places).not.toContain(-1)
   })
 
   it('says why the last read of YouTube failed', async () => {

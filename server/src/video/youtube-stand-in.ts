@@ -1,6 +1,6 @@
 import { randomBytes } from 'node:crypto'
 import { STAND_IN_VIDEOS } from './stand-in-videos.js'
-import type { ChannelVideo, Live, ScheduledLive, YouTube } from './youtube.js'
+import type { ChannelVideo, Live, LiveChatMessage, ScheduledLive, YouTube } from './youtube.js'
 
 // What the server uses in place of YouTube with YOUTUBE_STAND_IN, e.g. in development and in tests, so that nothing
 // reaches YouTube (see "YouTube" in the README). It takes any access token, and has no uploads until it has lives. Lives
@@ -8,8 +8,8 @@ import type { ChannelVideo, Live, ScheduledLive, YouTube } from './youtube.js'
 // video of its own, with a made-up id, or a real video's, so that the site can play it. They're only kept in memory. The
 // broadcasts created for sets are scheduled lives too, whatever their privacy, though in development they're unlisted:
 // they'd otherwise never be on the radio there. The channel's videos are those of STAND_IN_VIDEOS, which aren't lives
-// anymore, and the lives that have started. Only the videos of STAND_IN_VIDEOS, which are real, have thumbnails, so that
-// pages only load sets' covers that YouTube has.
+// anymore, and the lives that have started. A live has a chat, which viewers write in with `writeInChat`. Only the videos
+// of STAND_IN_VIDEOS, which are real, have thumbnails, so that pages only load sets' covers that YouTube has.
 
 export type YouTubeStandIn = YouTube & {
   // Schedules a live, a day after the last one scheduled, or after now, and gives its video's id and title.
@@ -19,6 +19,8 @@ export type YouTubeStandIn = YouTube & {
   startLive(videoId?: string): StandInLive
   // Ends the live under way, and says whether there was one.
   endLive(): boolean
+  // Has a viewer write in the chat of the live under way, and says whether there was one.
+  writeInChat(message: { author: string; text: string }): boolean
 }
 
 // A live's video, as the endpoints that simulate lives give it (see stand-in-routes.ts).
@@ -34,7 +36,7 @@ const KNOWN: readonly ChannelVideo[] = STAND_IN_VIDEOS.map(({ id, title, publish
   liveStartedAt: new Date(liveStartedAt),
 }))
 
-type Video = { id: string; title?: string; scheduledStart?: Date; startedAt?: Date; ended?: true }
+type Video = { id: string; title?: string; scheduledStart?: Date; startedAt?: Date; ended?: true; chatId: string; chat: LiveChatMessage[] }
 
 export function youTubeStandIn(now = () => new Date()): YouTubeStandIn {
   const videos: Video[] = []
@@ -45,7 +47,7 @@ export function youTubeStandIn(now = () => new Date()): YouTubeStandIn {
   // each video.
   function newLive({ id, title }: { id?: string; title?: string } = {}): Video {
     made += 1
-    const video = { id: id ?? randomBytes(8).toString('base64url'), title: title ?? `Stand-in live ${made}` }
+    const video = { id: id ?? randomBytes(8).toString('base64url'), title: title ?? `Stand-in live ${made}`, chatId: `stand-in-chat-${made}`, chat: [] }
     videos.unshift(video)
     return video
   }
@@ -62,7 +64,7 @@ export function youTubeStandIn(now = () => new Date()): YouTubeStandIn {
   return {
     async uploads(_token, _uploadsPlaylistId, { pending = [] } = {}) {
       return {
-        lives: videos.filter(isLive).map(({ id, title, startedAt }) => ({ id, title, startedAt })),
+        lives: videos.filter(isLive).map(({ id, title, startedAt, chatId }) => ({ id, title, startedAt, chatId })),
         scheduled: videos.filter(isScheduled).map(({ id, title, scheduledStart }) => ({ id, title, scheduledStart })),
         started: pending.filter((id) => videos.some((video) => video.id === id && video.startedAt !== undefined)),
       }
@@ -107,6 +109,18 @@ export function youTubeStandIn(now = () => new Date()): YouTubeStandIn {
     },
 
     endLive,
+
+    writeInChat({ author, text }) {
+      const live = videos.find(isLive)
+      live?.chat.push({ id: `${live.chatId}-${live.chat.length}`, author, text, sentAt: now(), byChannel: false })
+      return live !== undefined
+    },
+
+    // A page's token is how many messages came before it.
+    async readChat(_token, chatId, { pageToken = '0' } = {}) {
+      const chat = videos.find((video) => video.chatId === chatId)?.chat ?? []
+      return { messages: chat.slice(Number(pageToken)), pageToken: String(chat.length), waitMs: 0 }
+    },
 
     async hasThumbnail(videoId) {
       return KNOWN.some(({ id }) => id === videoId)

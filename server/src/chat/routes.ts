@@ -53,7 +53,7 @@ function credentialsResponse(credentials: DiscordCredentials | null): ChatDiscor
 }
 
 type ChatOptions = {
-  discord: Discord
+  discord: Pick<Discord, 'check'>
   credentials: DiscordCredentialsStore
 }
 

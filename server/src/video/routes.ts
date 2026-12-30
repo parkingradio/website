@@ -16,7 +16,7 @@ export const LiveVideo = z
   .meta({ id: 'LiveVideo' })
 
 export function liveVideo(live: Live | null): z.infer<typeof LiveVideo> | null {
-  return live && { ...live, startedAt: live.startedAt.toISOString() }
+  return live && { id: live.id, title: live.title, startedAt: live.startedAt.toISOString() }
 }
 
 // What `GET /api/admin/video/live` responds.

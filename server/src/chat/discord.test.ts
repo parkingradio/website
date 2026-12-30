@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { DiscordRefused, discord } from './discord.js'
+import { DiscordBusy, DiscordRefused, MessageRefused, discord } from './discord.js'
 
 const TOKEN = 'MTA5ODc2NTQzMjEwOTg3NjU0Mw.Gabc12.the-secret_part'
 const CHANNEL_ID = '1234567890123456789'
@@ -10,7 +10,7 @@ const VIEW_CHANNEL = 1n << 10n
 const READ_MESSAGE_HISTORY = 1n << 16n
 const MANAGE_WEBHOOKS = 1n << 29n
 const SEND_MESSAGES = 1n << 11n
-const ALL_NEEDED = VIEW_CHANNEL | READ_MESSAGE_HISTORY | MANAGE_WEBHOOKS
+const ALL_NEEDED = VIEW_CHANNEL | SEND_MESSAGES | READ_MESSAGE_HISTORY | MANAGE_WEBHOOKS
 
 const fetchMock = vi.fn<(url: string, init: RequestInit) => Promise<Response>>()
 
@@ -142,8 +142,9 @@ describe('discord', () => {
 
   it.each([
     ['only one', VIEW_CHANNEL | MANAGE_WEBHOOKS | SEND_MESSAGES, 'Read Message History'],
-    ['several', VIEW_CHANNEL, 'Read Message History, Manage Webhooks'],
-    ['all', SEND_MESSAGES, 'View Channel, Read Message History, Manage Webhooks'],
+    ['the one to post', VIEW_CHANNEL | READ_MESSAGE_HISTORY | MANAGE_WEBHOOKS, 'Send Messages'],
+    ['several', VIEW_CHANNEL | SEND_MESSAGES, 'Read Message History, Manage Webhooks'],
+    ['all', 1n << 15n, 'View Channel, Send Messages, Read Message History, Manage Webhooks'],
   ])('names the permissions the bot is missing in the channel, when it misses %s', async (_, bits, missing) => {
     discordAnswers({ memberPermissions: permissions(bits) })
 
@@ -233,5 +234,89 @@ describe('discord', () => {
     await expect(failed).rejects.toThrow(new DiscordRefused("Not a Discord bot's token, which only has letters, digits, '.', '_' and '-'"))
     await expect(failed).rejects.not.toThrow('the-secret')
     expect(fetchMock).not.toHaveBeenCalled()
+  })
+
+  describe('post', () => {
+    const post = (key = 'youtube-id', signal?: AbortSignal) => discord.post(TOKEN, CHANNEL_ID, { key, text: '**[YouTube] Léa** : Allo @everyone' }, signal)
+    const answers = (answer: () => Response) => fetchMock.mockImplementation(async () => answer())
+    const bodies = () => fetchMock.mock.calls.map(([, init]) => JSON.parse(init.body as string) as Record<string, unknown>)
+
+    it('posts in the channel, as the bot, without pinging anyone, or previewing links', async () => {
+      answers(() => Response.json({ id: '1' }))
+      await post()
+
+      const [url, init] = fetchMock.mock.calls[0]
+      expect(url).toBe(`https://discord.com/api/v10/channels/${CHANNEL_ID}/messages`)
+      expect(init.method).toBe('POST')
+      expect(new Headers(init.headers).get('authorization')).toBe(`Bot ${TOKEN}`)
+      expect(new Headers(init.headers).get('content-type')).toBe('application/json')
+      expect(bodies()).toEqual([{ content: '**[YouTube] Léa** : Allo @everyone', allowed_mentions: { parse: [] }, flags: 4, nonce: expect.any(String), enforce_nonce: true }])
+    })
+
+    it('gives Discord the same nonce for the same message, and others for others, even when their ids start alike', async () => {
+      answers(() => Response.json({ id: '1' }))
+      const start = 'LCC.EhwKGkNOVGo'.repeat(5)
+      for (const key of [`${start}1`, `${start}1`, `${start}2`]) await post(key)
+
+      const [first, again, other] = bodies().map(({ nonce }) => nonce as string)
+      expect(again).toBe(first)
+      expect(other).not.toBe(first)
+      expect(first.length).toBeLessThanOrEqual(25)
+    })
+
+    it.each([
+      ['the token', failure(401, 0, '401: Unauthorized'), 'Discord refused this token'],
+      ['writing in the channel', failure(403, 50013, 'Missing Permissions'), 'give it Send Messages'],
+      ["the channel, which the bot can't see", failure(403, 50001, 'Missing Access'), 'Discord finds no channel with this id'],
+      ["the channel, which doesn't exist", failure(404, 10003, 'Unknown Channel'), 'Discord finds no channel with this id'],
+    ])('says that the bot needs a change when Discord refuses %s', async (_, answer, message) => {
+      answers(answer)
+      const failed = post()
+      await expect(failed).rejects.toBeInstanceOf(DiscordRefused)
+      await expect(failed).rejects.toThrow(message)
+    })
+
+    it.each([
+      [400, 50035],
+      [400, 200000],
+      [403, 240000],
+    ])('says that Discord refused the message, without quoting it: %i, code %i', async (status, code) => {
+      answers(failure(status, code, 'No: Allo @everyone'))
+      const failed = post()
+      await expect(failed).rejects.toBeInstanceOf(MessageRefused)
+      await expect(failed).rejects.toThrow(`Discord refused the message, with code ${code}`)
+    })
+
+    it.each([
+      [Response.json({ message: 'You are being rate limited.', retry_after: 1.25, global: false }, { status: 429 }), 1250],
+      [new Response('Too many requests', { status: 429 }), 5000],
+    ])('says how long to wait when Discord refuses requests for now', async (answer, retryMs) => {
+      answers(() => answer)
+      const failed = post()
+      await expect(failed).rejects.toBeInstanceOf(DiscordBusy)
+      await expect(failed).rejects.toMatchObject({ retryMs })
+    })
+
+    it.each([
+      ['an error of its own', failure(500, 0, '500: Internal Server Error')],
+      ['an error of its own, with a code', failure(503, 130000, 'API resource is currently overloaded')],
+      ["a refusal without a code, e.g. from what's in front of Discord", () => new Response('Forbidden', { status: 403 })],
+      ['a refusal with no code of its own', failure(404, 0, '404: Not Found')],
+    ])("doesn't take %s for a refusal of the message, or of the bot", async (_, answer) => {
+      answers(answer)
+      const error = await post().catch((error: unknown) => error)
+      expect(error).toBeInstanceOf(Error)
+      expect(error).not.toBeInstanceOf(MessageRefused)
+      expect(error).not.toBeInstanceOf(DiscordRefused)
+    })
+
+    it.each(['its signal', "Discord not answering in time, even with a signal"])('is cut short by %s', async (by) => {
+      const [stopping, timeout] = [new AbortController(), new AbortController()]
+      vi.spyOn(AbortSignal, 'timeout').mockReturnValueOnce(timeout.signal)
+      fetchMock.mockImplementation((_, init) => new Promise((_resolve, reject) => init.signal!.addEventListener('abort', () => reject(init.signal!.reason as Error))))
+      const failed = post('youtube-id', stopping.signal)
+      ;(by === 'its signal' ? stopping : timeout).abort()
+      await expect(failed).rejects.toThrow('Discord cannot be reached')
+    })
   })
 })
