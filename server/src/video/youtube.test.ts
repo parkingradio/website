@@ -1,12 +1,15 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { GoogleUnavailable, YouTubeRefused } from './google.js'
-import { youtube } from './youtube.js'
+import { youtubeApi } from './youtube.js'
 
 const TOKEN = 'the-access-token'
 const UPLOADS = 'UUvMw4qUIPPwkcZmBRRS0vNA'
 
 const fetchMock = vi.fn<(url: string, init: RequestInit) => Promise<Response>>()
+
+const count = vi.fn()
+const youtube = youtubeApi(count)
 
 // Answers every request with `answer`.
 function youtubeAnswers(answer: () => Response) {
@@ -34,10 +37,13 @@ describe('youtube', () => {
   beforeEach(() => {
     vi.stubGlobal('fetch', fetchMock)
     fetchMock.mockReset()
+    count.mockReset()
   })
 
+  // Whatever the test: every request to the API is counted, refused or not, but not those for thumbnails.
   afterEach(() => {
     vi.unstubAllGlobals()
+    expect(count).toHaveBeenCalledTimes(urls().filter(({ pathname }) => pathname.startsWith('/youtube/v3/')).length)
   })
 
   describe('uploads', () => {

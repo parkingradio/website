@@ -92,8 +92,11 @@ export function inQuebecTime(instant: Date | string): string {
   return `${new Date(ms + offsetMs(offset)).toISOString().slice(0, 19)}${offset}`
 }
 
+// The day it is in the time zone `zone`, which Intl knows, at the instant `ms`, "YYYY-MM-DD".
+export const dayIn = (zone: string, ms: number) => new Date(ms + offsetMs(offsetIn(zone, ms))).toISOString().slice(0, 'YYYY-MM-DD'.length)
+
 // The day it is in Québec at `instant`, "YYYY-MM-DD".
-export const quebecDay = (instant: Date) => inQuebecTime(instant).slice(0, 'YYYY-MM-DD'.length)
+export const quebecDay = (instant: Date) => dayIn(QUEBEC_TIME_ZONE, instant.getTime())
 
 // The instant Québec's day `day`, "YYYY-MM-DD", starts at: 00:00, which always exists once, since the clocks change at
 // 2:00.

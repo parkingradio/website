@@ -15,7 +15,7 @@ lives, it reads YouTube on its own, whether anything is asked for or not:
 
 - about every 30 seconds while a live is scheduled, whatever its scheduled time, while the channel is live, or after a
   read that failed;
-- about every 5 minutes otherwise, to save YouTube's daily quota;
+- about every 5 minutes otherwise, to save YouTube's daily quota (see [The quota](#the-quota));
 - and right away when the login, or the client it's made with, is changed.
 
 A live is scheduled, here, once a read has found it among the scheduled lives (see [Lives](#lives)), or as long as a
@@ -330,6 +330,19 @@ In development and in tests, `YOUTUBE_STAND_IN` has the server use stand-ins for
 nothing reaches them (see "YouTube" in the [README](../../../README.md#youtube)). Lives are then simulated, through
 endpoints that only exist with the stand-in, and a broadcast that's created is one of the scheduled lives, whatever its
 privacy.
+
+## The quota
+
+YouTube gives a Google Cloud project 10,000 units of quota a day by default, renewed at midnight in Pacific Time,
+usually 3:00 in Québec. Each request that the server sends to YouTube's API costs one, even one that YouTube refuses,
+while those to Google for the login, and for videos' thumbnails, cost none.
+
+The server counts the units its requests cost each day, and saves the count, so that a restart doesn't forget it. This
+is only to know what it uses: no request waits for the count, or fails because it can't be saved, e.g. while the
+database can't be reached. Those units are then saved with a later request's.
+
+The server logs a day's total once that day is over, with its next request, to be compared with what Google Cloud shows
+for the project, which also has what others use of it, e.g. another program with a client of the same project.
 
 ## Connecting
 

@@ -2,11 +2,12 @@ import { z } from 'zod'
 import { whyUnreachable } from '../api/errors.js'
 import { YOUTUBE_VIDEO_ID, thumbnailUrl } from '../sessions/links.js'
 import { GoogleUnavailable, YouTubeRefused, sendToYouTube } from './google.js'
+import type { CountRequest } from './google.js'
 
 // A minimal client for the YouTube Data API (https://developers.google.com/youtube/v3/docs), which reads a channel with an
-// access token of its Google login, and creates broadcasts on it, or deletes them (see docs/design/server/video.md). Each
-// request costs a unit of the daily quota. And whether YouTube has a video's thumbnail, which it's asked without the API
-// (see `hasThumbnail`).
+// access token of its Google login, and creates broadcasts on it, or deletes them (see docs/design/server/video.md). What
+// its requests cost of the daily quota is counted where they're sent (see `sendToYouTube`). And whether YouTube has a
+// video's thumbnail, which it's asked without the API, at no cost (see `hasThumbnail`).
 //
 // YouTube's answers are checked against these schemas rather than trusted.
 const REQUEST_TIMEOUT_MS = 10_000
@@ -129,6 +130,7 @@ export type YouTube = {
 // which `pageToken` then asks for. Null when YouTube finds no such playlist, which is what it answers for the uploads of a
 // channel that has none.
 async function uploadsPage(
+  count: CountRequest,
   token: string,
   playlistId: string,
   { pageToken, signal }: { pageToken?: string; signal?: AbortSignal },
@@ -138,7 +140,7 @@ async function uploadsPage(
   const fields = 'nextPageToken,items/contentDetails/videoId'
   const query = { part: 'contentDetails', playlistId, maxResults: String(PAGE_SIZE), fields, ...(pageToken && { pageToken }) }
   try {
-    const { items, nextPageToken } = await sendToYouTube(token, 'playlistItems', query, PlaylistPage, { signal })
+    const { items, nextPageToken } = await sendToYouTube(count, token, 'playlistItems', query, PlaylistPage, { signal })
     return { ids: (items ?? []).map((item) => item.contentDetails.videoId), nextPageToken }
   } catch (error) {
     if (error instanceof YouTubeRefused && error.code === 'playlistNotFound') return null
@@ -147,17 +149,17 @@ async function uploadsPage(
 }
 
 // The public ones of up to PAGE_SIZE videos, and the ids of those that have started (see `Videos`).
-function readVideos(token: string, ids: string[], signal?: AbortSignal) {
-  return sendToYouTube(token, 'videos', { part: VIDEO_PARTS, id: ids.join(','), fields: VIDEO_FIELDS }, Videos, { signal })
+function readVideos(count: CountRequest, token: string, ids: string[], signal?: AbortSignal) {
+  return sendToYouTube(count, token, 'videos', { part: VIDEO_PARTS, id: ids.join(','), fields: VIDEO_FIELDS }, Videos, { signal })
 }
 
-export const youtube: YouTube = {
+export const youtubeApi = (count: CountRequest): YouTube => ({
   async uploads(token, uploadsPlaylistId, { pending = [], signal } = {}) {
-    const uploads = (await uploadsPage(token, uploadsPlaylistId, { signal }))?.ids ?? []
+    const uploads = (await uploadsPage(count, token, uploadsPlaylistId, { signal }))?.ids ?? []
     const ids = [...new Set([...pending, ...uploads])].slice(0, PAGE_SIZE)
     if (ids.length === 0) return { lives: [], scheduled: [], started: [] }
 
-    const { items, started } = await readVideos(token, ids, signal)
+    const { items, started } = await readVideos(count, token, ids, signal)
     const lives: Live[] = []
     const scheduled: ScheduledLive[] = []
     for (const { id, snippet, liveStreamingDetails: details } of items) {
@@ -180,7 +182,7 @@ export const youtube: YouTube = {
     let pageToken: string | undefined
     do {
       if (pages++ === MAX_PAGES) throw new Error(`YouTube gave more than ${MAX_PAGES} pages of videos`)
-      const page = await uploadsPage(token, uploadsPlaylistId, { pageToken })
+      const page = await uploadsPage(count, token, uploadsPlaylistId, { pageToken })
       if (!page) {
         // The uploads can only be missing from the start, when the channel has none.
         if (pages > 1) throw new Error('YouTube no longer finds the uploads, partway through them')
@@ -191,7 +193,7 @@ export const youtube: YouTube = {
     } while (pageToken)
 
     const videos: z.infer<typeof PublicVideo>[] = []
-    for (let start = 0; start < ids.length; start += PAGE_SIZE) videos.push(...(await readVideos(token, ids.slice(start, start + PAGE_SIZE))).items)
+    for (let start = 0; start < ids.length; start += PAGE_SIZE) videos.push(...(await readVideos(count, token, ids.slice(start, start + PAGE_SIZE))).items)
     return videos
       .filter(({ snippet }) => snippet.liveBroadcastContent !== 'upcoming')
       .map(({ id, snippet, liveStreamingDetails: details }) => ({
@@ -211,7 +213,7 @@ export const youtube: YouTube = {
     }
     const query = { part: 'snippet,status,contentDetails', fields: 'id' }
     try {
-      return (await sendToYouTube(token, 'liveBroadcasts', query, CreatedBroadcast, { insert: broadcast, timeoutMs: CREATE_TIMEOUT_MS })).id
+      return (await sendToYouTube(count, token, 'liveBroadcasts', query, CreatedBroadcast, { insert: broadcast, timeoutMs: CREATE_TIMEOUT_MS })).id
     } catch (error) {
       // The one refusal after which there can be a broadcast, e.g. an earlier request's.
       if (error instanceof YouTubeRefused && error.code === 'ALREADY_EXISTS') throw new GoogleUnavailable('YouTube says that this broadcast already exists')
@@ -222,10 +224,10 @@ export const youtube: YouTube = {
   async deleteBroadcast(token, id) {
     try {
       const query = { part: 'snippet,status', id, fields: 'items(snippet/actualStartTime,status/lifeCycleStatus)' }
-      const [broadcast] = (await sendToYouTube(token, 'liveBroadcasts', query, BroadcastStates)).items
+      const [broadcast] = (await sendToYouTube(count, token, 'liveBroadcasts', query, BroadcastStates)).items
       if (!broadcast) return 'gone'
       if (HAS_STARTED[broadcast.status.lifeCycleStatus] || broadcast.snippet?.actualStartTime) return 'started'
-      await sendToYouTube(token, 'liveBroadcasts', { id }, z.unknown(), { method: 'DELETE' })
+      await sendToYouTube(count, token, 'liveBroadcasts', { id }, z.unknown(), { method: 'DELETE' })
       return 'deleted'
     } catch (error) {
       if (error instanceof YouTubeRefused && error.code === 'liveBroadcastNotFound') return 'gone'
@@ -248,4 +250,4 @@ export const youtube: YouTube = {
     if (response.status === 404) return false
     throw new Error(`YouTube responded to a thumbnail with ${response.status}`)
   },
-}
+})
