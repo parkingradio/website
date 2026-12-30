@@ -11,11 +11,21 @@ the set's cover (see [Covers, in Sessions](sessions.md#covers)).
 
 The server reads the channel through the YouTube Data API, with [the channel's Google
 login](#the-channels-google-login): until an admin connects it, no live is detected, and no video is listed. For the
-lives, it reads YouTube on its own, whether anything is asked for or not: about every 30 seconds, and right away when
-the login, or the client it's made with, is changed. Each of these reads is of the channel's 50 newest uploads, from
-which it takes the live and the scheduled lives (see [Lives](#lives)), and of the sets' broadcasts (see
-[Broadcasts](#broadcasts)). The server keeps what it read in memory, and gives what it read last: requests never wait
-for these reads, except the team endpoints, for the first one since the server started. Until that one has ended,
+lives, it reads YouTube on its own, whether anything is asked for or not:
+
+- about every 30 seconds while a live is scheduled, whatever its scheduled time, while the channel is live, or after a
+  read that failed;
+- about every 5 minutes otherwise, to save YouTube's daily quota;
+- and right away when the login, or the client it's made with, is changed.
+
+A live is scheduled, here, once a read has found it among the scheduled lives (see [Lives](#lives)), or as long as a
+set has it as its broadcast (see [Broadcasts](#broadcasts)). So one created from a set's page counts as soon as it's
+created, while one scheduled in YouTube Studio or in OBS can take up to about 5 minutes to count, and a live that the
+server didn't know was scheduled can take as long to be detected.
+
+Each of these reads is of the channel's 50 newest uploads, from which it takes the live and the scheduled lives, and of
+the sets' broadcasts. The server keeps what it read in memory, and gives what it read last: requests never wait for
+these reads, except the team endpoints, for the first one since the server started. Until that one has ended,
 [`GET /api/on-air`](radio.md#get-apion-air) gives no live. The channel's videos are read apart, when they're asked for
 (see [The channel's videos](#the-channels-videos)).
 
@@ -57,10 +67,10 @@ was published.
 
 The server reads them from YouTube when they're asked for, and keeps the outcome, successful or not, for 5 minutes, or
 until the channel is connected again. A read costs some of the daily quota of the client's Google Cloud project, about 2
-units for every 50 videos, and the lives are read with the same quota, about every 30 seconds: keeping the videos that
-long keeps them from using it up, at the cost of a video published since being listed up to 5 minutes later. A read that
-fails has the list fail, for those 5 minutes, without changing what's known of the lives, or the login's `error`, which
-are only about the reads of the lives.
+units for every 50 videos, and the lives are read with the same quota (see [Reading YouTube](#reading-youtube)): keeping
+the videos that long keeps them from using it up, at the cost of a video published since being listed up to 5 minutes
+later. A read that fails has the list fail, for those 5 minutes, without changing what's known of the lives, or the
+login's `error`, which are only about the reads of the lives.
 
 Each video has the set it's linked to, if any: the set whose `youtubeVideo` has the video's `id`, cancelled ones
 included, since a video belongs to at most one set (see [Rules, in Sessions](sessions.md#rules)). Which set that is
@@ -105,7 +115,7 @@ channel's live, nor for a scheduled one.
 
 The server never changes a broadcast on YouTube once it's created, other than to delete it, even when its session or its
 sets change. One that never starts, or that was deleted in YouTube Studio, stays its set's until it's deleted from the
-set's page.
+set's page, and keeps the reads at every 30 seconds until then.
 
 ### The title and the description
 
@@ -313,7 +323,8 @@ The login doesn't work anymore when Google refuses it, or when the client's ID i
 login only works with its client. It's kept, so that it works again once the client is put back, for instance. The reads
 of the lives log why as an error, once until a read succeeds, the reason changes, or the login or its client is changed,
 so that someone is alerted right away (see [Alerts](../../deployment.md#alerts)). YouTube refusing a request isn't the
-login not working: if it refused the access token, the reads of the lives have it replaced within about a minute.
+login not working: if it refused the access token, the reads of the lives have it replaced within about 5 minutes, or
+about a minute while a live is expected.
 
 In development and in tests, `YOUTUBE_STAND_IN` has the server use stand-ins for YouTube and Google instead, so that
 nothing reaches them (see "YouTube" in the [README](../../../README.md#youtube)). Lives are then simulated, through
