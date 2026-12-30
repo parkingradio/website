@@ -111,9 +111,15 @@ function genre(name: string, scope: Queries = screen) {
   return within(scope.getByText(group.name, { selector: 'h3' }).parentElement!).getByRole('button', { name })
 }
 
-// Types `value` in a text field.
+// The field with this <label>, found by the label's text: a query by role works out the name of every field in `scope`,
+// which is slow in jsdom. « says to screen readers which fields… » checks the fields' roles and names.
+function field(label: string | RegExp, scope: Queries = screen) {
+  return scope.getByText<HTMLLabelElement>(label, { selector: 'label' }).control!
+}
+
+// Types `value` in a field.
 function type(label: string | RegExp, value: string, scope: Queries = screen) {
-  fireEvent.change(scope.getByRole('textbox', { name: label }), { target: { value } })
+  fireEvent.change(field(label, scope), { target: { value } })
 }
 
 // Types `value` in the city field `city`, and runs the search it starts once the artist stops typing, if any, rather than
@@ -123,7 +129,7 @@ const typeCity = (city: HTMLElement, value: string) => runningTimers(() => fireE
 // Types in a search field, then picks an option from its list (which may take a request to show up), running what
 // either starts, e.g. a search.
 async function pick(label: RegExp, query: string, option: RegExp, scope: Queries = screen) {
-  const input = scope.getByRole('combobox', { name: label })
+  const input = field(label, scope)
   await runningTimers(() => {
     fireEvent.focus(input)
     fireEvent.change(input, { target: { value: query } })
@@ -138,7 +144,7 @@ async function fillIn({ city }: { city?: string } = {}) {
   fireEvent.click(artist.getByRole('radio', { name: /^Artiste/ }))
   type(/Nom d'artiste/, 'DJ Test', artist)
   await pick(/^Pays/, 'canada', /^Canada/, artist)
-  if (city) await typeCity(artist.getByRole('combobox', { name: /^Ville/ }), city)
+  if (city) await typeCity(field(/^Ville/, artist), city)
   else await pick(/^Ville/, 'levis', /^Lévis/, artist)
   fireEvent.click(genre('techno', artist))
   const presentation = part('Présentation')
@@ -180,16 +186,17 @@ async function fillInMember(n: number, name: string, { photo }: { photo?: File }
   const profile = within(element)
   type(/Nom d'artiste/, name, profile)
   await pick(/^Pays/, 'france', /^France/, profile)
-  fireEvent.change(profile.getByRole('combobox', { name: /^Ville/ }), { target: { value: 'Lyon' } })
+  type(/^Ville/, 'Lyon', profile)
   fireEvent.click(genre('house', profile))
   if (photo) pickPhoto(element, photo)
   type(/^Bio/, `La bio de ${name}.`, profile)
   type('SoundCloud', name.toLowerCase(), profile)
 }
 
-// The tabs of the collective's artists, and the buttons that add and take them out.
+// The tabs of the collective's artists, and the buttons that add and take them out. Their group is found by its attributes
+// rather than by role, which is slow (see `field`).
 function memberTabs(): Queries {
-  return within(part('Le collectif').getByRole('group', { name: 'Artistes du collectif' }))
+  return within(section('Le collectif').querySelector<HTMLElement>('[role="group"][aria-label="Artistes du collectif"]')!)
 }
 
 // The tab of the nth artist of the collective, with their name and whether their profile is complete.
@@ -370,7 +377,7 @@ describe('Appliquer', () => {
     fireEvent.click(performanceType.getByLabelText('Full Band'))
     fireEvent.click(performanceType.getByLabelText('Performance Live'))
     fireEvent.click(performanceType.getByLabelText('Autre'))
-    type('Autre type de prestation', ' Synthé modulaire ', performanceType)
+    fireEvent.change(performanceType.getByRole('textbox', { name: 'Autre type de prestation' }), { target: { value: ' Synthé modulaire ' } })
     await send()
 
     expect(sentParts().application).toMatchObject({ performanceTypes: ['dj', 'live-performance', 'full-band'], otherPerformanceType: 'Synthé modulaire' })
@@ -386,7 +393,7 @@ describe('Appliquer', () => {
     expect(performanceType.getByText('Précisez votre autre type de prestation.')).toBeInTheDocument()
     expect(applications()).toEqual([])
 
-    type('Autre type de prestation', 'B2B', performanceType)
+    fireEvent.change(performanceType.getByRole('textbox', { name: 'Autre type de prestation' }), { target: { value: 'B2B' } })
     await send()
     expect(sentParts().application).toMatchObject({ performanceTypes: [], otherPerformanceType: 'B2B' })
   })
@@ -524,12 +531,13 @@ describe('Appliquer', () => {
     onTestFinished(() => confirm.mockRestore())
     renderForm()
     await fillInCollective()
-    const photos = ['une', 'deux', 'trois'].map((name) => new File([name], `${name}.png`, { type: 'image/png' }))
-    await fillInMember(1, 'Une', { photo: photos[0] })
+    const [une, trois] = ['une', 'trois'].map((name) => new File([name], `${name}.png`, { type: 'image/png' }))
+    await fillInMember(1, 'Une', { photo: une })
     addMember()
-    await fillInMember(2, 'Deux', { photo: photos[1] })
+    // Taken out below: a name is enough for the form to ask first.
+    type(/Nom d'artiste/, 'Deux', within(memberProfile(2)))
     addMember()
-    await fillInMember(3, 'Trois', { photo: photos[2] })
+    await fillInMember(3, 'Trois', { photo: trois })
     // An empty one goes without asking.
     addMember()
     fireEvent.click(memberTabs().getByRole('button', { name: 'Enlever Artiste 4 du collectif' }))
