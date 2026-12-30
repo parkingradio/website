@@ -56,6 +56,9 @@ export function CredentialsForm<Saved>(props: Props<Saved>) {
 
   const typed = { id, secret, other }
   const isVerified = verified?.id === id && verified.secret === secret && verified.other === other
+  // Saving them empties the secret's field, but they're still the ones the service accepted, until they're changed again.
+  const isSaved = outcome?.ok === true
+  const isAccepted = isVerified || isSaved
   // Why they can't be verified yet: what's left to type (see docs/design/client/admin/configuration.md).
   const missing = [id.trim() === '' && nouns.id, secret.trim() === '' && nouns.secret, otherField && other.trim() === '' && otherField.noun].filter(
     (noun) => typeof noun === 'string',
@@ -86,6 +89,8 @@ export function CredentialsForm<Saved>(props: Props<Saved>) {
     setBusy(false)
     if (result.ok) {
       setSaved(result.credentials)
+      // What was saved, even if the fields were changed meanwhile.
+      setId(id)
       setSecret('')
       if (otherField) setOther(otherField.of(result.credentials))
       setOutcome({ ok: true })
@@ -135,20 +140,20 @@ export function CredentialsForm<Saved>(props: Props<Saved>) {
           </label>
         )}
         <div className="admin-row">
-          {/* Once they're verified, its check mark says why it can't be used, so it's only greyed out, as `busy` does, which
-              keeps the focus. */}
-          <Button onClick={verify} busy={busy || isVerified} unavailable={incomplete}>
+          {/* A button's check mark says why it can't be used, so it's only greyed out, as `busy` does, which keeps the
+              focus. */}
+          <Button onClick={verify} busy={busy || isAccepted} unavailable={isAccepted ? null : incomplete}>
             vérifier
           </Button>
-          {isVerified && (
+          {isAccepted && (
             <span className="admin-saved" role="status" aria-label={`Identifiants acceptés par ${service}`}>
               ✓
             </span>
           )}
-          <Button type="submit" busy={busy} unavailable={isVerified ? null : "Vérifiez d'abord les identifiants."}>
+          <Button type="submit" busy={busy || isSaved} unavailable={isAccepted ? null : "Vérifiez d'abord les identifiants."}>
             enregistrer
           </Button>
-          {outcome?.ok === true && (
+          {isSaved && (
             <span className="admin-saved" role="status" aria-label="Identifiants enregistrés">
               ✓
             </span>

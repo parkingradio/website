@@ -35,8 +35,9 @@ sent back once it's entered, so its field only shows dots in its place, and it h
 credentials. "vérifier" asks SoundCloud whether it accepts the credentials typed and finds the account, without saving
 them, and "enregistrer" saves them, which it only allows once the credentials typed have been verified. Each one shows a
 green check mark next to it once it went through, until the credentials are changed again. Until all three are typed,
-"vérifier" says what's missing, e.g. « Entrez le Client secret pour vérifier les identifiants. », and once they're
-verified, it's only greyed out. Until then, "enregistrer" says « Vérifiez d'abord les identifiants. » (see
+"vérifier" says what's missing, e.g. « Entrez le Client secret pour vérifier les identifiants. », and until they're
+verified, "enregistrer" says « Vérifiez d'abord les identifiants. ». A button with its check mark is only greyed out,
+since the check mark says why, even once saving has emptied the secret's field (see
 [Controls that can't be used](layout.md#controls-that-cant-be-used)).
 
 ## Connexion YouTube

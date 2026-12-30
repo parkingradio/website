@@ -1,6 +1,6 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
-import { expectBusy, expectUnavailable, expectUsable, jsonBody, mockFetch, requestsTo } from '../../../test-utils'
+import { expectBusy, expectUnavailable, expectUsable, held, jsonBody, mockFetch, requestsTo } from '../../../test-utils'
 import { SoundCloudCredentials } from './soundcloud'
 
 describe('The SoundCloud app', () => {
@@ -137,10 +137,38 @@ describe('The SoundCloud app', () => {
     expect(clientId()).toHaveValue('client-id')
     expect(clientSecret()).toHaveValue('')
     expect(clientSecret()).toHaveAttribute('placeholder', '•'.repeat(32))
-    expectUnavailable(saveButton(), VERIFY_FIRST)
+    // The check marks say why neither can be used, even though the secret's field is empty again.
+    expect(verified()).toBeInTheDocument()
+    expectBusy(verifyButton())
+    expectBusy(saveButton())
 
-    fireEvent.change(clientSecret(), { target: { value: 'other-secret' } })
+    fireEvent.change(clientId(), { target: { value: 'other-id' } })
+    expect(verified()).not.toBeInTheDocument()
     expect(saved()).not.toBeInTheDocument()
+    expectUnavailable(verifyButton(), ENTER_SECRET)
+    expectUnavailable(saveButton(), VERIFY_FIRST)
+    fireEvent.change(clientSecret(), { target: { value: 'other-secret' } })
+    expectUsable(verifyButton())
+    expectUnavailable(saveButton(), VERIFY_FIRST)
+  })
+
+  it('shows the credentials that were saved, whatever was typed while they were being saved', async () => {
+    const answered = held()
+    mockFetch({ ...NONE, ...ACCEPTED, [`PUT ${URL}`]: answered.body })
+    render(<SoundCloudCredentials />)
+
+    await waitFor(() => expect(clientId()).toBeInTheDocument())
+    type('client-id', 'client-secret')
+    fireEvent.click(verifyButton())
+    await waitFor(() => expectUsable(saveButton()))
+    fireEvent.click(saveButton())
+    type('other-id', 'other-secret', 'someone-else')
+    await answered.answer(ENTERED)
+
+    expect(saved()).toBeInTheDocument()
+    expect(clientId()).toHaveValue('client-id')
+    expect(clientSecret()).toHaveValue('')
+    expect(account()).toHaveValue(LINK)
   })
 
   it('says why the credentials could not be verified, and keeps what was typed', async () => {
