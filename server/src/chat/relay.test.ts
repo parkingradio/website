@@ -32,7 +32,7 @@ function setUp() {
   const world = {
     live: null as Live | null,
     setting: { connected: true, updatedBy: 'staff@example.com', updatedAt: before } as RelaySetting | null,
-    credentials: { botToken: 'the-token', channelId: '123', botName: 'bot', channelName: 'chat', serverId: '111', updatedBy: 'admin@example.com', updatedAt: before } as DiscordCredentials | null,
+    credentials: { botToken: 'the-token', channelId: '123', botName: 'bot', channelName: 'chat', serverId: '111', serverName: 'Parking Radio', updatedBy: 'admin@example.com', updatedAt: before } as DiscordCredentials | null,
     spare: 9_000,
   }
   const chats: Record<string, LiveChatMessage[]> = { 'chat-A': [], 'chat-B': [] }

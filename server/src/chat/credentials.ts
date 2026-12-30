@@ -9,8 +9,9 @@ export type DiscordCredentials = {
   // The bot's and the channel's names on Discord, as they were when the credentials were checked.
   botName: string
   channelName: string
-  // The id of the channel's server, or null for credentials entered before it was kept.
+  // The id of the channel's server, and its name then, each null for credentials entered before it was kept.
   serverId: string | null
+  serverName: string | null
   // The email of the team member who last changed them, and when.
   updatedBy: string
   updatedAt: Date
@@ -33,6 +34,7 @@ export function discordCredentialsStore(db: Queryable): DiscordCredentialsStore 
             botName: row.botName,
             channelName: row.channelName,
             serverId: row.serverId,
+            serverName: row.serverName,
             updatedBy: row.updatedBy,
             updatedAt: row.updatedAt,
           }

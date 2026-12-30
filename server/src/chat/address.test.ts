@@ -2,7 +2,7 @@ import { expect, it } from 'vitest'
 import { chatAddress } from './address.js'
 import type { DiscordCredentials } from './credentials.js'
 
-const CREDENTIALS: DiscordCredentials = { botToken: 'the-token', channelId: '222', botName: 'bot', channelName: 'chat', serverId: '111', updatedBy: 'admin@example.com', updatedAt: new Date() }
+const CREDENTIALS: DiscordCredentials = { botToken: 'the-token', channelId: '222', botName: 'bot', channelName: 'chat', serverId: '111', serverName: 'Parking Radio', updatedBy: 'admin@example.com', updatedAt: new Date() }
 
 it.each([
   ['the page of the channel entered', CREDENTIALS, 'https://chat.example.test/111/222'],

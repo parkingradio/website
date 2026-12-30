@@ -695,12 +695,12 @@ test("Discord's credentials are verified, then saved, and the token is never sho
   await expect(form.getByRole('status', { name: 'Identifiants acceptés par Discord' })).toBeVisible()
   await form.getByRole('button', { name: 'enregistrer' }).click()
   await expect(form.getByRole('status', { name: 'Identifiants enregistrés' })).toBeVisible()
-  await expect(page.getByText(`Bot « stand-in » → #chat. Changés par ${admin.email}`)).toBeVisible()
+  await expect(page.getByText(`Salon #chat du serveur « serveur simulé », avec le bot « stand-in ». Changés par ${admin.email}`)).toBeVisible()
 
   await page.reload()
   await expect(channelId).toHaveValue('1234567890123456789')
   await expect(botToken).toHaveValue('')
-  await expect(page.getByText(`Bot « stand-in » → #chat. Changés par ${admin.email}`)).toBeVisible()
+  await expect(page.getByText(`Salon #chat du serveur « serveur simulé », avec le bot « stand-in ». Changés par ${admin.email}`)).toBeVisible()
   await expect(page.locator('body')).not.toContainText(token)
 })
 

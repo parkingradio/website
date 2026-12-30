@@ -16,7 +16,7 @@ const NOW = new Date('2027-01-05T20:00:00Z')
 const check = vi.fn<Discord['check']>()
 const status = vi.fn<Relay['status']>()
 const save = vi.fn<(setting: RelaySetting) => Promise<RelaySetting>>()
-const CREDENTIALS: DiscordCredentials = { botToken: 'the-token', channelId: '123', botName: 'bot', channelName: 'chat', serverId: '111', updatedBy: 'admin@example.com', updatedAt: NOW }
+const CREDENTIALS: DiscordCredentials = { botToken: 'the-token', channelId: '123', botName: 'bot', channelName: 'chat', serverId: '111', serverName: 'Parking Radio', updatedBy: 'admin@example.com', updatedAt: NOW }
 
 let setting: RelaySetting | null
 let credentials: DiscordCredentials | null
@@ -37,7 +37,7 @@ describe("the chat relay's endpoints", () => {
     process.env.JWT_SECRET = 'test-secret'
     setting = null
     credentials = CREDENTIALS
-    check.mockReset().mockResolvedValue({ botName: 'bot', channelName: 'chat', serverId: '111' })
+    check.mockReset().mockResolvedValue({ botName: 'bot', channelName: 'chat', serverId: '111', serverName: 'Parking Radio' })
     status.mockReset().mockReturnValue({ state: 'waiting', pausedUntil: null, error: null })
     save.mockReset().mockImplementation(async (saved) => (setting = saved))
   })

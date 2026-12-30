@@ -83,9 +83,10 @@ direct](direct.md#relais-du-chat). It says that the bot's token is on its applic
 developer portal, linking to it (`https://discord.com/developers/applications`), and that the channel's id is the second
 number in the channel's address, `https://discord.com/channels/<server id>/<channel id>`, then that the home page and
 [En direct](direct.md) show that channel too, through WidgetBot, whose bot has to be on the same Discord server (see
-[The chat on Home](../../server/chat.md#the-chat-on-home)). It shows the bot's and the channel's names, e.g.
-"Bot « parking.chat » → #chat", which team member last changed them, and when, or, until they're entered, that there are
-none.
+[The chat on Home](../../server/chat.md#the-chat-on-home)). It shows the names of the channel, its Discord server and
+the bot, e.g. "Salon #chat du serveur « parking.radio test », avec le bot « parking.chat (test) »", which team member
+last changed them, and when, or, until they're entered, that there are none. Credentials entered before the Discord
+server's name was kept show without it.
 
 Under that, a form replaces them, like the SoundCloud ones, with the same buttons and check marks: "ID du salon
 Discord", filled in with the current one, and "Token du bot Discord", whose field only shows dots in its place, since

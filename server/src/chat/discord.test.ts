@@ -16,6 +16,7 @@ const fetchMock = vi.fn<(url: string, init: RequestInit) => Promise<Response>>()
 
 const APPLICATION = { id: BOT_ID, name: 'parking.radio', flags: 1 << 19, flags_new: String(1 << 19), bot: { id: BOT_ID, username: 'parking.radio' } }
 const CHANNEL = { id: CHANNEL_ID, type: 0, name: 'chat', guild_id: '111' }
+const GUILD = { id: '111', name: 'Parking Radio' }
 const permissions = (bits: bigint) => () => Response.json({ permissions: String(bits) })
 
 // Answers each of the check's requests, by its path, with what's given, or else as a bot that can follow the channel.
@@ -23,12 +24,14 @@ function discordAnswers({
   application = () => Response.json(APPLICATION),
   channel = () => Response.json(CHANNEL),
   memberPermissions = permissions(ALL_NEEDED),
-}: { application?: () => Response; channel?: () => Response; memberPermissions?: () => Response } = {}) {
+  guild = () => Response.json(GUILD),
+}: { application?: () => Response; channel?: () => Response; memberPermissions?: () => Response; guild?: () => Response } = {}) {
   fetchMock.mockImplementation(async (url) => {
     const path = new URL(url).pathname
     if (path === '/api/v10/applications/@me') return application()
     if (path === `/api/v10/channels/${CHANNEL_ID}`) return channel()
     if (path === `/api/v10/channels/${CHANNEL_ID}/permissions/member/${BOT_ID}`) return memberPermissions()
+    if (path === '/api/v10/guilds/111') return guild()
     throw new Error(`Unexpected request to ${url}`)
   })
 }
@@ -48,14 +51,15 @@ describe('discord', () => {
     vi.unstubAllGlobals()
   })
 
-  it("gives the bot's and the channel's names, and the channel's server, when the bot can follow the channel", async () => {
+  it("gives the names of the bot, the channel and its server, with the server's id, when the bot can follow the channel", async () => {
     discordAnswers()
 
-    expect(await check()).toEqual({ botName: 'parking.radio', channelName: 'chat', serverId: '111' })
+    expect(await check()).toEqual({ botName: 'parking.radio', channelName: 'chat', serverId: '111', serverName: 'Parking Radio' })
     expect(fetchMock.mock.calls.map(([url]) => url)).toEqual([
       'https://discord.com/api/v10/applications/@me',
       `https://discord.com/api/v10/channels/${CHANNEL_ID}`,
       `https://discord.com/api/v10/channels/${CHANNEL_ID}/permissions/member/${BOT_ID}`,
+      'https://discord.com/api/v10/guilds/111',
     ])
   })
 
@@ -89,7 +93,7 @@ describe('discord', () => {
   ])('takes the Message Content intent from %s', async (_, flags) => {
     discordAnswers({ application: () => Response.json({ ...APPLICATION, ...flags }) })
 
-    expect(await check()).toEqual({ botName: 'parking.radio', channelName: 'chat', serverId: '111' })
+    expect(await check()).toEqual({ botName: 'parking.radio', channelName: 'chat', serverId: '111', serverName: 'Parking Radio' })
   })
 
   it.each([
@@ -164,7 +168,7 @@ describe('discord', () => {
   it('takes Administrator for every permission', async () => {
     discordAnswers({ memberPermissions: permissions(1n << 3n) })
 
-    expect(await check()).toEqual({ botName: 'parking.radio', channelName: 'chat', serverId: '111' })
+    expect(await check()).toEqual({ botName: 'parking.radio', channelName: 'chat', serverId: '111', serverName: 'Parking Radio' })
   })
 
   it('fails right away, rather than waiting, when Discord refuses requests for now', async () => {
@@ -198,6 +202,19 @@ describe('discord', () => {
 
     await expect(failed).rejects.not.toBeInstanceOf(DiscordRefused)
     await expect(failed).rejects.toThrow('Discord responded to /channels/{channel.id}/permissions/member/{user.id} with 404: 404: Not Found')
+  })
+
+  it.each([
+    ["doesn't know it", failure(404, 10004, 'Unknown Guild'), 'Discord responded to /guilds/{guild.id} with 404: Unknown Guild'],
+    ['gives no name', () => Response.json({ ...GUILD, name: undefined }), /^Unexpected answer from Discord to \/guilds\/\{guild\.id\}: /],
+  ])("fails, without saying that Discord refused the credentials, or the server's id, when Discord %s", async (_, answer, message) => {
+    discordAnswers({ guild: answer })
+
+    const failed = check()
+
+    await expect(failed).rejects.not.toBeInstanceOf(DiscordRefused)
+    await expect(failed).rejects.toThrow(message)
+    await expect(failed).rejects.not.toThrow('111')
   })
 
   it("fails when Discord doesn't answer in time", async () => {

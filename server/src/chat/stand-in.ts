@@ -21,7 +21,7 @@ export function discordStandIn(): DiscordStandIn {
   const messages: ChannelMessage[] = []
   return {
     async check() {
-      return { botName: 'stand-in', channelName: 'chat', serverId: '1' }
+      return { botName: 'stand-in', channelName: 'chat', serverId: '1', serverName: 'serveur simulé' }
     },
     pageOf: () => PAGE,
     async post(_botToken, _channelId, { text }) {

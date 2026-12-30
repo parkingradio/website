@@ -5210,6 +5210,8 @@ export interface components {
                 botName: string;
                 /** @description The channel's name on Discord, without #, when the credentials were checked */
                 channelName: string;
+                /** @description The name of the channel's Discord server, when the credentials were checked, or null for those entered before it was kept */
+                serverName: string | null;
                 updatedBy: string;
                 /** Format: date-time */
                 updatedAt: string;

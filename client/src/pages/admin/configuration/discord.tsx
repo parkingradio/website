@@ -27,7 +27,8 @@ export function DiscordCredentials() {
       status={(saved) =>
         saved ? (
           <p className="admin-meta">
-            Bot «&nbsp;{saved.botName}&nbsp;» → #{saved.channelName}. {byWhom('Changés', saved.updatedBy, saved.updatedAt)}
+            Salon #{saved.channelName}
+            {saved.serverName && <> du serveur «&nbsp;{saved.serverName}&nbsp;»</>}, avec le bot «&nbsp;{saved.botName}&nbsp;». {byWhom('Changés', saved.updatedBy, saved.updatedAt)}
           </p>
         ) : (
           <p className="admin-placeholder">Aucun identifiant pour le moment.</p>
