@@ -30,6 +30,7 @@ const ENTERED: DiscordCredentials = {
   botName: 'parking.radio',
   channelName: 'chat',
   serverId: '111',
+  serverName: 'Parking Radio',
   updatedBy: 'someone@example.com',
   updatedAt: new Date('2026-11-20T15:00:00Z'),
 }
@@ -67,7 +68,7 @@ describe('chat routes', () => {
     vi.useFakeTimers({ toFake: ['Date'] })
     vi.setSystemTime(NOW)
     process.env.JWT_SECRET = 'test-secret'
-    check.mockReset().mockResolvedValue({ botName: 'parking.radio (test)', channelName: 'chat-test', serverId: '222' })
+    check.mockReset().mockResolvedValue({ botName: 'parking.radio (test)', channelName: 'chat-test', serverId: '222', serverName: 'Parking Radio (test)' })
     entered = ENTERED
     load.mockReset().mockImplementation(async () => entered)
     save.mockReset().mockImplementation(async (credentials) => {
@@ -107,10 +108,17 @@ describe('chat routes', () => {
 
     expect(response).toEqual({
       ok: true,
-      credentials: { channelId: CHANNEL_ID, botName: 'parking.radio', channelName: 'chat', updatedBy: 'someone@example.com', updatedAt: inQuebecTime(ENTERED.updatedAt) },
+      credentials: { channelId: CHANNEL_ID, botName: 'parking.radio', channelName: 'chat', serverName: 'Parking Radio', updatedBy: 'someone@example.com', updatedAt: inQuebecTime(ENTERED.updatedAt) },
     })
     expect(JSON.stringify(response)).not.toContain(TOKEN)
     expect(check).not.toHaveBeenCalled()
+  })
+
+  it("gives null for the name of the channel's server for credentials entered before it was kept", async () => {
+    entered = { ...ENTERED, serverName: null }
+    const app = await buildApp()
+
+    expect((await credentials(app)).credentials).toMatchObject({ channelName: 'chat', serverName: null })
   })
 
   it('saves the credentials, trimmed, with the names and the server Discord gives, once they pass', async () => {
@@ -127,6 +135,7 @@ describe('chat routes', () => {
         channelId: OTHER_CHANNEL_ID,
         botName: 'parking.radio (test)',
         channelName: 'chat-test',
+        serverName: 'Parking Radio (test)',
         updatedBy: 'admin@example.com',
         updatedAt: '2026-11-23T07:00:00-05:00',
       },
@@ -138,6 +147,7 @@ describe('chat routes', () => {
       botName: 'parking.radio (test)',
       channelName: 'chat-test',
       serverId: '222',
+      serverName: 'Parking Radio (test)',
       updatedBy: 'admin@example.com',
       updatedAt: new Date(NOW),
     })

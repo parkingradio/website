@@ -13,7 +13,7 @@ import { errorMessage, whyUnreachable } from '../api/errors.js'
 // Discord's answers are checked against these schemas rather than trusted, and anything unexpected fails the check with an
 // error that says what was wrong.
 const API = 'https://discord.com/api/v10'
-// Each request's: a check makes three, one after the other.
+// Each request's: a check makes four, one after the other.
 const REQUEST_TIMEOUT_MS = 10_000
 // The form Discord requires for bots' requests: https://discord.com/developers/docs/reference#user-agent.
 const USER_AGENT = 'DiscordBot (https://parking.radio, 1)'
@@ -35,6 +35,9 @@ const Application = z.object({
 const Channel = z.object({ type: z.number().int(), name: z.string().nullish(), guild_id: z.string().regex(/^\d+$/).optional() })
 
 const Permissions = z.object({ permissions: z.string().regex(/^\d+$/) })
+
+// A server, which Discord's API calls a guild.
+const Guild = z.object({ name: z.string().min(1) })
 
 // A page of the channel's messages, each with its id at least, which says where the next page starts.
 const PAGE_SIZE = 100
@@ -123,8 +126,8 @@ class RequestRefused extends Error {
 // What a message is posted with: neither pings, whoever it mentions, nor previews of its links (SUPPRESS_EMBEDS).
 const QUIET = { allowed_mentions: { parse: [] }, flags: 1 << 2 }
 
-// What the check learns from Discord: the bot's and the channel's names, and the id of the channel's server.
-export type DiscordDetails = { botName: string; channelName: string; serverId: string }
+// What the check learns from Discord: the bot's and the channel's names, and the id and the name of the channel's server.
+export type DiscordDetails = { botName: string; channelName: string; serverId: string; serverName: string }
 
 // A message of the channel, with its author's username, when it was sent, and whether a bot wrote it, and which one: the
 // server's own, or another.
@@ -236,7 +239,9 @@ export const discord: Discord = {
       throw new DiscordRefused(`The bot doesn't have these permissions in the channel: ${missing.map(([name]) => name).join(', ')}`)
     }
 
-    return { botName: application.bot.username, channelName: channel.name, serverId: channel.guild_id }
+    const server = await send(botToken, `/guilds/${channel.guild_id}`, '/guilds/{guild.id}', Guild)
+
+    return { botName: application.bot.username, channelName: channel.name, serverId: channel.guild_id, serverName: server.name }
   },
 
   // WidgetBot's: https://docs.widgetbot.io/tutorial/iframes/.

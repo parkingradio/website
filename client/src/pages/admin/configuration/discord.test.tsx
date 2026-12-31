@@ -12,24 +12,31 @@ describe('The Discord bot', () => {
   const NONE = { [URL]: { ok: true, credentials: null } }
   const ENTERED = {
     ok: true,
-    credentials: { channelId: CHANNEL_ID, botName: 'parking.radio', channelName: 'chat', updatedBy: 'admin@example.com', updatedAt: '2026-11-23T16:30:00.000Z' },
+    credentials: { channelId: CHANNEL_ID, botName: 'parking.radio', channelName: 'chat', serverName: 'Parking Radio', updatedBy: 'admin@example.com', updatedAt: '2026-11-23T16:30:00.000Z' },
   }
 
   const channelId = () => screen.getByRole('textbox', { name: 'ID du salon Discord' })
   const botToken = () => screen.getByLabelText('Token du bot Discord')
 
-  it('shows the bot, the channel, who entered the credentials, the channel id, and dots for the token, which is never sent back', async () => {
+  it('shows the bot, the channel, its server, who entered the credentials, the channel id, and dots for the token, which is never sent back', async () => {
     mockFetch({ [URL]: ENTERED })
     render(<DiscordCredentials />)
 
     await waitFor(() => expect(channelId()).toHaveValue(CHANNEL_ID))
-    expect(screen.getByText(/^Bot « parking.radio » → #chat\. Changés par admin@example.com le 23 novembre 2026/)).toBeInTheDocument()
+    expect(screen.getByText(/^Salon #chat du serveur « Parking Radio », avec le bot « parking.radio »\. Changés par admin@example.com le 23 novembre 2026/)).toBeInTheDocument()
     expect(botToken()).toHaveValue('')
     expect(botToken()).toHaveAttribute('type', 'password')
     expect(botToken()).toHaveAttribute('placeholder', '•'.repeat(32))
     expect(screen.getByText(/y copie le chat des directs YouTube, et y lit les messages à copier dans le leur, quand le relais est connecté.*La page d'accueil et « En direct » montrent aussi ce salon, via WidgetBot/)).toBeInTheDocument()
     expect(screen.getByText(/discord\.com\/channels\/<ID du serveur>\/<ID du salon>/)).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'portail des développeurs' })).toHaveAttribute('href', 'https://discord.com/developers/applications')
+  })
+
+  it("leaves the channel's server out for credentials entered before its name was kept", async () => {
+    mockFetch({ [URL]: { ...ENTERED, credentials: { ...ENTERED.credentials, serverName: null } } })
+    render(<DiscordCredentials />)
+
+    expect(await screen.findByText(/^Salon #chat, avec le bot « parking.radio »\. Changés par admin@example.com/)).toBeInTheDocument()
   })
 
   it('says that there are none until the credentials are entered', async () => {
@@ -42,7 +49,7 @@ describe('The Discord bot', () => {
     expectUnavailable(screen.getByRole('button', { name: 'vérifier' }), "Entrez l'ID du salon et le token du bot pour vérifier les identifiants.")
   })
 
-  it('verifies the credentials with Discord, then saves them, and shows the bot and the channel', async () => {
+  it('verifies the credentials with Discord, then saves them, and shows the bot, the channel and its server', async () => {
     mockFetch({ ...NONE, [`POST ${CHECK_URL}`]: { ok: true }, [`PUT ${URL}`]: ENTERED })
     render(<DiscordCredentials />)
 
@@ -56,7 +63,7 @@ describe('The Discord bot', () => {
     await waitFor(() => expect(screen.getByRole('status', { name: 'Identifiants enregistrés' })).toHaveTextContent('✓'))
     expect(requestsTo('POST', CHECK_URL).map(jsonBody)).toEqual([{ botToken: 'the-token', channelId: CHANNEL_ID }])
     expect(requestsTo('PUT', URL).map(jsonBody)).toEqual([{ botToken: 'the-token', channelId: CHANNEL_ID }])
-    expect(screen.getByText(/^Bot « parking.radio » → #chat\. Changés par admin@example.com/)).toBeInTheDocument()
+    expect(screen.getByText(/^Salon #chat du serveur « Parking Radio », avec le bot « parking.radio »\. Changés par admin@example.com/)).toBeInTheDocument()
     expect(botToken()).toHaveValue('')
   })
 

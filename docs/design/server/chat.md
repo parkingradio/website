@@ -129,9 +129,11 @@ The server checks them with Discord before it saves them, so that a typo, or a b
 
 The relay doesn't need Manage Webhooks, which is for what the server doesn't do yet.
 
-The bot's username and the channel's name, as Discord gives them then, are kept with them, so that the team can tell
-which bot and channel they are, e.g. a test deployment's rather than production's. They aren't updated when they change
-on Discord. The id of the channel's Discord server is kept too, for [Home](#the-chat-on-home).
+The bot's username, and the names of the channel and of its Discord server, as Discord gives them then, are kept with
+them, so that the team can tell which bot and channel they are, e.g. a test deployment's rather than production's. The
+check fails without them. They aren't updated when they change on Discord. The Discord server's id is kept too, for [the
+page that shows the channel](#the-chat-on-home). Credentials entered before the Discord server's name was kept don't
+have it until they're entered again.
 
 ## `GET /api/admin/chat/discord`
 
@@ -141,7 +143,7 @@ The Discord bot the server reaches the chat through, and its channel (see
 | Response field | Type | |
 |---|---|---|
 | `ok` | `true` | |
-| `credentials` | object or null | The `channelId`, the bot's username and the channel's name (`botName`, and `channelName`, without `#`), who last changed the credentials (`updatedBy`, a team member's email) and when (`updatedAt`). Null until they're entered |
+| `credentials` | object or null | The `channelId`, the bot's username, the channel's name, without `#`, and its Discord server's name (`botName`, `channelName` and `serverName`, which is null for credentials entered before it was kept), who last changed the credentials (`updatedBy`, a team member's email) and when (`updatedAt`). Null until they're entered |
 
 ## `PUT /api/admin/chat/discord`
 

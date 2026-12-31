@@ -55,14 +55,14 @@ expect_body_contains '{"ok":true}'
 json GET "$URL"
 expect_body_contains '{"ok":true,"credentials":null}'
 
-echo "  then saved, with the bot's and the channel's names, and the token is never sent back"
+echo "  then saved, with the names of the bot, the channel and its server, and the token is never sent back"
 json PUT "$URL" "$CREDENTIALS"
 expect_status 200
-expect_body "\"channelId\":\"${CHANNEL_ID}\",\"botName\":\"stand-in\",\"channelName\":\"chat\",\"updatedBy\":\"${ADMIN_EMAIL}\""
+expect_body "\"channelId\":\"${CHANNEL_ID}\",\"botName\":\"stand-in\",\"channelName\":\"chat\",\"serverName\":\"serveur simulé\",\"updatedBy\":\"${ADMIN_EMAIL}\""
 expect_body_lacks "$TOKEN"
 json GET "$URL"
 expect_status 200
-expect_body "\"channelId\":\"${CHANNEL_ID}\",\"botName\":\"stand-in\",\"channelName\":\"chat\",\"updatedBy\":\"${ADMIN_EMAIL}\""
+expect_body "\"channelId\":\"${CHANNEL_ID}\",\"botName\":\"stand-in\",\"channelName\":\"chat\",\"serverName\":\"serveur simulé\",\"updatedBy\":\"${ADMIN_EMAIL}\""
 expect_body_lacks "$TOKEN"
 if [ "$(sql 'select bot_token from discord_credentials')" != "$TOKEN" ]; then fail "the token wasn't saved"; fi
 
@@ -70,14 +70,16 @@ echo "  the site then gets the page that shows the channel"
 request "${BASE_URL}/api/config"
 expect_body_contains '"chatAddress":"/api/chat-stand-in/channel"'
 
-echo "  but not with credentials entered before the channel's server was kept, until they're entered again"
-sql 'update discord_credentials set server_id = null' >/dev/null
+echo "  but not with credentials entered before the channel's server was kept, which don't have its name either, until they're entered again"
+sql 'update discord_credentials set server_id = null, server_name = null' >/dev/null
 request "${BASE_URL}/api/config"
 expect_body_contains '"chatAddress":null'
 json GET "$URL"
-expect_body_contains "\"channelId\":\"${CHANNEL_ID}\""
+expect_body "\"channelId\":\"${CHANNEL_ID}\",.*\"serverName\":null"
 json PUT "$URL" "$CREDENTIALS"
 expect_status 200
+json GET "$URL"
+expect_body_contains '"serverName":"serveur simulé"'
 request "${BASE_URL}/api/config"
 expect_body_contains '"chatAddress":"/api/chat-stand-in/channel"'
 

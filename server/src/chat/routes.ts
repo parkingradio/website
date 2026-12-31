@@ -30,6 +30,7 @@ const ChatDiscord = z
         channelId: z.string(),
         botName: z.string().meta({ description: "The bot's name on Discord, when the credentials were checked" }),
         channelName: z.string().meta({ description: "The channel's name on Discord, without #, when the credentials were checked" }),
+        serverName: z.string().nullable().meta({ description: "The name of the channel's Discord server, when the credentials were checked, or null for those entered before it was kept" }),
         updatedBy: z.string(),
         updatedAt: Timestamp,
       })
@@ -46,6 +47,7 @@ function credentialsResponse(credentials: DiscordCredentials | null): ChatDiscor
       channelId: credentials.channelId,
       botName: credentials.botName,
       channelName: credentials.channelName,
+      serverName: credentials.serverName,
       updatedBy: credentials.updatedBy,
       updatedAt: credentials.updatedAt.toISOString(),
     },
