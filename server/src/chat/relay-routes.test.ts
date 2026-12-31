@@ -4,7 +4,7 @@ import fastifyCookie from '@fastify/cookie'
 import { useZodSchemas } from '../api/schemas.js'
 import { TEST_ADMIN, acceptSessions, sessionCookies } from '../team/test-sessions.js'
 import type { DiscordCredentials } from './credentials.js'
-import { DiscordRefused } from './discord.js'
+import { DiscordRefused, DiscordUnavailable } from './discord.js'
 import type { Discord } from './discord.js'
 import type { Relay } from './relay.js'
 import { relayRoutes } from './relay-routes.js'
@@ -20,9 +20,10 @@ const CREDENTIALS: DiscordCredentials = { botToken: 'the-token', channelId: '123
 
 let setting: RelaySetting | null
 let credentials: DiscordCredentials | null
+let logs: string[]
 
 async function send(method: 'GET' | 'PUT', body?: object) {
-  const app = Fastify()
+  const app = Fastify({ logger: { stream: { write: (line: string) => logs.push(line) } } })
   useZodSchemas(app)
   await app.register(fastifyCookie)
   acceptSessions(app)
@@ -36,6 +37,7 @@ describe("the chat relay's endpoints", () => {
     vi.useFakeTimers({ toFake: ['Date'], now: NOW })
     process.env.JWT_SECRET = 'test-secret'
     setting = null
+    logs = []
     credentials = CREDENTIALS
     check.mockReset().mockResolvedValue({ botName: 'bot', channelName: 'chat', serverId: '111', serverName: 'Parking Radio' })
     status.mockReset().mockReturnValue({ state: 'waiting', pausedUntil: null, error: null })
@@ -95,13 +97,15 @@ describe("the chat relay's endpoints", () => {
   })
 
   it.each([
-    ['there are no credentials', () => (credentials = null), 409, "The Discord bot and its channel aren't entered yet: an admin has to enter them on the Configuration page"],
-    ['the bot lacks a permission', () => check.mockRejectedValue(new DiscordRefused('The bot lacks Send Messages')), 409, 'The bot lacks Send Messages'],
-    ["Discord can't be reached", () => check.mockRejectedValue(new Error('Discord cannot be reached: ETIMEDOUT')), 503, "What the relay needs can't be checked with Discord: Discord cannot be reached: ETIMEDOUT"],
-  ])("don't connect it when %s, and say why", async (_, arrange, code, error) => {
+    ['there are no credentials', () => (credentials = null), 409, "The Discord bot and its channel aren't entered yet: an admin has to enter them on the Configuration page", []],
+    ['the bot lacks a permission', () => check.mockRejectedValue(new DiscordRefused('The bot lacks Send Messages')), 409, 'The bot lacks Send Messages', []],
+    ["Discord can't be reached", () => check.mockRejectedValue(new DiscordUnavailable('Discord cannot be reached: ETIMEDOUT')), 503, "What the relay needs can't be checked with Discord: Discord cannot be reached: ETIMEDOUT", [40]],
+    ['Discord answers something unexpected', () => check.mockRejectedValue(new Error('Unexpected answer from Discord')), 503, "What the relay needs can't be checked with Discord: Unexpected answer from Discord", [50]],
+  ])("don't connect it when %s, and say why, which is logged as an error when it's neither the bot's nor temporary", async (_, arrange, code, error, levels) => {
     arrange()
     expect(await send('PUT', { connected: true })).toEqual({ status: code, body: { ok: false, error } })
     expect(save).not.toHaveBeenCalled()
+    expect(logs.map((line) => JSON.parse(line).level).filter((level) => level >= 40)).toEqual(levels)
   })
 
   it.each([{}, { connected: 'yes' }])('refuse %j', async (body) => {

@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { DiscordBusy, DiscordRefused, MessageRefused, discord } from './discord.js'
+import { DiscordBusy, DiscordRefused, DiscordUnavailable, MessageRefused, discord } from './discord.js'
 
 const TOKEN = 'MTA5ODc2NTQzMjEwOTg3NjU0Mw.Gabc12.the-secret_part'
 const CHANNEL_ID = '1234567890123456789'
@@ -215,6 +215,20 @@ describe('discord', () => {
     await expect(failed).rejects.not.toBeInstanceOf(DiscordRefused)
     await expect(failed).rejects.toThrow(message)
     await expect(failed).rejects.not.toThrow('111')
+  })
+
+  it.each([
+    ["Discord can't be reached", true, () => { throw new TypeError('fetch failed') }],
+    ['its answer is cut short', true, () => new Response(new ReadableStream({ pull: (body) => body.error(new DOMException('Too long', 'TimeoutError')) }))],
+    ['it has a problem of its own', true, failure(503, 130000, 'API resource is currently overloaded')],
+    ['it refuses requests for now', true, () => new Response('Too many requests', { status: 429 })],
+    ['it refuses the request', false, failure(403, 20001, 'Bots cannot use this endpoint')],
+    ['it refuses the request without a code', false, () => new Response('Forbidden', { status: 403 })],
+    ["its answer isn't JSON", false, () => new Response('<html>')],
+    ["its answer isn't as expected", false, () => Response.json({})],
+  ])('when %s, says whether it is temporary: %s', async (_, temporary, answer) => {
+    discordAnswers({ application: answer })
+    expect((await check().catch((error: unknown) => error)) instanceof DiscordUnavailable).toBe(temporary)
   })
 
   it("fails when Discord doesn't answer in time", async () => {

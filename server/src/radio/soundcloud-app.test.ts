@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { DrizzleQueryError } from 'drizzle-orm'
 import { SoundCloudError, SoundCloudStatusError, SoundCloudUnreachable } from './soundcloud.js'
 import type { SoundCloudClient } from './soundcloud.js'
-import { NO_CREDENTIALS, NoSoundCloudCredentials, soundCloudApp, soundCloudError, soundCloudFailure } from './soundcloud-app.js'
+import { NO_CREDENTIALS, NoSoundCloudCredentials, soundCloudApp, soundCloudError, soundCloudFailure, soundCloudLevel } from './soundcloud-app.js'
 import type { StoredSoundCloudCredentials } from './soundcloud-credentials.js'
 
 const ENTERED: StoredSoundCloudCredentials = { clientId: 'id', clientSecret: 'secret', account: null, updatedBy: 'admin@example.com', updatedAt: new Date(1_000) }
@@ -95,18 +95,20 @@ describe('why asking SoundCloud something failed', () => {
   const withCode = (code: string) => Object.assign(new Error('Something about s-SeCrEt42'), { code })
   const limit = { 'x-ratelimit-remaining': '0', 'retry-after': '30' }
 
-  it.each<[string, unknown, ReturnType<typeof soundCloudFailure>, string]>([
-    ['a status', new SoundCloudStatusError('SoundCloud responded to /resolve with 503', 503), { error: 'SoundCloud responded to /resolve with 503' }, 'SoundCloud responded to /resolve with 503'],
-    ['a limit', new SoundCloudStatusError('SoundCloud responded to /resolve with 429', 429, limit), { error: 'SoundCloud responded to /resolve with 429', rateLimit: limit }, 'SoundCloud responded to /resolve with 429'],
-    ['the network', new SoundCloudUnreachable(RESOLVE, new TypeError('fetch failed', { cause: withCode('ENOTFOUND') })), { error: "SoundCloud can't be reached for /resolve: ENOTFOUND" }, GENERIC],
-    ['the network, without a code', new SoundCloudUnreachable(RESOLVE, new TypeError('fetch failed')), { error: "SoundCloud can't be reached for /resolve" }, GENERIC],
-    ['a timeout', new SoundCloudUnreachable(RESOLVE, new DOMException('Aborted', 'TimeoutError')), { error: "SoundCloud didn't answer /resolve in time" }, "SoundCloud didn't answer in time"],
-    ['something unexpected', new SoundCloudError("SoundCloud's answer to /oauth/token is not JSON"), { error: "SoundCloud's answer to /oauth/token is not JSON" }, GENERIC],
-    ['no credentials', new NoSoundCloudCredentials(), { error: NO_CREDENTIALS }, NO_CREDENTIALS],
-    ['the database', new DrizzleQueryError('select 1', ['s-SeCrEt42'], withCode('ECONNREFUSED')), { error: 'Unexpected error: DrizzleQueryError (ECONNREFUSED)' }, GENERIC],
-    ['a bug', new TypeError('s-SeCrEt42 is not a function'), { error: 'Unexpected error: TypeError' }, GENERIC],
-    ['not even an error', 's-SeCrEt42', { error: 'Unexpected error: string' }, GENERIC],
-  ])("logs what's known of it, and tells the team as it does: %s", (_, error, logged, told) => {
+  it.each<[string, unknown, 'warn' | 'error', ReturnType<typeof soundCloudFailure>, string]>([
+    ['a status', new SoundCloudStatusError('SoundCloud responded to /resolve with 503', 503), 'warn', { error: 'SoundCloud responded to /resolve with 503' }, 'SoundCloud responded to /resolve with 503'],
+    ['a refusal', new SoundCloudStatusError('SoundCloud responded to /resolve with 403', 403), 'error', { error: 'SoundCloud responded to /resolve with 403' }, 'SoundCloud responded to /resolve with 403'],
+    ['a limit', new SoundCloudStatusError('SoundCloud responded to /resolve with 429', 429, limit), 'warn', { error: 'SoundCloud responded to /resolve with 429', rateLimit: limit }, 'SoundCloud responded to /resolve with 429'],
+    ['the network', new SoundCloudUnreachable(RESOLVE, new TypeError('fetch failed', { cause: withCode('ENOTFOUND') })), 'warn', { error: "SoundCloud can't be reached for /resolve: ENOTFOUND" }, GENERIC],
+    ['the network, without a code', new SoundCloudUnreachable(RESOLVE, new TypeError('fetch failed')), 'warn', { error: "SoundCloud can't be reached for /resolve" }, GENERIC],
+    ['a timeout', new SoundCloudUnreachable(RESOLVE, new DOMException('Aborted', 'TimeoutError')), 'warn', { error: "SoundCloud didn't answer /resolve in time" }, "SoundCloud didn't answer in time"],
+    ['something unexpected', new SoundCloudError("SoundCloud's answer to /oauth/token is not JSON"), 'error', { error: "SoundCloud's answer to /oauth/token is not JSON" }, GENERIC],
+    ['no credentials', new NoSoundCloudCredentials(), 'error', { error: NO_CREDENTIALS }, NO_CREDENTIALS],
+    ['the database', new DrizzleQueryError('select 1', ['s-SeCrEt42'], withCode('ECONNREFUSED')), 'error', { error: 'Unexpected error: DrizzleQueryError (ECONNREFUSED)' }, GENERIC],
+    ['a bug', new TypeError('s-SeCrEt42 is not a function'), 'error', { error: 'Unexpected error: TypeError' }, GENERIC],
+    ['not even an error', 's-SeCrEt42', 'error', { error: 'Unexpected error: string' }, GENERIC],
+  ])("logs what's known of it, as an error unless it's temporary, and tells the team as it does: %s", (_, error, level, logged, told) => {
+    expect(soundCloudLevel(error)).toBe(level)
     expect(soundCloudFailure(error)).toEqual(logged)
     expect(soundCloudError(error)).toBe(told)
   })

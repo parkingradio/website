@@ -3,7 +3,7 @@ import { z } from 'zod'
 import { errorMessage } from '../api/errors.js'
 import { ApiError, Credential, Ok, Timestamp, zodRoutes } from '../api/schemas.js'
 import type { DiscordCredentials, DiscordCredentialsStore } from './credentials.js'
-import { BOT_TOKEN, DiscordRefused, NOT_A_BOT_TOKEN } from './discord.js'
+import { BOT_TOKEN, DiscordRefused, DiscordUnavailable, NOT_A_BOT_TOKEN } from './discord.js'
 import type { Discord, DiscordDetails } from './discord.js'
 
 // The chat, which the server reaches through a Discord bot (see docs/design/server/chat.md).
@@ -83,7 +83,7 @@ export async function chatRoutes(app: FastifyInstance, { discord, credentials: s
       return await discord.check(botToken, channelId)
     } catch (error) {
       if (error instanceof DiscordRefused) return { status: 400, error: error.message }
-      app.log.error(error, 'Failed to check Discord credentials')
+      app.log[error instanceof DiscordUnavailable ? 'warn' : 'error'](error, 'Failed to check Discord credentials')
       return { status: 503, error: `The credentials cannot be checked with Discord: ${errorMessage(error)}` }
     }
   }

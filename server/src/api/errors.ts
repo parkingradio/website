@@ -90,7 +90,9 @@ export function frameworkErrors(error: FastifyError, request: FastifyRequest, re
 }
 
 // What went wrong, for an error that may not be an Error, e.g. in a message that says why a service couldn't be reached.
+// Without the text of a failed query, since the team can be shown it.
 export function errorMessage(error: unknown): string {
+  if (error instanceof DrizzleQueryError) return 'The database cannot be read right now'
   return error instanceof Error ? error.message : String(error)
 }
 

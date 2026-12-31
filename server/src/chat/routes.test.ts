@@ -7,7 +7,7 @@ import { useZodSchemas } from '../api/schemas.js'
 import { TEST_ADMIN, acceptSessions, sessionCookies } from '../team/test-sessions.js'
 import { inQuebecTime } from '../api/formats.js'
 import type { DiscordCredentials } from './credentials.js'
-import { DiscordRefused } from './discord.js'
+import { DiscordRefused, DiscordUnavailable } from './discord.js'
 import type { Discord } from './discord.js'
 import { chatRoutes } from './routes.js'
 
@@ -231,18 +231,19 @@ describe('chat routes', () => {
     })
 
     it.each([
-      'Discord cannot be reached: The operation was aborted due to timeout',
-      'Discord refuses requests for now: You are being rate limited.',
-      'Unexpected answer from Discord to /applications/@me: ✖ Invalid input: expected object, received undefined\n  → at bot',
-    ])('responds 503, and keeps the credentials it had, when the check fails with "%s"', async (message) => {
-      check.mockRejectedValue(new Error(message))
-      const app = await buildApp()
+      ['a warning', 40, new DiscordUnavailable('Discord cannot be reached: The operation was aborted due to timeout')],
+      ['an error', 50, new Error('Unexpected answer from Discord to /applications/@me: ✖ Invalid input: expected object, received undefined\n  → at bot')],
+    ])('responds 503, keeps the credentials it had, and logs %s, when the check fails otherwise', async (_, level, error) => {
+      check.mockRejectedValue(error)
+      const logs: string[] = []
+      const app = await buildApp(logs)
 
       const response = await sendTo(app, { botToken: NEW_TOKEN, channelId: OTHER_CHANNEL_ID })
 
       expect(response.statusCode).toBe(503)
-      expect(response.json()).toEqual({ ok: false, error: `The credentials cannot be checked with Discord: ${message}` })
+      expect(response.json()).toEqual({ ok: false, error: `The credentials cannot be checked with Discord: ${error.message}` })
       expect(save).not.toHaveBeenCalled()
+      expect(logs.map((line) => JSON.parse(line))).toContainEqual(expect.objectContaining({ level, msg: 'Failed to check Discord credentials' }))
     })
   })
 })

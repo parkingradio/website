@@ -1,7 +1,6 @@
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify'
 import multipart from '@fastify/multipart'
 import { z } from 'zod'
-import { errorMessage } from '../api/errors.js'
 import { fromBeforeTo, startRange } from '../api/formats.js'
 import { ApiError, ById, Ok, Reference, TeamMemberReference, Timestamp, Total, changesTo, firstIssue, notesBody, notesChange, notesFields, notesOf, objectError, repeatable, trueOrFalse, zodRoutes } from '../api/schemas.js'
 import { photoRoute, readImageForm, readProfileForm, sendPhoto } from '../images/photo-form.js'
@@ -9,7 +8,8 @@ import { GENRES } from '../artists/profile.js'
 import { PHOTO_MAX_BYTES, PHOTO_MAX_PIXELS, PHOTO_RULES } from '../images/rules.js'
 import { forgetPhoto, storePhoto } from '../images/store.js'
 import type { NewPhoto, PhotoErrors, Photos, SizedPhoto } from '../images/store.js'
-import { NoSoundCloudCredentials, soundCloudFailure } from '../radio/soundcloud-app.js'
+import { SoundCloudError } from '../radio/soundcloud.js'
+import { NoSoundCloudCredentials, soundCloudFailure, soundCloudLevel } from '../radio/soundcloud-app.js'
 import { NOT_THE_ASSIGNEE, sessionsLimitedTo } from '../team/roles.js'
 import { effectiveDescription } from './descriptions.js'
 import {
@@ -463,8 +463,10 @@ export async function sessionsRoutes(app: FastifyInstance, { store, photos, reso
       return (await resolveTrack(link)) ?? { status: 400, error: 'SoundCloud shows no track at this link' }
     } catch (error) {
       if (error instanceof NoSoundCloudCredentials) return { status: 409, error: error.message }
-      app.log.error(soundCloudFailure(error), 'Failed to resolve a track through SoundCloud')
-      return { status: 503, error: `The track cannot be resolved through SoundCloud: ${errorMessage(error)}` }
+      // E.g. the database's, when it can't give the credentials.
+      if (!(error instanceof SoundCloudError)) throw error
+      app.log[soundCloudLevel(error)](soundCloudFailure(error), 'Failed to resolve a track through SoundCloud')
+      return { status: 503, error: `The track cannot be resolved through SoundCloud: ${error.message}` }
     }
   }
 

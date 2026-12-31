@@ -40,6 +40,13 @@ export function soundCloudFailure(error: unknown): { error: string; rateLimit?: 
   return { error: `Unexpected error: ${error instanceof Error ? error.constructor.name : typeof error}${code ? ` (${code})` : ''}` }
 }
 
+// The level to log it at: a warning when it's temporary, and otherwise an error, so that someone is alerted (see Logs in
+// docs/design/server/README.md).
+export function soundCloudLevel(error: unknown): 'warn' | 'error' {
+  const temporary = error instanceof SoundCloudUnreachable || (error instanceof SoundCloudStatusError && (error.status === 429 || error.status >= 500))
+  return temporary ? 'warn' : 'error'
+}
+
 // The credentials that were entered, and the client that uses them.
 export type EnteredApp = { credentials: StoredSoundCloudCredentials; client: SoundCloudClient }
 
