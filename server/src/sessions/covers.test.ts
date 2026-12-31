@@ -52,7 +52,7 @@ describe("checking the thumbnails of sets' videos", () => {
     expect(logged()).toEqual([expect.objectContaining({ level: 50, videoId: 'present0001', msg: "Failed to keep YouTube's answer about a video's thumbnail" })])
   })
 
-  it("keeps a video's last answer when YouTube can't tell, and logs why, once for all the videos", async () => {
+  it("keeps a video's last answer when YouTube can't tell, and logs why as a warning, once for all the videos", async () => {
     const { checks, hasThumbnail, saved, logged } = setUp(['present0001', 'present0002', 'present0003'])
     hasThumbnail.mockRejectedValueOnce(new Error('YouTube responded to a thumbnail with 429'))
     hasThumbnail.mockRejectedValueOnce(new Error('YouTube cannot be reached for a thumbnail: fetch failed'))
@@ -60,7 +60,7 @@ describe("checking the thumbnails of sets' videos", () => {
 
     expect(saved.map(({ videoId }) => videoId)).toEqual(['present0003'])
     expect(logged()).toEqual([
-      expect.objectContaining({ level: 50, failed: 2, first: 'present0001: YouTube responded to a thumbnail with 429' }),
+      expect.objectContaining({ level: 40, failed: 2, first: 'present0001: YouTube responded to a thumbnail with 429' }),
     ])
   })
 

@@ -340,6 +340,13 @@ describe('the relay', () => {
       expect(logged(50)).toEqual([])
     })
 
+    it("only says that the database can't be read when it can't give the login, without the query", async () => {
+      const { accessToken, status } = await duringALive()
+      accessToken.mockRejectedValueOnce(new DrizzleQueryError('select "refresh_token" from "youtube_login"', [], new Error('The database is down')))
+      await pass(FASTEST_MS)
+      expect(status()).toEqual({ state: 'failing', pausedUntil: null, error: "The live's chat can't be read: The database cannot be read right now" })
+    })
+
     it("doesn't call the chat having ended a failure, but reads it again, in case the live goes on", async () => {
       const { write, copied, readChat, status, logged } = await duringALive()
       readChat.mockRejectedValueOnce(refusal('liveChatEnded'))

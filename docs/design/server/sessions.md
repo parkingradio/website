@@ -475,11 +475,12 @@ asks without the channel's Google login. It's null when the set has no video, wh
 thumbnail, e.g. until some time after a live has ended, or for a video under 720p, and while it isn't known yet, so that
 apps never show the 120 × 90 grey placeholder that YouTube gives for a thumbnail it doesn't have. YouTube's answer is
 the status of a request for the thumbnail: 200 when it has it, and 404 when it doesn't. Any other status, or none, e.g.
-while YouTube can't be reached, isn't an answer, and the video keeps its last answer, across restarts too. Answers are
-about videos, whichever set has them. A video is checked when a set is given it: the request waits up to about 3 seconds
-for the answers about the videos of all of its sets together, and saves the sets without them otherwise. It's then
-checked every minute until it has an answer, and again an hour after its last. Apps use `cover` rather than making it
-from the video, since where covers come from can change.
+while YouTube can't be reached, isn't an answer, and the video keeps its last answer, across restarts too: it's logged
+as a warning, whatever the reason, since at worst, a set has no cover. Answers are about videos, whichever set has them.
+A video is checked when a set is given it: the request waits up to about 3 seconds for the answers about the videos of
+all of its sets together, and saves the sets without them otherwise. It's then checked every minute until it has an
+answer, and again an hour after its last. Apps use `cover` rather than making it from the video, since where covers come
+from can change.
 
 ## Staff picks
 

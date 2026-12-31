@@ -4,7 +4,7 @@ import { errorMessage } from '../api/errors.js'
 import { ApiError, Timestamp, zodRoutes } from '../api/schemas.js'
 import { chatAddress } from './address.js'
 import type { DiscordCredentials, DiscordCredentialsStore } from './credentials.js'
-import { DiscordRefused } from './discord.js'
+import { DiscordRefused, DiscordUnavailable } from './discord.js'
 import type { Discord } from './discord.js'
 import { NO_CREDENTIALS, RELAY_STATES } from './relay.js'
 import type { Relay } from './relay.js'
@@ -71,7 +71,7 @@ export async function relayRoutes(app: FastifyInstance, { relay, store, credenti
       return null
     } catch (error) {
       if (error instanceof DiscordRefused) return { status: 409, error: error.message }
-      app.log.warn(error, 'Failed to check the Discord credentials before connecting the chat relay')
+      app.log[error instanceof DiscordUnavailable ? 'warn' : 'error'](error, 'Failed to check the Discord credentials before connecting the chat relay')
       return { status: 503, error: `What the relay needs can't be checked with Discord: ${errorMessage(error)}` }
     }
   }

@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto'
 import { z } from 'zod'
-import { errorMessage, whyUnreachable } from '../api/errors.js'
+import { whyUnreachable } from '../api/errors.js'
 
 // A minimal client for Discord's HTTP API (https://discord.com/developers/docs/reference), which checks that a bot can do
 // what the server needs in a channel (see "The Discord credentials" in docs/design/server/chat.md), and posts in it and reads
@@ -103,8 +103,11 @@ export class DiscordRefused extends Error {}
 // Discord refused a message for what it is, e.g. because of its links filter, or the server's automatic moderation.
 export class MessageRefused extends Error {}
 
+// Discord can't be reached, fails, or refuses requests for now: trying again later is enough.
+export class DiscordUnavailable extends Error {}
+
 // Discord refuses requests for now, and asks to wait `retryMs`.
-export class DiscordBusy extends Error {
+export class DiscordBusy extends DiscordUnavailable {
   constructor(
     message: string,
     readonly retryMs: number,
@@ -136,7 +139,7 @@ export type ChannelMessage = { author: string; text: string; sentAt: Date; bot: 
 export type Discord = {
   // Checks that Discord accepts the token, that the bot has the Message Content intent, and that the channel is a text
   // channel where the bot has the permissions it needs, giving their details. Throws a DiscordRefused when one of them isn't
-  // so, or another error, e.g. when Discord can't be reached, or refuses requests for now.
+  // so, a DiscordUnavailable, or another error, e.g. when Discord answers something unexpected.
   check(botToken: string, channelId: string): Promise<DiscordDetails>
   // The address of a page that shows the channel, for the site to embed.
   pageOf(serverId: string, channelId: string): string
@@ -179,7 +182,7 @@ async function send<T>(botToken: string, path: string, resource: string, schema:
   if (!botToken || !BOT_TOKEN.test(botToken)) throw new DiscordRefused(NOT_A_BOT_TOKEN)
   const redact = (message: string) => message.replaceAll(botToken, '[token]')
   // Fetch's error isn't kept as the cause of this one, since the logs would include it, unredacted.
-  const unreachable = (error: unknown) => new Error(`Discord cannot be reached: ${redact(whyUnreachable(error))}`)
+  const unreachable = (error: unknown) => new DiscordUnavailable(`Discord cannot be reached: ${redact(whyUnreachable(error))}`)
   const timeout = AbortSignal.timeout(REQUEST_TIMEOUT_MS)
   let response: Response
   try {
@@ -202,8 +205,9 @@ async function send<T>(botToken: string, path: string, resource: string, schema:
     }
     if (answer?.code && CHANNEL_NOT_FOUND_CODES.has(answer.code)) throw new DiscordRefused(CHANNEL_NOT_FOUND)
     const failure = `Discord responded to ${resource} with ${response.status}: ${message}`
+    if (response.status >= 500) throw new DiscordUnavailable(failure)
     // Without a code of Discord's, e.g. from what's in front of it, it says nothing of what was sent.
-    if (answer?.code && response.status < 500) throw new RequestRefused(failure, answer.code)
+    if (answer?.code) throw new RequestRefused(failure, answer.code)
     throw new Error(failure)
   }
   const unexpected = (problem: string) => new Error(`Unexpected answer from Discord to ${resource}: ${redact(problem)}`)
@@ -211,8 +215,8 @@ async function send<T>(botToken: string, path: string, resource: string, schema:
   try {
     answer = await response.json()
   } catch (error) {
-    // E.g. it isn't JSON, or the time to answer ran out while it was being read.
-    throw unexpected(errorMessage(error))
+    // Either it isn't JSON, or it was cut short, e.g. since the time to answer ran out.
+    throw error instanceof SyntaxError ? unexpected(error.message) : unreachable(error)
   }
   const parsed = schema.safeParse(answer)
   if (!parsed.success) throw unexpected(z.prettifyError(parsed.error))

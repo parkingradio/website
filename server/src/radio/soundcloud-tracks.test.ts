@@ -175,7 +175,7 @@ describe("Parking Radio's tracks on SoundCloud", () => {
     expect((await list(app)).status).toBe(200)
   })
 
-  it('logs why the tracks cannot be read, without the error it comes from', async () => {
+  it('logs why the tracks cannot be read, as a warning when SoundCloud cannot be reached, without the error it comes from', async () => {
     const logs: string[] = []
     const app = await buildApp({}, logs)
     const cause = Object.assign(new Error('Something about s-SeCrEt42'), { code: 'ECONNRESET' })
@@ -183,18 +183,18 @@ describe("Parking Radio's tracks on SoundCloud", () => {
 
     expect((await list(app)).status).toBe(503)
     expect(logs.map((line) => JSON.parse(line))).toContainEqual(
-      expect.objectContaining({ msg: "Failed to read Parking Radio's tracks from SoundCloud", error: "SoundCloud can't be reached for /users/soundcloud:users:1/tracks: ECONNRESET" }),
+      expect.objectContaining({ level: 40, msg: "Failed to read Parking Radio's tracks from SoundCloud", error: "SoundCloud can't be reached for /users/soundcloud:users:1/tracks: ECONNRESET" }),
     )
     expect(logs.join('')).not.toContain('SeCrEt')
   })
 
-  it("fails with 503 when a track's link isn't one, as sets keep them, and logs which track's", async () => {
+  it("fails with 503 when a track's link isn't one, as sets keep them, and logs which track's as an error", async () => {
     const logs: string[] = []
     const app = await buildApp({}, logs)
     userTracks.mockResolvedValue([...TRACKS, { ...track('4', '2026-11-02T12:00:00Z'), permalinkUrl: 'https://soundcloud.com/parkingdotradio' }])
 
     expect((await list(app)).status).toBe(503)
-    expect(logs.map((line) => JSON.parse(line).error)).toContain("SoundCloud gave a track whose link isn't one: 4")
+    expect(logs.map((line) => JSON.parse(line))).toContainEqual(expect.objectContaining({ level: 50, error: "SoundCloud gave a track whose link isn't one: 4" }))
   })
 
   it('shares a read under way between requests', async () => {

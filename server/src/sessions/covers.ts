@@ -92,14 +92,14 @@ export function coverChecks({ store, youtube, log, now = Date.now }: Options): C
   }
 
   // Checks `videoIds`, a few at a time, unless it stops meanwhile, and logs why YouTube couldn't tell about some of them,
-  // once for all of them.
+  // once for all of them, as a warning, since they're checked again.
   async function checkAll(videoIds: string[]) {
     const failures: string[] = []
     await eachConcurrently(videoIds, CONCURRENT_CHECKS, stopping.signal, async (videoId) => {
       const failure = await checkShared(videoId)
       if (failure) failures.push(failure)
     })
-    if (failures.length > 0) log.error({ failed: failures.length, first: failures[0] }, "Failed to check whether YouTube has videos' thumbnails")
+    if (failures.length > 0) log.warn({ failed: failures.length, first: failures[0] }, "Failed to check whether YouTube has videos' thumbnails")
   }
 
   const checks: CoverChecks = {

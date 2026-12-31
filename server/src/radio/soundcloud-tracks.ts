@@ -7,7 +7,7 @@ import { RecordingSet, linkedSets, recordingsList, recordingsQuery } from '../se
 import type { SessionsStore } from '../sessions/store.js'
 import { SoundCloudError } from './soundcloud.js'
 import type { SoundCloudClient } from './soundcloud.js'
-import { NO_CREDENTIALS, soundCloudFailure } from './soundcloud-app.js'
+import { NO_CREDENTIALS, soundCloudFailure, soundCloudLevel } from './soundcloud-app.js'
 import type { EnteredApp, SoundCloudApp } from './soundcloud-app.js'
 
 // Parking Radio's public tracks on SoundCloud, read through the SoundCloud app, each with the set it's linked to, if any
@@ -57,7 +57,7 @@ export async function soundCloudTracksRoutes(
     // Only asked for once the credentials have an account.
     ({ client, credentials }: EnteredApp) =>
       readTracks(client, credentials.account!.urn).catch((error: unknown) => {
-        app.log.error(soundCloudFailure(error), "Failed to read Parking Radio's tracks from SoundCloud")
+        app.log[soundCloudLevel(error)](soundCloudFailure(error), "Failed to read Parking Radio's tracks from SoundCloud")
         return null
       }),
     ({ credentials: a }, { credentials: b }) => a.clientId === b.clientId && a.clientSecret === b.clientSecret && a.account?.urn === b.account?.urn,

@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import Fastify from 'fastify'
+import { DrizzleQueryError } from 'drizzle-orm'
 import fastifyCookie from '@fastify/cookie'
 import { useZodSchemas } from '../api/schemas.js'
 import { multipartBody } from '../api/test-multipart.js'
@@ -7,7 +8,7 @@ import { PHOTO_MAX_BYTES } from '../images/rules.js'
 import { sizeKey } from '../images/sizes.js'
 import { JPEG, PNG, UNREADABLE_JPEG, memoryPhotos } from '../images/test-photos.js'
 import { acceptSessions, sessionCookies } from '../team/test-sessions.js'
-import { soundCloudClient } from '../radio/soundcloud.js'
+import { SoundCloudUnreachable, soundCloudClient } from '../radio/soundcloud.js'
 import { NoSoundCloudCredentials } from '../radio/soundcloud-app.js'
 import { MAX_MINUTES } from './fields.js'
 import { BrokenFields, Conflict, Forbidden, NoSuchReference, flyerColumns } from './store.js'
@@ -650,7 +651,7 @@ describe('sessions routes', () => {
       expect(response.statusCode).toBe(409)
       expect(response.json()).toEqual({ ok: false, error: 'The credentials of the SoundCloud app have not been entered yet', session: null, set: null, setIndex: 1 })
 
-      resolveTrack.mockRejectedValue(new Error('fetch failed'))
+      resolveTrack.mockRejectedValue(new SoundCloudUnreachable('https://api.soundcloud.com/resolve', new TypeError('fetch failed')))
       response = await sendSession(app, withSets([set()]), { flyer: PNG })
       expect(response.statusCode).toBe(503)
       expect(response.json()).toEqual({ ok: false, error: 'The track cannot be resolved through SoundCloud: fetch failed', setIndex: 0 })
@@ -1754,7 +1755,7 @@ describe('sessions routes', () => {
       expect(store.addSet).not.toHaveBeenCalled()
     })
 
-    it("says and logs that SoundCloud's answer isn't JSON, without quoting it", async () => {
+    it("says that SoundCloud's answer isn't JSON, and logs it as an error, without quoting it", async () => {
       vi.stubGlobal('fetch', async () => new Response('s-SeCrEt42 <html>'))
       resolveTrack.mockImplementation(soundCloudClient({ clientId: 'id', clientSecret: 'secret' }).resolveTrack)
       const logs: string[] = []
@@ -1768,21 +1769,32 @@ describe('sessions routes', () => {
       expect(response.statusCode).toBe(503)
       expect(response.json()).toEqual({ ok: false, error })
       const lines = logs.map((line) => JSON.parse(line))
-      expect(lines).toContainEqual(expect.objectContaining({ msg: 'Failed to resolve a track through SoundCloud', error: why }))
+      expect(lines).toContainEqual(expect.objectContaining({ level: 50, msg: 'Failed to resolve a track through SoundCloud', error: why }))
       expect(lines).toContainEqual(expect.objectContaining({ msg: 'request completed', error }))
       expect(logs.join('')).not.toContain('SeCrEt')
     })
 
-    it('responds 503 when SoundCloud cannot be reached, and logs why', async () => {
+    it('responds 503 when SoundCloud cannot be reached, and logs why as a warning', async () => {
       const logs: string[] = []
       const app = await buildApp(logs)
       await createSession(app)
-      resolveTrack.mockRejectedValue(new Error('fetch failed'))
+      resolveTrack.mockRejectedValue(new SoundCloudUnreachable('https://api.soundcloud.com/resolve', new TypeError('fetch failed')))
       const response = await addSet(app, 'session-1')
 
       expect(response.statusCode).toBe(503)
       expect(response.json()).toEqual({ ok: false, error: 'The track cannot be resolved through SoundCloud: fetch failed' })
-      expect(logs.join('')).toContain('Failed to resolve a track through SoundCloud')
+      expect(logs.map((line) => JSON.parse(line))).toContainEqual(expect.objectContaining({ level: 40, msg: 'Failed to resolve a track through SoundCloud' }))
+      expect(store.addSet).not.toHaveBeenCalled()
+    })
+
+    it("responds 500, without the query, when the database can't read the credentials of the SoundCloud app", async () => {
+      const app = await buildApp()
+      await createSession(app)
+      resolveTrack.mockRejectedValue(new DrizzleQueryError('select "client_secret" from "soundcloud_credentials"', [], new Error('The database is down')))
+      const response = await addSet(app, 'session-1')
+
+      expect(response.statusCode).toBe(500)
+      expect(response.json()).toEqual({ ok: false, error: 'Internal server error' })
       expect(store.addSet).not.toHaveBeenCalled()
     })
 

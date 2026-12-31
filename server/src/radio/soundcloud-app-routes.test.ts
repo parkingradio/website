@@ -6,7 +6,7 @@ import fastifyCookie from '@fastify/cookie'
 import { useZodSchemas } from '../api/schemas.js'
 import { TEST_ADMIN, acceptSessions, sessionCookies } from '../team/test-sessions.js'
 import { inQuebecTime } from '../api/formats.js'
-import { soundCloudClient } from './soundcloud.js'
+import { SoundCloudStatusError, soundCloudClient } from './soundcloud.js'
 import type { SoundCloudClient, SoundCloudCredentials } from './soundcloud.js'
 import type { StoredSoundCloudCredentials } from './soundcloud-credentials.js'
 import { soundCloudApp } from './soundcloud-app.js'
@@ -299,7 +299,7 @@ describe("the SoundCloud app's credentials", () => {
       expect(saveCredentials).not.toHaveBeenCalled()
     })
 
-    it("says and logs that SoundCloud's answer isn't JSON, without quoting it", async () => {
+    it("says that SoundCloud's answer isn't JSON, and logs it as an error, without quoting it", async () => {
       vi.stubGlobal('fetch', async () => new Response('s-SeCrEt42 <html>'))
       newClient.mockImplementationOnce(soundCloudClient)
       const logs: string[] = []
@@ -313,7 +313,7 @@ describe("the SoundCloud app's credentials", () => {
       expect(response.statusCode).toBe(503)
       expect(response.json()).toEqual({ ok: false, error })
       const lines = logs.map((line) => JSON.parse(line))
-      expect(lines).toContainEqual(expect.objectContaining({ msg: 'Failed to check SoundCloud credentials', error: why }))
+      expect(lines).toContainEqual(expect.objectContaining({ level: 50, msg: 'Failed to check SoundCloud credentials', error: why }))
       expect(lines).toContainEqual(expect.objectContaining({ msg: 'request completed', error }))
       expect(logs.join('')).not.toContain('SeCrEt')
     })
@@ -341,9 +341,10 @@ describe("the SoundCloud app's credentials", () => {
       expect(newClient).toHaveBeenLastCalledWith(expect.objectContaining({ clientId: 'client-id' }))
     })
 
-    it('responds 503 when SoundCloud cannot be reached to check them', async () => {
-      checkCredentials.mockRejectedValue(new Error('SoundCloud refused to issue a token: 503'))
-      const app = await buildApp()
+    it('responds 503, and only logs a warning, when SoundCloud fails for now', async () => {
+      checkCredentials.mockRejectedValue(new SoundCloudStatusError('SoundCloud refused to issue a token: 503', 503))
+      const logs: string[] = []
+      const app = await buildApp(logs)
 
       const response = await send(app, { clientId: 'new-id', clientSecret: 'new-secret', account: 'parkingdotradio' })
 
@@ -352,6 +353,7 @@ describe("the SoundCloud app's credentials", () => {
         ok: false,
         error: 'The credentials cannot be checked with SoundCloud: SoundCloud refused to issue a token: 503',
       })
+      expect(logs.map((line) => JSON.parse(line))).toContainEqual(expect.objectContaining({ level: 40, msg: 'Failed to check SoundCloud credentials' }))
       expect(saveCredentials).not.toHaveBeenCalled()
     })
   })
